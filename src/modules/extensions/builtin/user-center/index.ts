@@ -257,6 +257,7 @@ export const userCenterExtension: DashboardExtension = {
       "system",
       "crawler-protection",
       "traffic-dispatch",
+      "tracing",
     ].map((suffix) => ({
       id: `ops-${suffix.replace("/", "-")}`,
       path: `/panel/ops/${suffix}`,
@@ -271,14 +272,22 @@ export const userCenterExtension: DashboardExtension = {
                 ? "爬虫防护"
                 : suffix === "traffic-dispatch"
                   ? "流量调度"
-                  : "账单与对账",
-      description: "运营工作台子模块",
+                  : suffix === "tracing"
+                    ? "链路调试"
+                    : "账单与对账",
+      description:
+        suffix === "tracing"
+          ? "管理员内网临时链路调试（TTL 自动关闭）"
+          : "运营工作台子模块",
       icon: LayoutDashboard,
       loader: () => import("./routes/ops"),
       match: "startsWith" as const,
       guard: {
         requireLogin: true,
-        roles: ["admin", "operator"] as Array<"admin" | "operator">,
+        roles:
+          suffix === "tracing"
+            ? (["admin"] as Array<"admin" | "operator">)
+            : (["admin", "operator"] as Array<"admin" | "operator">),
       },
       redirect: { unauthenticated: "/login", forbidden: "/panel" },
       sidebar: { section: "admin", order: 12, hidden: true },
