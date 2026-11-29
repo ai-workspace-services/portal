@@ -633,6 +633,28 @@ export const capabilities = {
             "order": 12,
             "hidden": true
           }
+        },
+        {
+          "id": "ops-tracing",
+          "path": "/panel/ops/tracing",
+          "label": "链路调试",
+          "description": "管理员内网临时链路调试（TTL 自动关闭）",
+          "match": "startsWith",
+          "guard": {
+            "require_login": true,
+            "roles": [
+              "admin"
+            ]
+          },
+          "redirect": {
+            "unauthenticated": "/login",
+            "forbidden": "/panel"
+          },
+          "sidebar": {
+            "section": "admin",
+            "order": 12,
+            "hidden": true
+          }
         }
       ]
     },
@@ -1479,6 +1501,28 @@ export const capabilities = {
           "roles": [
             "admin",
             "operator"
+          ]
+        },
+        "redirect": {
+          "unauthenticated": "/login",
+          "forbidden": "/panel"
+        },
+        "sidebar": {
+          "section": "admin",
+          "order": 12,
+          "hidden": true
+        }
+      },
+      {
+        "id": "ops-tracing",
+        "path": "/panel/ops/tracing",
+        "label": "链路调试",
+        "description": "管理员内网临时链路调试（TTL 自动关闭）",
+        "match": "startsWith",
+        "guard": {
+          "requireLogin": true,
+          "roles": [
+            "admin"
           ]
         },
         "redirect": {
