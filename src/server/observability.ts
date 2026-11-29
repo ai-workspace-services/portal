@@ -167,3 +167,116 @@ export async function startTracing() {
   })
   sdk.start()
 }
+
+export interface ConsoleTracingDebugStatus {
+  service: string
+  provider: TracingProvider
+  enabled: boolean
+  defaultEnabled: boolean
+  agentAddr: string
+  expiresAt?: string
+  remainingSeconds: number
+}
+
+interface ConsoleTracingDebugState {
+  enabled: boolean
+  defaultEnabled: boolean
+  provider: TracingProvider
+  expiresAtMs: number | null
+  timer: ReturnType<typeof setTimeout> | null
+}
+
+const DEFAULT_DEBUG_TTL_MS = 15 * 60 * 1000
+const MAX_DEBUG_TTL_MS = 60 * 60 * 1000
+
+function getDebugState(): ConsoleTracingDebugState {
+  const g = globalThis as { __CONSOLE_TRACING_DEBUG__?: ConsoleTracingDebugState }
+  if (!g.__CONSOLE_TRACING_DEBUG__) {
+    const resolved = resolveTracingProvider(process.env)
+    const defaultEnabled = resolved !== 'none'
+    g.__CONSOLE_TRACING_DEBUG__ = {
+      enabled: defaultEnabled,
+      defaultEnabled,
+      provider: resolved,
+      expiresAtMs: null,
+      timer: null,
+    }
+  }
+  return g.__CONSOLE_TRACING_DEBUG__
+}
+
+export function isConsoleTracingDebugEnabled(): boolean {
+  return getDebugState().enabled
+}
+
+export function parseTracingTTLMs(raw?: string | null): number {
+  const trimmed = raw?.trim().toLowerCase()
+  if (!trimmed) return DEFAULT_DEBUG_TTL_MS
+  const match = trimmed.match(/^(\d+)(ms|s|m|h)$/)
+  if (!match) {
+    throw new Error('invalid_ttl_format')
+  }
+  const amount = Number.parseInt(match[1], 10)
+  const unit = match[2]
+  const multiplier =
+    unit === 'ms' ? 1 : unit === 's' ? 1000 : unit === 'm' ? 60 * 1000 : 60 * 60 * 1000
+  const total = amount * multiplier
+  if (!Number.isFinite(total) || total <= 0) {
+    return DEFAULT_DEBUG_TTL_MS
+  }
+  return Math.min(total, MAX_DEBUG_TTL_MS)
+}
+
+export function getConsoleTracingDebugStatus(): ConsoleTracingDebugStatus {
+  const state = getDebugState()
+  const cfg = resolveDDTraceConfig(process.env)
+  const now = Date.now()
+  const hasActiveExpiry = state.expiresAtMs !== null && state.expiresAtMs > now
+  return {
+    service: cfg.service,
+    provider: state.provider,
+    enabled: state.enabled,
+    defaultEnabled: state.defaultEnabled,
+    agentAddr: `${cfg.hostname}:${cfg.port}`,
+    ...(hasActiveExpiry && state.expiresAtMs !== null
+      ? { expiresAt: new Date(state.expiresAtMs).toISOString() }
+      : {}),
+    remainingSeconds:
+      hasActiveExpiry && state.expiresAtMs !== null
+        ? Math.max(0, Math.floor((state.expiresAtMs - now) / 1000))
+        : 0,
+  }
+}
+
+export function setConsoleTracingDebugEnabled(
+  enabled: boolean,
+  ttlRaw?: string | null,
+): ConsoleTracingDebugStatus {
+  const state = getDebugState()
+  if (state.timer) {
+    clearTimeout(state.timer)
+    state.timer = null
+  }
+  state.expiresAtMs = null
+
+  if (!enabled) {
+    state.enabled = false
+    return getConsoleTracingDebugStatus()
+  }
+
+  const ttlMs = parseTracingTTLMs(ttlRaw)
+  state.enabled = true
+  if (state.provider === 'none') {
+    state.provider = 'ddtrace'
+  }
+  state.expiresAtMs = Date.now() + ttlMs
+  state.timer = setTimeout(() => {
+    state.enabled = state.defaultEnabled
+    state.expiresAtMs = null
+    state.timer = null
+  }, ttlMs)
+  if (typeof state.timer.unref === 'function') {
+    state.timer.unref()
+  }
+  return getConsoleTracingDebugStatus()
+}
