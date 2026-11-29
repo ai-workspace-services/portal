@@ -637,8 +637,8 @@ export const capabilities = {
         {
           "id": "ops-tracing",
           "path": "/panel/ops/tracing",
-          "label": "链路调试",
-          "description": "管理员内网临时链路调试（TTL 自动关闭）",
+          "label": "链路追踪热开关",
+          "description": "运营工作台子模块",
           "match": "startsWith",
           "guard": {
             "require_login": true,
@@ -1516,8 +1516,8 @@ export const capabilities = {
       {
         "id": "ops-tracing",
         "path": "/panel/ops/tracing",
-        "label": "链路调试",
-        "description": "管理员内网临时链路调试（TTL 自动关闭）",
+        "label": "链路追踪热开关",
+        "description": "运营工作台子模块",
         "match": "startsWith",
         "guard": {
           "requireLogin": true,
