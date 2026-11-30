@@ -7,15 +7,16 @@ export const revalidate = 900;
 
 const copy = content as unknown as XWorkmateContent;
 const url = "https://xworktech.com/products/xworkmate";
+const title = "XWorkmate AI 工作空间 — 多模型与 Agent 协作平台";
 
 export const metadata: Metadata = {
-  title: copy.zh.sharing.title,
+  title,
   description: copy.zh.sharing.description,
   alternates: { canonical: url },
   openGraph: {
     type: "website",
     url,
-    title: copy.zh.sharing.title,
+    title,
     description: copy.zh.sharing.description,
     images: [
       {
@@ -26,7 +27,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: copy.zh.sharing.title,
+    title,
     description: copy.zh.sharing.description,
     images: [`https://xworktech.com${copy.zh.sharing.image}`],
   },

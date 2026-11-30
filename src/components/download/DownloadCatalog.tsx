@@ -807,6 +807,22 @@ export default function DownloadCatalog({
       className="space-y-6"
       aria-label={isChinese ? "下载产品" : "Download products"}
     >
+      <header className="space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-text-subtle">
+          {isChinese ? "官方下载中心" : "Official Downloads"}
+        </p>
+        <h1 className="max-w-4xl text-3xl font-semibold leading-[1.05] tracking-[-0.035em] text-heading sm:text-4xl">
+          {isChinese
+            ? "下载 XWorkmate 与 XConnect 官方客户端"
+            : "Download XWorkmate & XConnect Official Clients"}
+        </h1>
+        <p className="max-w-3xl text-sm leading-6 text-text-muted">
+          {isChinese
+            ? "支持 macOS、Windows、Linux、iOS 与 Android 多端安装，按网络环境自动匹配镜像与应用商店通道，并提供 SHA-256 完整性校验。"
+            : "Installers for macOS, Windows, Linux, iOS, and Android with regional mirrors, App Store slots, and SHA-256 checksums."}
+        </p>
+      </header>
+
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)]">
         <div
           className="-mx-1 flex gap-1 overflow-x-auto rounded-[10px] border border-[color:var(--color-surface-border)] bg-[var(--color-surface-muted)] p-1 sm:mx-0"

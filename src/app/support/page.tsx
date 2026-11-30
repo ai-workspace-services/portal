@@ -456,7 +456,9 @@ export default async function SupportPage() {
               <div className="xds-t-caption" style={{ marginBottom: 16 }}>
                 {(featuredArticle?.breadcrumbs || fallback.breadcrumbs).join(" / ")}
               </div>
-              <h1>{featuredArticle?.title || fallback.title}</h1>
+              <h2 className="xds-t-h1" style={{ marginTop: 0 }}>
+                {featuredArticle?.title || fallback.title}
+              </h2>
               <p className="xds-t-caption" style={{ marginBottom: 24 }}>
                 {featuredArticle?.meta || fallback.meta}
               </p>

@@ -4,6 +4,7 @@
 export const dynamic = "force-dynamic";
 export const revalidate = 3600;
 
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
@@ -26,6 +27,13 @@ import { getGithubReleaseListings } from "@/lib/download/github-releases";
 import { fetchProductReleaseMatrix } from "@/lib/download/release-matrix";
 import { isFeatureEnabled } from "@lib/featureToggles";
 import { prioritizeDownloadProduct } from "@/lib/download/product-entry";
+
+export const metadata: Metadata = {
+  title: "下载 XWorkmate 与 XConnect 官方客户端",
+  description:
+    "下载 XWorkmate、XConnect 与 AI Workspace 官方客户端及离线安装包，支持 macOS、Windows、Linux、iOS 与 Android，提供国内与全球镜像加速及 SHA-256 校验。",
+  alternates: { canonical: "https://xworktech.com/download" },
+};
 
 export default async function DownloadHome({
   searchParams,

@@ -17,15 +17,34 @@ const DEFAULT_DESCRIPTION =
   'XWork Technologies 打造开放的 AI 工作空间平台:XWorkmate 让 AI 真正参与你的工作,XConnect 提供稳定安全的连接能力,Open Platform 提供开源、可控、可扩展的基础设施支撑。支持托管使用,也支持自建部署。'
 const DEFAULT_OG_IMAGE = '/marketing/xworkmate-suite-hero.png'
 
-async function siteUrlForRequest(): Promise<string> {
+function normalizeHost(rawHost: string | null | undefined): string {
+  return (rawHost || '').split(',')[0].trim().split(':')[0].toLowerCase()
+}
+
+function isBrandHost(requestHost: string): boolean {
+  return LLC_HOSTS.has(normalizeHost(requestHost))
+}
+
+function isPlatformServiceHost(requestHost: string): boolean {
+  const normalized = normalizeHost(requestHost)
+  return normalized === 'svc.plus' || normalized.endsWith('.svc.plus')
+}
+
+async function resolveRequestHost(): Promise<string> {
   const requestHeaders = await headers()
   const forwardedHost = requestHeaders.get('x-forwarded-host')
-  const requestHost = (forwardedHost || requestHeaders.get('host') || '').split(',')[0].trim().split(':')[0].toLowerCase()
-  return LLC_HOSTS.has(requestHost) ? LLC_SITE_URL : PLATFORM_SITE_URL
+  return normalizeHost(forwardedHost || requestHeaders.get('host'))
+}
+
+async function siteUrlForRequest(requestHost?: string): Promise<string> {
+  const host = requestHost ?? (await resolveRequestHost())
+  return isBrandHost(host) ? LLC_SITE_URL : PLATFORM_SITE_URL
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const siteUrl = await siteUrlForRequest()
+  const requestHost = await resolveRequestHost()
+  const siteUrl = await siteUrlForRequest(requestHost)
+  const platformServiceHost = isPlatformServiceHost(requestHost)
 
   return {
     metadataBase: new URL(siteUrl),
@@ -36,24 +55,9 @@ export async function generateMetadata(): Promise<Metadata> {
     description: DEFAULT_DESCRIPTION,
     applicationName: 'XWorkmate',
     category: 'technology',
-    keywords: [
-      'XWorkmate',
-      'XConnect',
-      'AI Workspace',
-      'Open Platform',
-      'XWork Technologies',
-      'AI 工作空间平台',
-      'AI 协作工具',
-      '开源云原生平台',
-      'cloud-neutral infrastructure',
-      'self-hosted AI platform',
-    ],
     authors: [{ name: 'XWork Technologies' }],
     creator: 'XWork Technologies',
     publisher: 'XWork Technologies LLC',
-    alternates: {
-      canonical: '/',
-    },
     formatDetection: {
       email: false,
       address: false,
@@ -81,27 +85,32 @@ export async function generateMetadata(): Promise<Metadata> {
       description: DEFAULT_DESCRIPTION,
       images: [DEFAULT_OG_IMAGE],
     },
-    robots: {
-      index: true,
-      follow: true,
-      googleBot: {
-        index: true,
-        follow: true,
-        'max-video-preview': -1,
-        'max-image-preview': 'large',
-        'max-snippet': -1,
-      },
-    },
+    robots: platformServiceHost
+      ? {
+          index: false,
+          follow: false,
+        }
+      : {
+          index: true,
+          follow: true,
+          googleBot: {
+            index: true,
+            follow: true,
+            'max-video-preview': -1,
+            'max-image-preview': 'large',
+            'max-snippet': -1,
+          },
+        },
   }
 }
 
 const htmlAttributes = { lang: 'zh' }
 const bodyClassName = 'bg-[var(--color-background)] text-[var(--color-text)]'
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const assistantDefaults = getConsoleIntegrationDefaults()
   const releaseMetadata = resolveWebReleaseMetadata()
-  const siteUrl = PLATFORM_SITE_URL
+  const siteUrl = await siteUrlForRequest()
 
   return (
     <html {...htmlAttributes} style={{ colorScheme: 'light' }} suppressHydrationWarning>

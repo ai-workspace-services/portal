@@ -11,9 +11,10 @@ import { PublicPageShell } from "@/components/public/PublicPageShell";
 import { getBlogList, type BlogListPayload } from "@lib/docsServiceClient";
 
 export const metadata: Metadata = {
-  title: "Blog | XWork Tech",
+  title: "技术博客与产品发布日志",
   description:
-    "Latest updates, releases, and insights from the XWork Tech community.",
+    "Latest updates, releases, and insights from the XWork Technologies community.",
+  alternates: { canonical: "https://xworktech.com/blogs" },
 };
 
 const EMPTY_LISTING: BlogListPayload = {
