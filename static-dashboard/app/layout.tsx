@@ -3,22 +3,85 @@
 import type { Metadata } from "next"
 
 import "../../src/app/globals.css"
+import {
+  COMPANY_BRAND_NAME,
+  COMPANY_GITHUB_URL,
+  COMPANY_LEGAL_NAME,
+  COMPANY_SITE_URL,
+  COMPANY_SUPPORT_EMAIL,
+} from "../../src/lib/company"
 import { StaticProviders } from "./StaticProviders"
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://xworktech.com"
-const title = "XWorkmate · XConnect · AI Workspace | XWork Technologies"
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || COMPANY_SITE_URL
+const defaultTitle = "XWorkmate · XConnect · AI Workspace | XWork Technologies"
 const description =
   "XWork Technologies 打造开放的 AI 工作空间平台，支持托管使用和自建部署。"
 
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${COMPANY_SITE_URL}#organization`,
+      name: COMPANY_LEGAL_NAME,
+      alternateName: COMPANY_BRAND_NAME,
+      url: COMPANY_SITE_URL,
+      logo: `${COMPANY_SITE_URL}/icons/cloudnative_32.png`,
+      description,
+      sameAs: [
+        COMPANY_GITHUB_URL,
+        "https://x.com/Cloud_Neutral",
+        "https://www.linkedin.com/in/haitaopan/",
+      ],
+      contactPoint: {
+        "@type": "ContactPoint",
+        email: COMPANY_SUPPORT_EMAIL,
+        contactType: "customer support",
+      },
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${COMPANY_SITE_URL}#website`,
+      name: `${COMPANY_BRAND_NAME} Technologies`,
+      url: COMPANY_SITE_URL,
+      description,
+      publisher: {
+        "@id": `${COMPANY_SITE_URL}#organization`,
+      },
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${COMPANY_SITE_URL}#software`,
+      name: "XWorkmate",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "macOS, Windows, Linux, Android, Web",
+      url: COMPANY_SITE_URL,
+      author: {
+        "@id": `${COMPANY_SITE_URL}#organization`,
+      },
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+      },
+      description:
+        "Unified AI workspace connecting models, autonomous agents, tools, and enterprise data.",
+    },
+  ],
+}
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title,
+  title: {
+    default: defaultTitle,
+    template: "%s | XWork Technologies",
+  },
   description,
   openGraph: {
     type: "website",
     locale: "zh_CN",
     url: "/",
-    title,
+    title: defaultTitle,
     description,
     siteName: "XWork Technologies",
     images: ["/marketing/xworkmate-suite-hero.png"],
@@ -32,6 +95,14 @@ export default function StaticDashboardLayout({
 }) {
   return (
     <html lang="zh" style={{ colorScheme: "light" }} suppressHydrationWarning>
+      <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+          }}
+        />
+      </head>
       <body className="bg-[var(--color-background)] text-[var(--color-text)]">
         <StaticProviders>{children}</StaticProviders>
       </body>

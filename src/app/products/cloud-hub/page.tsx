@@ -247,6 +247,18 @@ export default function GlobalMeshPage() {
       <MarketingNav />
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-20 space-y-7">
+        <header className="space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600 dark:text-blue-400">
+            全球云中立基础设施架构中枢
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            Global Mesh &amp; Cloud Hub — 全球云中立多活架构
+          </h1>
+          <p className="max-w-3xl text-sm text-slate-600 dark:text-slate-400">
+            聚合 Linode、Hetzner、UCloud、Contabo、Vultr 全球 48+ 活跃 PoP 节点，基于 0 端口公网入站暴露与 WireGuard / mTLS 零信任覆盖网实现跨云双活调度。
+          </p>
+        </header>
+
         {/* ================================================================= */}
         {/* 1. 五列指标卡片 (5大核心运营商, 48个活跃 PoP, <32ms延时, 0入站端口, 100%容灾) */}
         {/* ================================================================= */}

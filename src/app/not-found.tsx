@@ -61,7 +61,19 @@ export default function NotFound() {
                     <p className="text-sm font-semibold text-text-subtle mb-4">
                         Popular pages
                     </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-sm">
+                        <BoundaryLink
+                            href="/products"
+                            className="text-primary hover:text-primary-hover hover:underline"
+                        >
+                            Products
+                        </BoundaryLink>
+                        <BoundaryLink
+                            href="/prices"
+                            className="text-primary hover:text-primary-hover hover:underline"
+                        >
+                            Pricing
+                        </BoundaryLink>
                         <BoundaryLink
                             href="/services"
                             className="text-primary hover:text-primary-hover hover:underline"

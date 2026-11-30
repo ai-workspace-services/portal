@@ -3,6 +3,7 @@
  * 服务端渲染，品牌域名下直接返回 200，不再跳转到 /support。
  * content-service 不可达时仍渲染公开的 GitHub 文档入口，保证页面始终有实质内容。
  */
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PublicPageIntro } from "@/components/public/PublicPageShell";
@@ -13,6 +14,13 @@ import { getDocCollections, getDocsHomeContent } from "./resources.server";
 import type { DocCollection } from "./types";
 
 export const revalidate = 300;
+
+export const metadata: Metadata = {
+  title: "产品文档与自建部署指南",
+  description:
+    "XWorkmate、XConnect 与 Open Platform 官方技术文档，涵盖客户端使用指南、多云架构说明、电子书教程与自建部署运维手册。",
+  alternates: { canonical: "https://xworktech.com/docs" },
+};
 
 function collectionHref(collection: DocCollection): string {
   if (collection.entryHref) return collection.entryHref;
