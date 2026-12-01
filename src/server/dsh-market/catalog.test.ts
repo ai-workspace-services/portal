@@ -71,7 +71,11 @@ describe("official DSH plugin catalog helpers", () => {
       "remote-bot",
     );
     expect(catalogHits[0]?.remoteEntry?.url).toBe("https://mausbot.svc.plus");
+    expect(catalogHits[0]?.remoteEntry?.url).not.toContain("ai-desktop.svc.plus");
+    expect(catalogHits[0]?.remoteEntry?.url).not.toContain("bridge.svc.plus");
     expect(catalogHits[0]?.remoteEntry?.note).toContain("尚未并入生产工作区");
-    expect(catalogHits[0]?.remoteEntry?.note).toContain("不是 Bridge 地址");
+    expect(catalogHits[0]?.remoteEntry?.note).toContain("不是 https://ai-desktop.svc.plus");
+    expect(catalogHits[0]?.remoteEntry?.note).toContain("不是 https://bridge.svc.plus");
+    expect(catalogHits[0]?.remoteEntry?.note).toContain("xworkmate-bridge.svc.plus");
   });
 });
