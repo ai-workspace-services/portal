@@ -4,7 +4,7 @@ import ProductOverview from "@/components/products/ProductOverview";
 import { publicDiscovery } from "@/data/content/public-discovery";
 
 export const metadata: Metadata = {
-  title: "Products | XWork Technologies",
+  title: "Products",
   description: publicDiscovery.overview.description.en,
   alternates: {
     canonical: "https://xworktech.com/products",
