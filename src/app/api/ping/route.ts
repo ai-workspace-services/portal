@@ -75,10 +75,11 @@ async function probeUpstreams(): Promise<Record<string, TUpstreamProbeResult> | 
 }
 
 export async function GET(request: Request) {
+  const isLiveProbe = new URL(request.url).searchParams.get('live') === '1'
   const hostnameHeader = request.headers.get('host') ?? undefined
   const runtimeConfig = loadRuntimeConfig({ hostname: hostnameHeader })
   const releaseMetadata = resolveReleaseImageMetadata(process.env.FRONTEND_IMAGE)
-  const upstreams = await probeUpstreams()
+  const upstreams = isLiveProbe ? undefined : await probeUpstreams()
 
   const payload = {
     status: 'ok' as const,
@@ -92,7 +93,9 @@ export async function GET(request: Request) {
     ...(upstreams !== undefined ? { upstreams } : {}),
   }
 
-  console.info('[runtime-config] /api/ping resolved config snippet', payload)
+  if (!isLiveProbe) {
+    console.info('[runtime-config] /api/ping resolved config snippet', payload)
+  }
 
   return NextResponse.json(payload)
 }

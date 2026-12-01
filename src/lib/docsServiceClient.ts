@@ -224,7 +224,7 @@ export async function getDocCollections(
 ): Promise<DocCollectionPayload[]> {
   const lang = langOverride || (await detectLanguage());
   const search = new URLSearchParams({ lang });
-  if (options?.summary) search.set("summary", "1");
+  if (options?.summary !== false) search.set("summary", "1");
   return request<DocCollectionPayload[]>(`/api/v1/docs/collections?${search.toString()}`, {
     tags: [CONTENT_CACHE_TAGS.docs],
   });

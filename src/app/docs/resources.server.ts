@@ -13,7 +13,7 @@ export const getDocCollections = cache(async (): Promise<DocCollection[]> => {
   if (!isDocsModuleEnabled()) {
     return []
   }
-  return loadDocCollections()
+  return loadDocCollections(undefined, { summary: true })
 })
 
 export const getDocsHomeContent = cache(async () => {
@@ -42,7 +42,7 @@ export async function getDocCollectionParams(): Promise<Array<{ collection: stri
     return []
   }
   try {
-    const collections = await loadDocCollections(getDefaultContentLanguage())
+    const collections = await loadDocCollections(getDefaultContentLanguage(), { summary: true })
     return collections.map((collection) => ({ collection: collection.slug }))
   } catch (error) {
     console.warn('Skipping docs prerender: content service unavailable', error)

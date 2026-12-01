@@ -20,6 +20,7 @@ export async function generateStaticParams() {
       page: 1,
       pageSize: 500,
       lang: "default",
+      summary: true,
     });
     return posts.map((post) => ({ slug: post.slug.split("/") }));
   } catch (error) {

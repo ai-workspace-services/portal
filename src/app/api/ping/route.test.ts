@@ -65,4 +65,20 @@ describe("digest-pinned runtime release identity", () => {
       fetchSpy.mockRestore();
     }
   });
+
+  it("skips upstream probes when ?live=1 is set even if CONSOLE_PING_UPSTREAM_PROBE=true", async () => {
+    vi.stubEnv("CONSOLE_PING_UPSTREAM_PROBE", "true");
+    vi.stubEnv("RUNTIME_AUTH_URL", "http://web-saas-accounts.web-saas-prod.svc.cluster.local:80/");
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    try {
+      const { GET } = await import("./route");
+      const response = await GET(new Request("https://console.svc.plus/api/ping?live=1"));
+      const data = await response.json();
+      expect(response.status).toBe(200);
+      expect(data.upstreams).toBeUndefined();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });
