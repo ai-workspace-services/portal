@@ -84,7 +84,7 @@ Portal 只负责 UI、交互、路由与服务端代理：账户、会话与订�
 - **Bot 团队**（`/ai-workspace/bot-team`）：派发后台任务，查看账号下的任务会话。
 - **任务中枢**（`/ai-workspace/tasks`）：跨 Agent 的任务与共享记忆视图。
 
-请求流向：Chat 经 `/api/xworkmate/bridge`（访客为 `/api/ai-workspace/free`）到 Bridge；
+请求流向：Chat 经登录后的 `/api/xworkmate/bridge` 到 Bridge（须登录；访客试用已下线）；
 Bot 团队任务经 `/api/ai-workspace/sessions/*` 到 Accounts 的任务会话 API，
 消息携带 `routing: {roleMode: "auto", role}`，事件按序号折叠成每次运行的状态。
 角色名与 XWorkmate App 一致，改动时两端需同步。

@@ -88,7 +88,7 @@ content area.
 - **Bot team** (`/ai-workspace/bot-team`): dispatch background tasks and see the account's task sessions.
 - **Task hub** (`/ai-workspace/tasks`): the cross-agent task and shared-memory view.
 
-Request flow: Chat goes through `/api/xworkmate/bridge` (guests use `/api/ai-workspace/free`) to the Bridge. Bot team
+Request flow: Chat goes through the authenticated `/api/xworkmate/bridge` to the Bridge (login required; guest trial is retired). Bot team
 tasks go through `/api/ai-workspace/sessions/*` to the Accounts task-session API; the message carries
 `routing: {roleMode: "auto", role}`, and the events are folded in sequence order into a state per run. Role names match
 the XWorkmate App, so change them in both places together.

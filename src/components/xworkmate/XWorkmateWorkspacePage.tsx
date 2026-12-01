@@ -45,7 +45,6 @@ import { PaneToggleIcon } from "@/components/ai-workspace/shell/PaneToggleIcon";
 import { SidebarRevealButton } from "@/components/ai-workspace/shell/SidebarRevealButton";
 import {
   makeId,
-  newTask,
   useOptionalWorkspaceShell,
   useWorkspaceShell,
   WorkspaceShellProvider,
@@ -106,23 +105,7 @@ type ComposerFile = {
 type XWorkmateWorkspacePageProps = {
   initialPrompt?: string;
   initialSessionKey?: string;
-  trialMode?: boolean;
 };
-
-type TrialStatus = {
-  mode: "trial" | "account";
-  canPersist: boolean;
-  canDownload: boolean;
-  trial?: {
-    limit: number;
-    used: number;
-    remaining: number;
-  };
-  registerHref?: string;
-  message?: string;
-};
-
-const DEFAULT_REGISTER_HREF = "/register?returnTo=%2Fai-workspace";
 
 function seedTasks(): TaskItem[] {
   const ago = (minutes: number) => Date.now() - minutes * 60 * 1000;
@@ -144,10 +127,20 @@ function seedTasks(): TaskItem[] {
   });
   return [
     seed("task-current", "新对话", "", 55),
-    seed("task-images", "连续制作7张图片", "等待通过 bridge 重新提交任务。", 55),
-    seed("task-pdf", "PDF制作", "完成了，PDF 已输出在任务工作区内。", 65, "done", [
-      { name: "result.pdf" },
-    ]),
+    seed(
+      "task-images",
+      "连续制作7张图片",
+      "等待通过 bridge 重新提交任务。",
+      55,
+    ),
+    seed(
+      "task-pdf",
+      "PDF制作",
+      "完成了，PDF 已输出在任务工作区内。",
+      65,
+      "done",
+      [{ name: "result.pdf" }],
+    ),
     seed("task-video", "视频制作", "等待通过 bridge 重新提交任务。", 55),
   ];
 }
@@ -223,7 +216,7 @@ export function XWorkmateWorkspacePage(
   return (
     <WorkspaceShellProvider
       homeHref="/xworkmate"
-      initialTasks={() => (props.trialMode ? [newTask()] : seedTasks())}
+      initialTasks={() => seedTasks()}
     >
       <AiWorkspaceShell>
         <ConversationWorkspace {...props} />
@@ -235,7 +228,6 @@ export function XWorkmateWorkspacePage(
 function ConversationWorkspace({
   initialPrompt = "",
   initialSessionKey = "",
-  trialMode = false,
 }: XWorkmateWorkspacePageProps): ReactNode {
   const shell = useWorkspaceShell();
   const [prompt, setPrompt] = useState(initialPrompt);
@@ -250,35 +242,10 @@ function ConversationWorkspace({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lastError, setLastError] = useState("");
   const [workingDirectory, setWorkingDirectory] = useState("");
-  const [trialStatus, setTrialStatus] = useState<TrialStatus | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const bridgeEndpoint = trialMode
-    ? "/api/ai-workspace/free"
-    : "/api/xworkmate/bridge";
-  const isGuest = trialMode && trialStatus?.mode === "trial";
-  // Bot team tasks run under the signed-in account; until the free endpoint
-  // confirms one, the Bot roles stay locked.
-  const botRolesLocked = trialMode && trialStatus?.mode !== "account";
-  const registerHref = trialStatus?.registerHref ?? DEFAULT_REGISTER_HREF;
-
-  const refreshTrialStatus = useCallback(async () => {
-    if (!trialMode) {
-      return;
-    }
-    try {
-      const response = await fetch("/api/ai-workspace/free", {
-        credentials: "include",
-        cache: "no-store",
-      });
-      if (response.ok) {
-        setTrialStatus((await response.json()) as TrialStatus);
-      }
-    } catch {
-      // The Bridge status remains the primary connectivity signal.
-    }
-  }, [trialMode]);
+  const bridgeEndpoint = "/api/xworkmate/bridge";
 
   const activeTask = useMemo(
     () =>
@@ -315,17 +282,12 @@ function ConversationWorkspace({
   useEffect(() => {
     let cancelled = false;
     void checkBridge(() => cancelled);
-    void refreshTrialStatus();
     return () => {
       cancelled = true;
     };
-  }, [checkBridge, refreshTrialStatus]);
+  }, [checkBridge]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
-
-  useEffect(() => {
-    if (botRolesLocked && runsOnBotTeam(role)) setRole("chat");
-  }, [botRolesLocked, role]);
 
   const appendMessage = (taskId: string, message: ConversationMessage) => {
     shell.updateTask(taskId, (task) => ({
@@ -361,7 +323,8 @@ function ConversationWorkspace({
   const composeTaskText = (trimmed: string): string => {
     const lines = [trimmed];
     if (plugins.length) lines.push(`使用内置插件：${plugins.join("、")}`);
-    if (files.length) lines.push(`附件：${files.map((file) => file.name).join("、")}`);
+    if (files.length)
+      lines.push(`附件：${files.map((file) => file.name).join("、")}`);
     return lines.filter(Boolean).join("\n\n");
   };
 
@@ -435,7 +398,6 @@ function ConversationWorkspace({
       state: failed ? "error" : "done",
       files: artifacts.length ? artifacts : current.files,
     }));
-    void refreshTrialStatus();
   };
 
   /** 立即执行 with a Bot role: DS Bot runs it and the answer comes back here. */
@@ -467,7 +429,11 @@ function ConversationWorkspace({
         text: view.answer || "Bot 团队已完成，但没有返回文本结果。",
         pending: false,
       });
-    } else if (view.phase === "failed" || view.phase === "rejected" || view.phase === "cancelled") {
+    } else if (
+      view.phase === "failed" ||
+      view.phase === "rejected" ||
+      view.phase === "cancelled"
+    ) {
       replaceMessage(task.id, pendingId, {
         header: roleAnswerHeader(view, label),
         text: view.error || BOT_TASK_PHASE_LABEL[view.phase],
@@ -484,7 +450,12 @@ function ConversationWorkspace({
     shell.updateTask(task.id, (current) => ({
       ...current,
       preview: view.answer || view.error || BOT_TASK_PHASE_LABEL[view.phase],
-      state: view.phase === "completed" ? "done" : view.phase === "failed" || view.phase === "rejected" ? "error" : "idle",
+      state:
+        view.phase === "completed"
+          ? "done"
+          : view.phase === "failed" || view.phase === "rejected"
+            ? "error"
+            : "idle",
     }));
   };
 
@@ -529,19 +500,14 @@ function ConversationWorkspace({
       const message =
         error instanceof Error ? error.message : "Bridge request failed.";
       setLastError(message);
-      if (trialMode && message.includes("额度已用尽")) {
-        setTrialStatus((current) =>
-          current?.trial
-            ? { ...current, trial: { ...current.trial, remaining: 0 } }
-            : current,
-        );
-      }
       shell.updateTask(task.id, (current) => ({
         ...current,
         preview: message,
         state: "error",
         messages: current.messages.map((item) =>
-          item.pending ? { ...item, pending: false, error: true, text: message } : item,
+          item.pending
+            ? { ...item, pending: false, error: true, text: message }
+            : item,
         ),
       }));
     } finally {
@@ -550,7 +516,11 @@ function ConversationWorkspace({
   };
 
   const onComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (
+      event.key === "Enter" &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
+    ) {
       event.preventDefault();
       void submit(false);
     }
@@ -567,12 +537,6 @@ function ConversationWorkspace({
             <PlayCircle className="size-4 text-[#075ecc] dark:text-primary" />
             对话工作流
           </span>
-          {isGuest ? (
-            <span className="hidden rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-700 sm:inline">
-              访客试用 · 剩余 {trialStatus?.trial?.remaining ?? "—"}/
-              {trialStatus?.trial?.limit ?? "—"}
-            </span>
-          ) : null}
           <div className="ml-auto flex items-center gap-2">
             <span className="hidden h-8 items-center gap-1.5 rounded-lg border border-[#e4e8ef] px-2.5 text-xs text-[#566174] sm:inline-flex dark:border-surface-border dark:text-text-muted">
               <Menu className="size-3.5" />
@@ -623,17 +587,6 @@ function ConversationWorkspace({
                 {lastError}
               </div>
             ) : null}
-            {isGuest ? (
-              <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border border-blue-100 bg-blue-50/80 px-3 py-2 text-xs text-blue-700">
-                <span className="leading-5">
-                  访客任务临时执行，不保存会话和下载制品。注册后可开启 7 天 Free 使用，并可交给 Bot 团队执行。
-                </span>
-                <a className="shrink-0 underline underline-offset-2" href={registerHref}>
-                  去注册
-                </a>
-              </div>
-            ) : null}
-
             <div className="rounded-2xl border border-[#e1e6ed] bg-white p-3 shadow-[0_4px_18px_rgba(15,23,42,0.04)] transition focus-within:border-[#9cc0ef] dark:border-surface-border dark:focus-within:border-[color:var(--color-primary-border)]">
               <div className="flex flex-wrap items-center gap-1.5">
                 <DropdownMenu.Root>
@@ -643,10 +596,18 @@ function ConversationWorkspace({
                     </ComposerIconButton>
                   </DropdownMenu.Trigger>
                   <DropdownMenu.Portal>
-                    <DropdownMenu.Content align="start" sideOffset={6} className={menuClass}>
+                    <DropdownMenu.Content
+                      align="start"
+                      sideOffset={6}
+                      className={menuClass}
+                    >
                       <DropdownMenu.Item
                         className={menuItemClass}
-                        onSelect={() => document.getElementById("xworkmate-file-input")?.click()}
+                        onSelect={() =>
+                          document
+                            .getElementById("xworkmate-file-input")
+                            ?.click()
+                        }
                       >
                         <Paperclip className="size-4 text-[#697386] dark:text-text-muted" />
                         添加照片和文件
@@ -665,12 +626,19 @@ function ConversationWorkspace({
 
                 <DropdownMenu.Root>
                   <DropdownMenu.Trigger asChild>
-                    <ComposerIconButton label="内置插件" active={plugins.length > 0}>
+                    <ComposerIconButton
+                      label="内置插件"
+                      active={plugins.length > 0}
+                    >
                       <Puzzle className="size-4" />
                     </ComposerIconButton>
                   </DropdownMenu.Trigger>
                   <DropdownMenu.Portal>
-                    <DropdownMenu.Content align="start" sideOffset={6} className={cn(menuClass, "w-[360px]")}>
+                    <DropdownMenu.Content
+                      align="start"
+                      sideOffset={6}
+                      className={cn(menuClass, "w-[360px]")}
+                    >
                       {BUILTIN_PLUGIN_GROUPS.map((group) => (
                         <DropdownMenu.Group key={group.category}>
                           <DropdownMenu.Label className="px-2.5 pb-1 pt-2 text-xs text-[#8a93a2] dark:text-text-subtle">
@@ -686,20 +654,31 @@ function ConversationWorkspace({
                                   setPlugins((current) =>
                                     checked
                                       ? [...current, plugin.name]
-                                      : current.filter((name) => name !== plugin.name),
+                                      : current.filter(
+                                          (name) => name !== plugin.name,
+                                        ),
                                   )
                                 }
                                 onSelect={(event) => event.preventDefault()}
                                 className={menuItemClass}
                               >
-                                <span className={cn("grid size-6 shrink-0 place-items-center rounded-md text-white", plugin.color)}>
+                                <span
+                                  className={cn(
+                                    "grid size-6 shrink-0 place-items-center rounded-md text-white",
+                                    plugin.color,
+                                  )}
+                                >
                                   <plugin.icon className="size-3.5" />
                                 </span>
-                                <span className="shrink-0 font-medium">{plugin.name}</span>
+                                <span className="shrink-0 font-medium">
+                                  {plugin.name}
+                                </span>
                                 <span className="min-w-0 flex-1 truncate text-xs text-[#8a93a2] dark:text-text-subtle">
                                   {plugin.desc}
                                 </span>
-                                {selected ? <Check className="size-4 text-[#075ecc] dark:text-primary" /> : null}
+                                {selected ? (
+                                  <Check className="size-4 text-[#075ecc] dark:text-primary" />
+                                ) : null}
                               </DropdownMenu.CheckboxItem>
                             );
                           })}
@@ -709,7 +688,7 @@ function ConversationWorkspace({
                   </DropdownMenu.Portal>
                 </DropdownMenu.Root>
 
-                <RoleMenu role={role} onChange={setRole} locked={botRolesLocked} />
+                <RoleMenu role={role} onChange={setRole} locked={false} />
 
                 <span
                   className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[#697386] dark:text-text-muted"
@@ -727,7 +706,9 @@ function ConversationWorkspace({
                       icon={<Puzzle className="size-3.5" />}
                       label={name}
                       onRemove={() =>
-                        setPlugins((current) => current.filter((item) => item !== name))
+                        setPlugins((current) =>
+                          current.filter((item) => item !== name),
+                        )
                       }
                     />
                   ))}
@@ -743,7 +724,9 @@ function ConversationWorkspace({
                       }
                       label={file.name}
                       onRemove={() =>
-                        setFiles((current) => current.filter((item) => item.id !== file.id))
+                        setFiles((current) =>
+                          current.filter((item) => item.id !== file.id),
+                        )
                       }
                     />
                   ))}
@@ -801,7 +784,9 @@ function ConversationWorkspace({
               <h2 className="truncate text-sm font-medium text-[#17181c] dark:text-text">
                 {activeTask?.title || "未命名对话"}
               </h2>
-              <p className="text-xs text-[#8a93a2] dark:text-text-subtle">当前任务工作路径</p>
+              <p className="text-xs text-[#8a93a2] dark:text-text-subtle">
+                当前任务工作路径
+              </p>
             </div>
             <button
               type="button"
@@ -818,8 +803,12 @@ function ConversationWorkspace({
             <Copy className="ml-auto size-3.5 shrink-0" />
           </div>
           <div className="mt-3 flex rounded-lg bg-[#f3f5f8] p-1 text-xs dark:bg-surface-muted">
-            <span className="rounded-md bg-white px-3 py-1 text-[#17181c] shadow-sm dark:text-text">全部文件</span>
-            <span className="px-3 py-1 text-[#697386] dark:text-text-muted">预览</span>
+            <span className="rounded-md bg-white px-3 py-1 text-[#17181c] shadow-sm dark:text-text">
+              全部文件
+            </span>
+            <span className="px-3 py-1 text-[#697386] dark:text-text-muted">
+              预览
+            </span>
           </div>
 
           <div className="flex min-h-0 flex-1 items-center justify-center text-center">
@@ -840,8 +829,12 @@ function ConversationWorkspace({
             ) : (
               <div>
                 <Folder className="mx-auto size-8 text-[#c5ccd6]" />
-                <div className="mt-3 text-sm text-[#3d4553] dark:text-text">暂无文件</div>
-                <p className="mt-1 text-xs text-[#8a93a2] dark:text-text-subtle">当前会话还没有可展示的制品。</p>
+                <div className="mt-3 text-sm text-[#3d4553] dark:text-text">
+                  暂无文件
+                </div>
+                <p className="mt-1 text-xs text-[#8a93a2] dark:text-text-subtle">
+                  当前会话还没有可展示的制品。
+                </p>
               </div>
             )}
           </div>
@@ -871,7 +864,11 @@ function ConnectionChip({
   onRetry: () => void;
 }) {
   const label =
-    status === "connected" ? "Bridge 已连接" : status === "checking" ? "连接中…" : "Bridge 未连接";
+    status === "connected"
+      ? "Bridge 已连接"
+      : status === "checking"
+        ? "连接中…"
+        : "Bridge 未连接";
   return (
     <button
       type="button"
@@ -893,7 +890,13 @@ function ConnectionChip({
   );
 }
 
-function ConnectBridgeCard({ error, onRetry }: { error: string; onRetry: () => void }) {
+function ConnectBridgeCard({
+  error,
+  onRetry,
+}: {
+  error: string;
+  onRetry: () => void;
+}) {
   return (
     <div className="mx-auto mt-6 w-full max-w-[560px] rounded-2xl border border-[#e4e8ef] bg-white p-6 shadow-[0_8px_24px_rgba(15,23,42,0.05)] dark:border-surface-border">
       <div className="flex items-start gap-4">
@@ -901,12 +904,17 @@ function ConnectBridgeCard({ error, onRetry }: { error: string; onRetry: () => v
           <Plug className="size-5" />
         </div>
         <div className="min-w-0">
-          <h1 className="text-lg font-semibold text-[#17181c] dark:text-text">先连接 Bridge</h1>
+          <h1 className="text-lg font-semibold text-[#17181c] dark:text-text">
+            先连接 Bridge
+          </h1>
           <p className="mt-1 text-sm leading-6 text-[#697386] dark:text-text-muted">
-            XWorkmate 通过 Bridge 调用模型与工具。连接恢复后即可开始对话或运行任务。
+            XWorkmate 通过 Bridge
+            调用模型与工具。连接恢复后即可开始对话或运行任务。
           </p>
           {error ? (
-            <p className="mt-2 rounded-md bg-red-50 px-2.5 py-1.5 text-xs text-red-600">{error}</p>
+            <p className="mt-2 rounded-md bg-red-50 px-2.5 py-1.5 text-xs text-red-600">
+              {error}
+            </p>
           ) : null}
           <button
             type="button"
@@ -930,9 +938,12 @@ function StartCard({ onStart }: { onStart: () => void }) {
           <Pencil className="size-5" />
         </div>
         <div className="min-w-0">
-          <h1 className="text-lg font-semibold text-[#17181c] dark:text-text">开始对话或运行任务</h1>
+          <h1 className="text-lg font-semibold text-[#17181c] dark:text-text">
+            开始对话或运行任务
+          </h1>
           <p className="mt-1 text-sm leading-6 text-[#697386] dark:text-text-muted">
-            输入需求，连接模型与工具，让 XWorkmate 帮你把想法推进到结果。Chat 直接回答；其他角色交给 Bot 团队执行。
+            输入需求，连接模型与工具，让 XWorkmate 帮你把想法推进到结果。Chat
+            直接回答；其他角色交给 Bot 团队执行。
           </p>
           <button
             type="button"
@@ -955,7 +966,10 @@ function MessageBubble({ message }: { message: ConversationMessage }) {
         <Bot className="size-3.5 text-[#075ecc] dark:text-primary" />
         <span>{message.text}</span>
         {message.link ? (
-          <Link href={message.link.href} className="text-[#075ecc] underline underline-offset-2 dark:text-primary">
+          <Link
+            href={message.link.href}
+            className="text-[#075ecc] underline underline-offset-2 dark:text-primary"
+          >
             {message.link.label}
           </Link>
         ) : null}
@@ -1025,7 +1039,11 @@ function RoleMenu({
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="start" sideOffset={6} className={cn(menuClass, "w-[280px]")}>
+        <DropdownMenu.Content
+          align="start"
+          sideOffset={6}
+          className={cn(menuClass, "w-[280px]")}
+        >
           <DropdownMenu.Label className="px-2.5 pb-1 pt-1.5 text-xs text-[#8a93a2] dark:text-text-subtle">
             Chat ⟶ Worker ⟶ Engineer ⟶ Architect ⟷ Researcher ⟶ Specialist
           </DropdownMenu.Label>
@@ -1042,10 +1060,14 @@ function RoleMenu({
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{option.label}</span>
                   <span className="block truncate text-xs text-[#8a93a2] dark:text-text-subtle">
-                    {optionLocked ? "登录账号后可交给 Bot 团队" : option.description}
+                    {optionLocked
+                      ? "登录账号后可交给 Bot 团队"
+                      : option.description}
                   </span>
                 </span>
-                {option.value === role ? <Check className="size-4 text-[#075ecc] dark:text-primary" /> : null}
+                {option.value === role ? (
+                  <Check className="size-4 text-[#075ecc] dark:text-primary" />
+                ) : null}
               </DropdownMenu.Item>
             );
           })}
@@ -1058,7 +1080,10 @@ function RoleMenu({
 const ComposerIconButton = forwardRef<
   HTMLButtonElement,
   { label: string; active?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>
->(function ComposerIconButton({ label, active = false, children, className, ...rest }, ref) {
+>(function ComposerIconButton(
+  { label, active = false, children, className, ...rest },
+  ref,
+) {
   return (
     <button
       ref={ref}
@@ -1068,7 +1093,8 @@ const ComposerIconButton = forwardRef<
       {...rest}
       className={cn(
         "grid size-8 place-items-center rounded-lg border border-[#e4e8ef] bg-white text-[#697386] transition hover:bg-[#f6f8fb] hover:text-[#17181c] dark:border-surface-border dark:text-text-muted dark:hover:bg-surface dark:hover:text-text",
-        active && "border-[#b9d3f5] bg-[#eef5fe] text-[#075ecc] dark:border-[color:var(--color-primary-border)] dark:bg-primary-muted dark:text-primary",
+        active &&
+          "border-[#b9d3f5] bg-[#eef5fe] text-[#075ecc] dark:border-[color:var(--color-primary-border)] dark:bg-primary-muted dark:text-primary",
         className,
       )}
     >

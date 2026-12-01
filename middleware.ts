@@ -6,12 +6,22 @@ import { CONSOLE_ORIGIN, isConsolePath } from "./src/lib/consoleNavigation";
 
 const MARKETING_HOSTS = new Set(["xworktech.com", "www.xworktech.com"]);
 
+function isWorkspacePath(pathname: string): boolean {
+  return (
+    pathname === "/ai-workspace" ||
+    pathname.startsWith("/ai-workspace/") ||
+    pathname === "/xworkmate" ||
+    pathname.startsWith("/xworkmate/")
+  );
+}
+
 function isProtectedPath(pathname: string): boolean {
   return (
     pathname === "/panel" ||
     pathname.startsWith("/panel/") ||
     pathname === "/referrals" ||
-    pathname.startsWith("/referrals/")
+    pathname.startsWith("/referrals/") ||
+    isWorkspacePath(pathname)
   );
 }
 

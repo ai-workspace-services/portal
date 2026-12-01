@@ -108,3 +108,49 @@ describe("middleware public route policy", () => {
     expect(response).toBeUndefined();
   });
 });
+
+it("redirects /ai-workspace and /xworkmate to login when no session cookie exists", () => {
+  const workspace = middleware(
+    new NextRequest("https://console.svc.plus/ai-workspace?entry=trial"),
+  );
+  const conversation = middleware(
+    new NextRequest("https://console.svc.plus/ai-workspace/conversation/abc"),
+  );
+  const xworkmate = middleware(
+    new NextRequest("https://console.svc.plus/xworkmate"),
+  );
+
+  expect(workspace?.status).toBe(307);
+  expect(workspace?.headers.get("location")).toContain(
+    "/login?redirect=%2Fai-workspace%3Fentry%3Dtrial",
+  );
+  expect(conversation?.headers.get("location")).toContain(
+    "/login?redirect=%2Fai-workspace%2Fconversation%2Fabc",
+  );
+  expect(xworkmate?.headers.get("location")).toContain(
+    "/login?redirect=%2Fxworkmate",
+  );
+});
+
+it("allows workspace pages when a session cookie exists", () => {
+  const request = new NextRequest("https://console.svc.plus/ai-workspace");
+  request.cookies.set("xc_session", "token");
+  expect(middleware(request)).toBeUndefined();
+});
+
+it("keeps marketing workspace pages public", () => {
+  expect(
+    middleware(new NextRequest("https://console.svc.plus/xworkmate-suite")),
+  ).toBeUndefined();
+  expect(
+    middleware(
+      new NextRequest("https://console.svc.plus/products/ai-workspace"),
+    ),
+  ).toBeUndefined();
+  expect(
+    middleware(new NextRequest("https://console.svc.plus/cloud_iac")),
+  ).toBeUndefined();
+  expect(
+    middleware(new NextRequest("https://console.svc.plus/support")),
+  ).toBeUndefined();
+});
