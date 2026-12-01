@@ -12,6 +12,7 @@ export function XWorkmateWorkspaceRoute(): ReactNode {
     <XWorkmateWorkspacePage
       initialPrompt={searchParams.get("prompt") ?? ""}
       initialSessionKey={searchParams.get("sessionKey") ?? ""}
+      view={searchParams.get("view") ?? ""}
     />
   );
 }

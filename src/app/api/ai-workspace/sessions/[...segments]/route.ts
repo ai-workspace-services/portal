@@ -85,7 +85,12 @@ async function proxy(
     });
   } catch {
     return Response.json(
-      { error: { message: "Bridge is unavailable." } },
+      {
+        error: {
+          code: "bridge_unreachable",
+          message: "The Bridge server is unreachable.",
+        },
+      },
       { status: 502 },
     );
   }

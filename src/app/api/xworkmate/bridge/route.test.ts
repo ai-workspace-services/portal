@@ -126,4 +126,34 @@ describe("authenticated xworkmate bridge proxy", () => {
       2,
     );
   });
+
+  it("maps a thrown Bridge fetch to a structured 502", async () => {
+    getAccountSession.mockResolvedValue({
+      token: "xc-session-token",
+      user: { id: "user-1" },
+    });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/xworkmate/profile/sync")) {
+        return Response.json({
+          BRIDGE_SERVER_URL: "https://xworkmate-bridge.svc.plus",
+          bridgeCredential: { token: "user-bridge-token" },
+        });
+      }
+      if (url === "https://xworkmate-bridge.svc.plus/api/ping") {
+        throw new TypeError("fetch failed");
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const ping = await GET(
+      new NextRequest("http://localhost/api/xworkmate/bridge?action=ping"),
+    );
+    expect(ping.status).toBe(502);
+    const body = await ping.json();
+    expect(body.error.code).toBe("bridge_unreachable");
+    expect(body.error.message).toContain("xworkmate-bridge.svc.plus");
+    expect(JSON.stringify(body)).not.toContain("user-bridge-token");
+  });
 });
