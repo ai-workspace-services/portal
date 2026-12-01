@@ -43,4 +43,35 @@ describe("official DSH plugin catalog helpers", () => {
       "dsh plugin --profile web add @deepseek-ai/dsh-cua-bundle",
     );
   });
+
+  it("reserves mausbot.svc.plus on dsh-dbot-class plugins without treating it as a Bridge URL", () => {
+    const resolved = resolveDefaultPlugins([
+      ...sample,
+      {
+        name: "ds-harness-remote",
+        title: "ds-harness-remote",
+        description: "remote",
+        inOfficialCatalog: true,
+      },
+    ]);
+    const remote = resolved.find((item) => item.installName === "ds-harness-remote");
+    const market = resolved.find((item) => item.installName === "dshmarket");
+    expect(remote?.remoteEntry?.status).toBe("reserved");
+    expect(remote?.remoteEntry?.url).toBe("https://mausbot.svc.plus");
+    expect(market?.remoteEntry).toBeUndefined();
+
+    const catalogHits = searchCatalog(
+      [
+        {
+          name: "dsh-remote-bot-bridge",
+          description: "bot-to-bot",
+          inOfficialCatalog: true,
+        },
+      ],
+      "remote-bot",
+    );
+    expect(catalogHits[0]?.remoteEntry?.url).toBe("https://mausbot.svc.plus");
+    expect(catalogHits[0]?.remoteEntry?.note).toContain("尚未并入生产工作区");
+    expect(catalogHits[0]?.remoteEntry?.note).toContain("不是 Bridge 地址");
+  });
 });

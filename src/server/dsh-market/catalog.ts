@@ -4,6 +4,8 @@ import {
   DEFAULT_DSH_PLUGINS,
   DSH_PLUGIN_CATALOG_URL,
   officialInstallCommand,
+  reservedDshDbotRemoteEntry,
+  isDshDbotClassPlugin,
   type DefaultDshPluginSpec,
 } from "@/config/dshDefaultPlugins";
 
@@ -89,11 +91,21 @@ export async function loadOfficialCatalog(
   return plugins;
 }
 
+export function withDbotRemoteEntry<T extends { name?: string; installName?: string }>(
+  plugin: T,
+): T & { remoteEntry?: ReturnType<typeof reservedDshDbotRemoteEntry> } {
+  const name = plugin.installName ?? plugin.name ?? "";
+  if (!isDshDbotClassPlugin(name)) {
+    return plugin;
+  }
+  return { ...plugin, remoteEntry: reservedDshDbotRemoteEntry() };
+}
+
 export function searchCatalog(
   plugins: CatalogPlugin[],
   query: string,
   limit = 40,
-): CatalogPlugin[] {
+): Array<CatalogPlugin & { remoteEntry?: ReturnType<typeof reservedDshDbotRemoteEntry> }> {
   const needle = query.trim().toLowerCase();
   const filtered = needle
     ? plugins.filter((plugin) => {
@@ -109,7 +121,9 @@ export function searchCatalog(
         return hay.includes(needle);
       })
     : plugins;
-  return filtered.slice(0, Math.min(Math.max(limit, 1), 100));
+  return filtered
+    .slice(0, Math.min(Math.max(limit, 1), 100))
+    .map((plugin) => withDbotRemoteEntry(plugin));
 }
 
 export function resolveDefaultPlugins(
@@ -119,7 +133,7 @@ export function resolveDefaultPlugins(
   const byName = new Map(plugins.map((plugin) => [plugin.name, plugin]));
   return specs.map((spec) => {
     const catalog = byName.get(spec.installName);
-    return {
+    return withDbotRemoteEntry({
       ...spec,
       installCommand: officialInstallCommand(spec.installName),
       inOfficialCatalog: Boolean(catalog),
@@ -128,6 +142,6 @@ export function resolveDefaultPlugins(
       repositoryUrl: catalog?.repositoryUrl,
       latestVersion: catalog?.latestVersion,
       description: catalog?.description ?? spec.summary,
-    };
+    });
   });
 }

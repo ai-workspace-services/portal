@@ -10,6 +10,35 @@ export const DSH_PLUGIN_CATALOG_URL =
   "https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json";
 export const DSH_PLUGIN_PROFILE = "web";
 
+/**
+ * Reserved remote-bot entry for dsh-dbot-class plugins.
+ * This is a future SIT/remote robot URL, not the production AI Workspace
+ * origin and not a Bridge server. Do not use it as BRIDGE_SERVER_URL.
+ */
+export const DSH_DBOT_REMOTE_ENTRY_URL = "https://mausbot.svc.plus";
+export const DSH_DBOT_CLASS_PLUGIN_NAMES = [
+  "ds-harness-remote",
+  "dsh-remote-bot-bridge",
+] as const;
+
+export type DshDbotRemoteEntry = {
+  url: string;
+  status: "reserved";
+  note: string;
+};
+
+export function isDshDbotClassPlugin(name: string): boolean {
+  return (DSH_DBOT_CLASS_PLUGIN_NAMES as readonly string[]).includes(name);
+}
+
+export function reservedDshDbotRemoteEntry(): DshDbotRemoteEntry {
+  return {
+    url: DSH_DBOT_REMOTE_ENTRY_URL,
+    status: "reserved",
+    note: "远程机器人入口预留为 https://mausbot.svc.plus（dsh-dbot 类插件）。该入口尚未并入生产工作区，也不是 Bridge 地址；部署由独立任务完成。",
+  };
+}
+
 export type DefaultPluginPolicy =
   | "enabled"
   | "imported_disabled"
@@ -77,6 +106,7 @@ export const DEFAULT_DSH_PLUGINS: DefaultDshPluginSpec[] = [
     installName: "ds-harness-remote",
     policy: "enabled",
     summary: "通过端到端加密通道远程访问 DeepSeek Harness 及编码工作区。",
+    note: "dsh-dbot 类插件。远程机器人入口预留为 https://mausbot.svc.plus，尚未接入生产工作区，不作为当前 Bridge。",
   },
   {
     requestedName: "dsh-better-sidebar",

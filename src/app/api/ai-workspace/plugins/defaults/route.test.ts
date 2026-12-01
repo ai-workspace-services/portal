@@ -72,5 +72,12 @@ describe("default DSH plugin desired state", () => {
     expect(byName["@haitaopanhq/dsh-nvidia-cloud-provider"].inOfficialCatalog).toBe(
       false,
     );
+    expect(byName["ds-harness-remote"].remoteEntry).toEqual(
+      expect.objectContaining({
+        status: "reserved",
+        url: "https://mausbot.svc.plus",
+      }),
+    );
+    expect(byName.dshmarket.remoteEntry).toBeUndefined();
   });
 });

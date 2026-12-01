@@ -7,6 +7,7 @@ import {
   DSH_MARKET_SITE,
   policyLabel,
   type DefaultPluginPolicy,
+  type DshDbotRemoteEntry,
 } from "@/config/dshDefaultPlugins";
 
 type DefaultPlugin = {
@@ -22,6 +23,7 @@ type DefaultPlugin = {
   repositoryUrl?: string;
   latestVersion?: string;
   description?: string;
+  remoteEntry?: DshDbotRemoteEntry;
 };
 
 type CatalogPlugin = {
@@ -32,7 +34,22 @@ type CatalogPlugin = {
   repositoryUrl?: string;
   latestVersion?: string;
   inOfficialCatalog: boolean;
+  remoteEntry?: DshDbotRemoteEntry;
 };
+
+function RemoteEntryNote({ entry }: { entry?: DshDbotRemoteEntry }) {
+  if (!entry) {
+    return null;
+  }
+  return (
+    <p className="mt-1 text-xs leading-5 text-[#8a93a2]" data-testid="dbot-remote-entry">
+      {entry.note}{" "}
+      <a className="text-[#075ecc] underline" href={entry.url} target="_blank" rel="noreferrer">
+        {entry.url}
+      </a>
+    </p>
+  );
+}
 
 function policyClass(policy: DefaultPluginPolicy): string {
   if (policy === "installed_incompatible") {
@@ -221,6 +238,7 @@ export function PluginMarketPanel({
                 {plugin.note ? (
                   <p className="mt-1 text-xs text-[#8a93a2]">{plugin.note}</p>
                 ) : null}
+                <RemoteEntryNote entry={plugin.remoteEntry} />
                 <code className="mt-2 block overflow-x-auto rounded-lg bg-[#f8fafc] px-2 py-1 text-[11px] text-[#3d4553]">
                   {plugin.installCommand}
                 </code>
@@ -256,6 +274,7 @@ export function PluginMarketPanel({
                   {plugin.description ? (
                     <p className="mt-1 text-sm text-[#566174] dark:text-text-muted">{plugin.description}</p>
                   ) : null}
+                  <RemoteEntryNote entry={plugin.remoteEntry} />
                   <code className="mt-2 block overflow-x-auto rounded-lg bg-[#f8fafc] px-2 py-1 text-[11px] text-[#3d4553]">
                     dsh plugin --profile web add {plugin.name}
                   </code>
