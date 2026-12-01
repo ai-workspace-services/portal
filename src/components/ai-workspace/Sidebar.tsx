@@ -23,7 +23,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import Link from "next/link";
+import BoundaryLink from "@/components/common/BoundaryLink";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   useCallback,
@@ -404,7 +404,7 @@ function NavRow({
     </>
   );
   return href ? (
-    <Link
+    <BoundaryLink
       href={href}
       onClick={onClick}
       className={className}
@@ -412,7 +412,7 @@ function NavRow({
       data-testid={testId}
     >
       {content}
-    </Link>
+    </BoundaryLink>
   ) : (
     <button type="button" onClick={onClick} className={className} data-testid={testId}>
       {content}
@@ -500,7 +500,7 @@ function TaskRow({
     </>
   );
   return href ? (
-    <Link
+    <BoundaryLink
       href={href}
       onClick={onClick}
       className={className}
@@ -508,7 +508,7 @@ function TaskRow({
       title={title}
     >
       {content}
-    </Link>
+    </BoundaryLink>
   ) : (
     <button
       type="button"

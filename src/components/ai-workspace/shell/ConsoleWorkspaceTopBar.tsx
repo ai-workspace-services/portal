@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import BoundaryLink from "@/components/common/BoundaryLink";
 
 import { hasPublicUserEmail } from "@lib/publicUserIdentity";
 import { useUserStore } from "@/lib/userStore";
@@ -29,30 +29,30 @@ export function ConsoleWorkspaceTopBar() {
       data-testid="console-topbar"
       className="flex h-12 shrink-0 items-center gap-3 border-b border-[#e4e8ef] bg-white/90 px-4 backdrop-blur-md dark:border-surface-border dark:bg-surface/90"
     >
-      <Link
+      <BoundaryLink
         href="/"
         className="text-sm font-semibold tracking-tight text-[#17181c] dark:text-text"
       >
         XWork Technologies
-      </Link>
+      </BoundaryLink>
       <span className="text-[#c5ccd6]" aria-hidden="true">
         /
       </span>
-      <Link
+      <BoundaryLink
         href="/panel"
         className="text-sm text-[#566174] transition hover:text-[#17181c] dark:text-text-muted dark:hover:text-text"
       >
         控制台
-      </Link>
-      <Link
+      </BoundaryLink>
+      <BoundaryLink
         href="/ai-workspace"
         className="text-sm font-medium text-[#075ecc] dark:text-primary"
         aria-current="page"
       >
         AI Workspace
-      </Link>
+      </BoundaryLink>
       <div className="ml-auto flex min-w-0 items-center gap-2">
-        <Link
+        <BoundaryLink
           href="/panel/account"
           className={cn(
             "inline-flex max-w-[240px] items-center gap-2 rounded-full border border-[#e4e8ef] bg-white py-1 pl-1 pr-3 text-xs text-[#3d4553] transition hover:bg-[#f6f8fb] dark:border-surface-border dark:bg-surface dark:text-text",
@@ -63,7 +63,7 @@ export function ConsoleWorkspaceTopBar() {
             {initial}
           </span>
           <span className="truncate">{accountLabel}</span>
-        </Link>
+        </BoundaryLink>
       </div>
     </header>
   );
