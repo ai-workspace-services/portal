@@ -2,25 +2,28 @@
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
+  ArrowUpFromLine,
   Bot,
   ChevronDown,
-  Cloud,
   FolderGit2,
-  LayoutGrid,
   ListChecks,
   LogIn,
   MessageSquare,
+  MoreHorizontal,
   Palette,
   Pin,
   Plus,
+  Puzzle,
   RefreshCw,
   Search,
   Settings,
+  Sparkles,
   SquarePen,
+  Store,
   UserRound,
   X,
 } from "lucide-react";
-import Link from "next/link";
+import BoundaryLink from "@/components/common/BoundaryLink";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   useCallback,
@@ -88,9 +91,9 @@ function matches(query: string, ...values: (string | undefined)[]): boolean {
 }
 
 /**
- * The one sidebar of the AI Workspace, laid out like the XWorkmate App:
- * brand and collapse on one line, a dense filter, the 工作台 / 新对话 /
- * Bot 团队 rows, the task groups, and a single footer row with a gear menu.
+ * The one sidebar of the AI Workspace, fused with the official DSH home
+ * layout: product brand, a primary new-session action, plugin/automation
+ * navigation, a session list, and the Accounts identity in the footer.
  */
 export default function Sidebar({ onHide, mobile = false }: SidebarProps) {
   const shell = useWorkspaceShell();
@@ -177,27 +180,89 @@ export default function Sidebar({ onHide, mobile = false }: SidebarProps) {
     closeOnMobile?.();
   };
 
+  const hasSessions = localTasks.length + cloudSessions.length > 0;
+
   return (
     <aside
       aria-label="任务导航"
       className={cn(
-        "flex h-full w-[284px] shrink-0 flex-col border-r border-[#e4e8ef] bg-[#fbfcfe] dark:border-surface-border dark:bg-surface",
+        "flex h-full w-[284px] shrink-0 flex-col bg-[#f3f4f6] dark:border-surface-border dark:bg-surface",
         mobile && "w-[min(88vw,320px)] shadow-2xl",
       )}
     >
-      <div className="flex h-12 items-center gap-2 px-3">
-        <span className="grid size-7 place-items-center rounded-lg bg-[#075ecc] dark:bg-[var(--color-action)] text-xs font-semibold text-white">
+      <div className="flex items-center gap-2 px-3 pt-3">
+        <span className="grid size-8 place-items-center rounded-lg bg-[#17181c] text-[11px] font-semibold text-white">
           X
         </span>
-        <span className="text-sm font-semibold text-[#17181c] dark:text-text">XWorkmate</span>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-semibold leading-4 text-[#17181c] dark:text-text">
+            XWorkmate
+          </div>
+          <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-[#8a93a2] dark:text-text-subtle">
+            AI Workspace
+          </div>
+        </div>
         <button
           type="button"
           onClick={onHide}
           data-testid="sidebar-collapse"
-          className="ml-auto grid size-8 place-items-center rounded-lg text-[#697386] transition hover:bg-[#edf1f6] hover:text-[#17181c] dark:text-text-muted dark:hover:bg-surface-muted dark:hover:text-text"
+          className="grid size-8 place-items-center rounded-lg text-[#697386] transition hover:bg-[#e8eaee] hover:text-[#17181c] dark:text-text-muted dark:hover:bg-surface-muted dark:hover:text-text"
           aria-label={mobile ? "关闭任务导航" : "收起边栏"}
         >
           {mobile ? <X className="size-4" /> : <PaneToggleIcon side="left" />}
+        </button>
+      </div>
+
+      <div className="px-3 pt-3">
+        <button
+          type="button"
+          onClick={startNewTask}
+          data-testid="sidebar-new-task"
+          className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#17181c] text-sm font-medium text-white transition hover:bg-black dark:bg-white dark:text-[#17181c]"
+        >
+          <SquarePen className="size-4" />
+          新会话
+        </button>
+      </div>
+
+      <nav aria-label="工作区" className="mt-3 space-y-0.5 px-2">
+        <NavRow icon={Puzzle} label="插件" href={`${shell.homeHref}?view=plugins`} onClick={closeOnMobile} />
+        <NavRow icon={Store} label="插件市场" href={`${WORKBENCH_HREF}?view=marketplace`} onClick={closeOnMobile} />
+        <NavRow
+          href={WORKBENCH_HREF}
+          icon={Sparkles}
+          label="自动化任务"
+          selected={pathname.startsWith(WORKBENCH_HREF) && searchParams.get("view") !== "marketplace"}
+          onClick={closeOnMobile}
+        />
+        <NavRow
+          href={BOT_TEAM_HREF}
+          icon={Bot}
+          label="Bot 团队"
+          selected={pathname.startsWith(BOT_TEAM_HREF)}
+          onClick={closeOnMobile}
+        />
+        <NavRow icon={MoreHorizontal} label="更多" href="/panel" onClick={closeOnMobile} />
+      </nav>
+
+      <div className="mt-4 flex items-center gap-1 px-4 pb-1">
+        <span className="text-eyebrow font-semibold uppercase tracking-wider text-[#8a93a2] dark:text-text-subtle">
+          会话
+        </span>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="ml-auto grid size-6 place-items-center rounded-md text-[#8a93a2] transition hover:bg-[#e8eaee] hover:text-[#17181c] dark:text-text-subtle dark:hover:bg-surface-muted dark:hover:text-text"
+          aria-label="刷新任务与会话"
+        >
+          <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+        </button>
+        <button
+          type="button"
+          className="grid size-6 place-items-center rounded-md text-[#8a93a2] transition hover:bg-[#e8eaee] hover:text-[#17181c] dark:text-text-subtle dark:hover:bg-surface-muted dark:hover:text-text"
+          aria-label="排序会话"
+        >
+          <ChevronDown className="size-3.5" />
         </button>
       </div>
 
@@ -208,67 +273,35 @@ export default function Sidebar({ onHide, mobile = false }: SidebarProps) {
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="搜索任务"
-            className="h-8 w-full rounded-lg border border-[#e4e8ef] bg-white pl-8 pr-2 text-xs text-[#17181c] outline-none transition placeholder:text-[#8a93a2] focus:border-[#1260cc] focus:ring-2 focus:ring-blue-100 dark:border-surface-border dark:text-text dark:placeholder:text-text-subtle"
+            placeholder="搜索会话"
+            className="h-8 w-full rounded-lg border border-transparent bg-white/80 pl-8 pr-2 text-xs text-[#17181c] outline-none transition placeholder:text-[#8a93a2] focus:border-[#1260cc] focus:ring-2 focus:ring-blue-100 dark:border-surface-border dark:bg-surface-muted dark:text-text dark:placeholder:text-text-subtle"
           />
         </label>
       </div>
 
-      <nav aria-label="工作区" className="space-y-0.5 px-2">
-        <NavRow
-          href={WORKBENCH_HREF}
-          icon={LayoutGrid}
-          label="工作台"
-          selected={pathname.startsWith(WORKBENCH_HREF)}
-          onClick={closeOnMobile}
-        />
-        <NavRow icon={SquarePen} label="新对话" onClick={startNewTask} testId="sidebar-new-task" />
-        <NavRow
-          href={BOT_TEAM_HREF}
-          icon={Bot}
-          label="Bot 团队"
-          selected={pathname.startsWith(BOT_TEAM_HREF)}
-          onClick={closeOnMobile}
-        />
-      </nav>
-
-      <div className="mt-4 flex items-center gap-1 px-4 pb-1">
-        <span className="text-eyebrow font-semibold uppercase tracking-wider text-[#8a93a2] dark:text-text-subtle">
-          任务
-        </span>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="ml-auto grid size-6 place-items-center rounded-md text-[#8a93a2] transition hover:bg-[#edf1f6] hover:text-[#17181c] dark:text-text-subtle dark:hover:bg-surface-muted dark:hover:text-text"
-          aria-label="刷新任务与会话"
-        >
-          <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-        </button>
-        <button
-          type="button"
-          onClick={startNewTask}
-          className="grid size-6 place-items-center rounded-md text-[#8a93a2] transition hover:bg-[#edf1f6] hover:text-[#17181c] dark:text-text-subtle dark:hover:bg-surface-muted dark:hover:text-text"
-          aria-label="新建任务"
-        >
-          <Plus className="size-3.5" />
-        </button>
-      </div>
-
       <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pb-3">
-        <TaskGroup icon={Cloud} label="Gateway" count={localTasks.length}>
-          {localTasks.map((task) => (
-            <TaskRow
-              key={task.id}
-              icon={ListChecks}
-              title={task.title}
-              subtitle={task.preview}
-              meta={formatRelativeTime(task.updatedAt)}
-              selected={onHome && shell.activeTaskId === task.id}
-              running={task.state === "running"}
-              onClick={() => openLocalTask(task)}
-            />
-          ))}
-        </TaskGroup>
+        {!hasSessions && !loading && !cloudError ? (
+          <div className="px-3 py-10 text-center text-sm text-[#8a93a2] dark:text-text-subtle">
+            暂无会话
+          </div>
+        ) : null}
+
+        {localTasks.length ? (
+          <TaskGroup icon={ListChecks} label="当前会话" count={localTasks.length}>
+            {localTasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                icon={ListChecks}
+                title={task.title}
+                subtitle={task.preview}
+                meta={formatRelativeTime(task.updatedAt)}
+                selected={onHome && shell.activeTaskId === task.id}
+                running={task.state === "running"}
+                onClick={() => openLocalTask(task)}
+              />
+            ))}
+          </TaskGroup>
+        ) : null}
 
         {cloudSessions.length ? (
           <TaskGroup icon={MessageSquare} label="云端会话" count={cloudSessions.length}>
@@ -371,7 +404,7 @@ function NavRow({
     </>
   );
   return href ? (
-    <Link
+    <BoundaryLink
       href={href}
       onClick={onClick}
       className={className}
@@ -379,7 +412,7 @@ function NavRow({
       data-testid={testId}
     >
       {content}
-    </Link>
+    </BoundaryLink>
   ) : (
     <button type="button" onClick={onClick} className={className} data-testid={testId}>
       {content}
@@ -467,7 +500,7 @@ function TaskRow({
     </>
   );
   return href ? (
-    <Link
+    <BoundaryLink
       href={href}
       onClick={onClick}
       className={className}
@@ -475,7 +508,7 @@ function TaskRow({
       title={title}
     >
       {content}
-    </Link>
+    </BoundaryLink>
   ) : (
     <button
       type="button"
@@ -499,11 +532,25 @@ function openPage(href: string) {
 
 function SidebarFooter() {
   const user = useUserStore((state) => state.user);
-  const accountName = user?.name || user?.username || "访客";
+  const isLoading = useUserStore((state) => state.isLoading);
+  const accountName = user?.name || user?.username || user?.email || "账户";
   const itemClass =
     "flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-sm text-[#3d4553] outline-none data-[highlighted]:bg-[#f0f3f7] dark:text-text dark:data-[highlighted]:bg-surface-muted";
   return (
-    <div className="border-t border-[#e4e8ef] px-2 py-1 dark:border-surface-border">
+    <div className="border-t border-[#e4e8ef] px-3 py-2 dark:border-surface-border">
+      <div className="mb-2 flex items-center gap-2">
+        <span className="inline-flex items-center rounded-md bg-[#e8f1ff] px-2 py-0.5 text-[11px] font-medium text-[#3b6cb5] dark:bg-primary-muted dark:text-primary">
+          工作区
+        </span>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-[#566174] transition hover:bg-[#e8eaee] dark:text-text-muted"
+          title="导入会话即将在后续版本提供"
+        >
+          <ArrowUpFromLine className="size-3" />
+          导入会话
+        </button>
+      </div>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
           <button
@@ -513,7 +560,9 @@ function SidebarFooter() {
             aria-label="设置与账户"
           >
             <Settings className="size-4 shrink-0 text-[#697386] dark:text-text-muted" />
-            <span className="min-w-0 flex-1 truncate text-left">{accountName}</span>
+            <span className="min-w-0 flex-1 truncate text-left">
+              {user ? `已登录 · ${accountName}` : isLoading ? "同步中" : "未登录"}
+            </span>
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
@@ -540,7 +589,7 @@ function SidebarFooter() {
             ) : (
               <DropdownMenu.Item
                 className={itemClass}
-                onSelect={() => openPage("/login?returnTo=%2Fai-workspace")}
+                onSelect={() => openPage("/login?redirect=%2Fai-workspace")}
               >
                 <LogIn className="size-4 text-[#697386] dark:text-text-muted" />
                 登录 / 注册

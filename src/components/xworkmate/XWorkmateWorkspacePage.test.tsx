@@ -135,17 +135,22 @@ describe("XWorkmateWorkspacePage", () => {
     ).toHaveLength(1);
     const sidebar = screen.getByRole("complementary", { name: "任务导航" });
     const nav = within(sidebar).getByRole("navigation", { name: "工作区" });
-    for (const label of ["工作台", "新对话", "Bot 团队"]) {
+    for (const label of ["插件", "插件市场", "自动化任务", "Bot 团队", "更多"]) {
       expect(within(nav).getByText(label)).toBeInTheDocument();
     }
+    expect(within(sidebar).getByRole("button", { name: "新会话" })).toBeInTheDocument();
     expect(
-      within(sidebar).getByPlaceholderText("搜索任务"),
+      within(sidebar).getByPlaceholderText("搜索会话"),
     ).toBeInTheDocument();
     expect(screen.getByText("对话工作流")).toBeInTheDocument();
-    expect(screen.getByText("开始对话或运行任务")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /立即执行/ }),
-    ).toBeInTheDocument();
+    expect(screen.getByText("探索未至之境")).toBeInTheDocument();
+    expect(screen.getByText("预览版")).toBeInTheDocument();
+    expect(screen.getByLabelText("选择工作区")).toBeInTheDocument();
+    expect(screen.getByLabelText("PTC 模式")).toBeInTheDocument();
+    expect(screen.getByText("正在讲话")).toBeInTheDocument();
+    expect(screen.queryByText("已登录 DeepSeek")).not.toBeInTheDocument();
+    expect(screen.getByTestId("send-button")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("选择一个工作区开始")).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText("Bridge 已连接")).toBeInTheDocument();
@@ -184,10 +189,10 @@ describe("XWorkmateWorkspacePage", () => {
     const fetchMock = stubFetch();
     render(<XWorkmateWorkspacePage />);
 
-    fireEvent.change(screen.getByPlaceholderText(/输入需求/), {
+    fireEvent.change(screen.getByPlaceholderText(/选择一个工作区开始|输入需求/), {
       target: { value: "请只回复 ok" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /立即执行/ }));
+    fireEvent.click(screen.getByTestId("send-button"));
 
     await waitFor(() => {
       expect(screen.getAllByText("bridge task ok").length).toBeGreaterThan(0);
@@ -207,10 +212,10 @@ describe("XWorkmateWorkspacePage", () => {
     render(<XWorkmateWorkspacePage />);
     await chooseRole("worker");
 
-    fireEvent.change(screen.getByPlaceholderText(/输入需求/), {
+    fireEvent.change(screen.getByPlaceholderText(/选择一个工作区开始|输入需求/), {
       target: { value: "整理本周进展" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /立即执行/ }));
+    fireEvent.click(screen.getByTestId("send-button"));
 
     expect(
       (await screen.findAllByText("worker answer")).length,
@@ -230,7 +235,7 @@ describe("XWorkmateWorkspacePage", () => {
     render(<XWorkmateWorkspacePage />);
     await chooseRole("researcher");
 
-    fireEvent.change(screen.getByPlaceholderText(/输入需求/), {
+    fireEvent.change(screen.getByPlaceholderText(/选择一个工作区开始|输入需求/), {
       target: { value: "调研竞品" },
     });
     fireEvent.click(screen.getByTestId("hand-off-button"));

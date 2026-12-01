@@ -46,8 +46,12 @@ describe("/ai-workspace", () => {
     expect(
       screen.getAllByRole("complementary", { name: "任务导航" }),
     ).toHaveLength(1);
+    expect(screen.getByTestId("console-topbar")).toBeInTheDocument();
+    expect(screen.getByText("XWork Technologies")).toBeInTheDocument();
     expect(screen.getAllByText("XWorkmate")).toHaveLength(1);
     expect(screen.getByText("对话工作流")).toBeInTheDocument();
+    expect(screen.getByText("探索未至之境")).toBeInTheDocument();
+    expect(screen.queryByText("已登录 DeepSeek")).not.toBeInTheDocument();
   });
 
   it("moves the sidebar toggle into the page toolbar while the sidebar is hidden", () => {

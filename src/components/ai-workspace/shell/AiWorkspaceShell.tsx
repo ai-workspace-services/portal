@@ -19,7 +19,7 @@ export function AiWorkspaceShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   return (
-    <div className="relative flex h-full overflow-hidden bg-[#f4f5f7] text-sm text-slate-900 dark:bg-surface">
+    <div className="relative flex h-full overflow-hidden bg-[#f3f4f6] text-sm text-slate-900 dark:bg-surface">
       {!shell.sidebarHidden ? (
         <div className="hidden h-full md:block">
           <Sidebar onHide={() => shell.setSidebarHidden(true)} />

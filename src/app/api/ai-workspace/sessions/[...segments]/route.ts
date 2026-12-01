@@ -1,26 +1,18 @@
 import type { NextRequest } from "next/server";
 
-import { getAccountSession } from "@/server/account/session";
+import {
+  isSitRuntime,
+  resolveAuthenticatedUserBridge,
+  sitBridgeUnavailableResponse,
+  userBridgeCredentialErrorResponse,
+} from "@/server/xworkmate/bridgeCredential";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const DEFAULT_BRIDGE_SERVER_URL =
-  process.env.BRIDGE_SERVER_URL?.trim().replace(/\/+$/, "") ||
-  (process.env.NODE_ENV === "development"
-    ? "http://127.0.0.1:8787"
-    : "https://xworkmate-bridge.svc.plus");
-
 type RouteContext = {
   params: Promise<{ segments: string[] }>;
 };
-
-function bridgeServerUrl(): string {
-  return (
-    process.env.BRIDGE_SERVER_URL?.trim().replace(/\/+$/, "") ||
-    DEFAULT_BRIDGE_SERVER_URL
-  );
-}
 
 function isAllowedPath(segments: string[], method: string): boolean {
   if (segments.length === 1) {
@@ -44,8 +36,8 @@ async function proxy(
   request: NextRequest,
   context: RouteContext,
 ): Promise<Response> {
-  if (process.env.NEXT_PUBLIC_RUNTIME_ENVIRONMENT === "sit") {
-    return Response.json({ error: "bridge_unavailable" }, { status: 503 });
+  if (isSitRuntime()) {
+    return sitBridgeUnavailableResponse();
   }
   const { segments } = await context.params;
   if (
@@ -57,23 +49,17 @@ async function proxy(
       { status: 400 },
     );
   }
-  const session = await getAccountSession(request).catch(() => ({ token: undefined }));
-  const token =
-    session.token ||
-    process.env.AI_WORKSPACE_AUTH_TOKEN ||
-    process.env.BRIDGE_AUTH_TOKEN;
-  if (!token) {
-    return Response.json(
-      { error: { message: "Authentication required." } },
-      { status: 401 },
-    );
+  const resolved = await resolveAuthenticatedUserBridge(request);
+  if (!resolved.ok) {
+    return userBridgeCredentialErrorResponse(resolved);
   }
+  const token = resolved.target.token;
 
   const upstreamSegments =
     segments[0] === "namespaces" ? segments : ["sessions", ...segments];
   const target = new URL(
     `/api/v1/${upstreamSegments.map(encodeURIComponent).join("/")}`,
-    bridgeServerUrl(),
+    resolved.target.url,
   );
   target.search = request.nextUrl.search;
   const body =
