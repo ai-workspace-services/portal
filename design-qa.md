@@ -161,7 +161,7 @@ final result: passed
 ## 对照对象
 
 - 线上参考：[console.svc.plus/ai-workspace](https://console.svc.plus/ai-workspace)
-- 本地实现：[127.0.0.1:3000/ai-workspace?entry=trial](http://127.0.0.1:3000/ai-workspace?entry=trial)
+- 本地实现：[127.0.0.1:3000/ai-workspace](http://127.0.0.1:3000/ai-workspace)
 - 本地最终截图：[design-qa-local.png](./design-qa-local.png)
 
 ## 检查结果
@@ -177,7 +177,7 @@ final result: passed
 
 ## 结论
 
-最终结果：**通过**。本地页面已完成与线上工作台的视觉语言对齐，并针对 `entry=trial` 增加了明确的试用状态、注册转化提示和不保存任务的访客空状态。
+最终结果：**通过**。本地页面已完成与线上工作台的视觉语言对齐，当时针对访客试用增加了试用状态与注册转化提示；访客试用已于后续下线，`/ai-workspace` 须登录后使用。
 
 ---
 

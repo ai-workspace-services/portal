@@ -5,8 +5,9 @@ import type { ReactNode } from "react";
 import { XWorkmateWorkspaceRoute } from "@/components/xworkmate/XWorkmateWorkspaceRoute";
 
 /**
- * The public workspace entry is the anonymous Free experience by default.
+ * The signed-in workspace entry renders the XWorkmate editor.
+ * Unauthenticated visitors are redirected to login by middleware.
  */
 export function AiWorkspaceEntryRoute(): ReactNode {
-  return <XWorkmateWorkspaceRoute trialMode />;
+  return <XWorkmateWorkspaceRoute />;
 }

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,8 +15,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/lib/userStore", () => ({
-  useUserStore: (select: (state: { user: null; isLoading: boolean }) => unknown) =>
-    select({ user: null, isLoading: false }),
+  useUserStore: (
+    select: (state: { user: null; isLoading: boolean }) => unknown,
+  ) => select({ user: null, isLoading: false }),
 }));
 
 import { WorkspaceShellProvider } from "@/components/ai-workspace/shell/WorkspaceShellContext";
@@ -19,63 +26,91 @@ import { XWorkmateWorkspacePage } from "@/components/xworkmate/XWorkmateWorkspac
 type Handler = (url: string, init?: RequestInit) => Response | undefined;
 
 function stubFetch(handler: Handler = () => undefined) {
-  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input);
-    const handled = handler(url, init);
-    if (handled) return handled;
-    if (url.includes("action=ping")) {
-      return Response.json({ status: "ok", version: "test-version" });
-    }
-    if (url.startsWith("/api/ai-workspace/tasks/catalog")) {
-      return Response.json({ pinnedTasks: [], sharedProjects: [] });
-    }
-    if (url.endsWith("/api/ai-workspace/sessions/namespaces")) {
-      return Response.json({ namespaces: [{ namespaceId: "ns-1" }] });
-    }
-    if (url.endsWith("/namespaces/ns-1/sessions") && init?.method === "POST") {
-      return Response.json({ sessionId: "s-1", namespaceId: "ns-1", lastEventSeq: 0 });
-    }
-    if (url.endsWith("/namespaces/ns-1/sessions")) {
-      return Response.json({ sessions: [] });
-    }
-    if (url.endsWith("/s-1/messages")) {
-      return Response.json({
-        sessionId: "s-1",
-        namespaceId: "ns-1",
-        snapshotVersion: 1,
-        event: { seq: 1, type: "message.created", payload: {}, createdAt: "" },
-        taskRun: { id: "run-1", state: "queued" },
-      });
-    }
-    if (url.includes("/s-1/events")) {
-      return Response.json({
-        events: [
-          {
-            seq: 2,
-            type: "run.progressed",
-            payload: {
-              taskRunId: "run-1",
-              phase: "selected",
-              roleSelection: { role: "Worker", executor: "codex", modelId: "m-1" },
-            },
+  const fetchMock = vi.fn(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const handled = handler(url, init);
+      if (handled) return handled;
+      if (url.includes("action=ping")) {
+        return Response.json({ status: "ok", version: "test-version" });
+      }
+      if (url.startsWith("/api/ai-workspace/tasks/catalog")) {
+        return Response.json({ pinnedTasks: [], sharedProjects: [] });
+      }
+      if (url.endsWith("/api/ai-workspace/sessions/namespaces")) {
+        return Response.json({ namespaces: [{ namespaceId: "ns-1" }] });
+      }
+      if (
+        url.endsWith("/namespaces/ns-1/sessions") &&
+        init?.method === "POST"
+      ) {
+        return Response.json({
+          sessionId: "s-1",
+          namespaceId: "ns-1",
+          lastEventSeq: 0,
+        });
+      }
+      if (url.endsWith("/namespaces/ns-1/sessions")) {
+        return Response.json({ sessions: [] });
+      }
+      if (url.endsWith("/s-1/messages")) {
+        return Response.json({
+          sessionId: "s-1",
+          namespaceId: "ns-1",
+          snapshotVersion: 1,
+          event: {
+            seq: 1,
+            type: "message.created",
+            payload: {},
             createdAt: "",
           },
-          { seq: 3, type: "assistant.message.created", payload: { taskRunId: "run-1", text: "worker answer" }, createdAt: "" },
-          { seq: 4, type: "run.completed", payload: { taskRunId: "run-1" }, createdAt: "" },
-        ],
+          taskRun: { id: "run-1", state: "queued" },
+        });
+      }
+      if (url.includes("/s-1/events")) {
+        return Response.json({
+          events: [
+            {
+              seq: 2,
+              type: "run.progressed",
+              payload: {
+                taskRunId: "run-1",
+                phase: "selected",
+                roleSelection: {
+                  role: "Worker",
+                  executor: "codex",
+                  modelId: "m-1",
+                },
+              },
+              createdAt: "",
+            },
+            {
+              seq: 3,
+              type: "assistant.message.created",
+              payload: { taskRunId: "run-1", text: "worker answer" },
+              createdAt: "",
+            },
+            {
+              seq: 4,
+              type: "run.completed",
+              payload: { taskRunId: "run-1" },
+              createdAt: "",
+            },
+          ],
+        });
+      }
+      return Response.json({
+        jsonrpc: "2.0",
+        id: "test",
+        result: {
+          success: true,
+          output: "bridge task ok",
+          artifacts: [{ name: "result.pdf" }],
+          remoteWorkingDirectory: "/tmp/xworkmate",
+        },
       });
-    }
-    return Response.json({
-      jsonrpc: "2.0",
-      id: "test",
-      result: {
-        success: true,
-        output: "bridge task ok",
-        artifacts: [{ name: "result.pdf" }],
-        remoteWorkingDirectory: "/tmp/xworkmate",
-      },
-    });
-  });
+    },
+  );
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -95,16 +130,22 @@ describe("XWorkmateWorkspacePage", () => {
     stubFetch();
     render(<XWorkmateWorkspacePage />);
 
-    expect(screen.getAllByRole("complementary", { name: "任务导航" })).toHaveLength(1);
+    expect(
+      screen.getAllByRole("complementary", { name: "任务导航" }),
+    ).toHaveLength(1);
     const sidebar = screen.getByRole("complementary", { name: "任务导航" });
     const nav = within(sidebar).getByRole("navigation", { name: "工作区" });
     for (const label of ["工作台", "新对话", "Bot 团队"]) {
       expect(within(nav).getByText(label)).toBeInTheDocument();
     }
-    expect(within(sidebar).getByPlaceholderText("搜索任务")).toBeInTheDocument();
+    expect(
+      within(sidebar).getByPlaceholderText("搜索任务"),
+    ).toBeInTheDocument();
     expect(screen.getByText("对话工作流")).toBeInTheDocument();
     expect(screen.getByText("开始对话或运行任务")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /立即执行/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /立即执行/ }),
+    ).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText("Bridge 已连接")).toBeInTheDocument();
@@ -116,17 +157,21 @@ describe("XWorkmateWorkspacePage", () => {
     stubFetch();
     render(
       <WorkspaceShellProvider homeHref="/ai-workspace">
-        <XWorkmateWorkspacePage trialMode />
+        <XWorkmateWorkspacePage />
       </WorkspaceShellProvider>,
     );
 
-    expect(screen.queryByRole("complementary", { name: "任务导航" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("complementary", { name: "任务导航" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText("对话工作流")).toBeInTheDocument();
   });
 
   it("asks to connect the Bridge when the ping fails", async () => {
     stubFetch((url) =>
-      url.includes("action=ping") ? new Response("down", { status: 500 }) : undefined,
+      url.includes("action=ping")
+        ? new Response("down", { status: 500 })
+        : undefined,
     );
     render(<XWorkmateWorkspacePage />);
 
@@ -167,7 +212,9 @@ describe("XWorkmateWorkspacePage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /立即执行/ }));
 
-    expect((await screen.findAllByText("worker answer")).length).toBeGreaterThan(0);
+    expect(
+      (await screen.findAllByText("worker answer")).length,
+    ).toBeGreaterThan(0);
     expect(screen.getByText("Worker · codex · m-1")).toBeInTheDocument();
     const messageCall = fetchMock.mock.calls.find(([url]) =>
       String(url).endsWith("/s-1/messages"),
@@ -189,7 +236,9 @@ describe("XWorkmateWorkspacePage", () => {
     fireEvent.click(screen.getByTestId("hand-off-button"));
 
     expect(
-      await screen.findByText("已交给 Bot 团队（Researcher），任务会在后台执行。"),
+      await screen.findByText(
+        "已交给 Bot 团队（Researcher），任务会在后台执行。",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "查看进度" })).toHaveAttribute(
       "href",
@@ -200,25 +249,17 @@ describe("XWorkmateWorkspacePage", () => {
     ).toBe(false);
   });
 
-  it("keeps the Bot roles locked for a guest", async () => {
-    stubFetch((url) =>
-      url === "/api/ai-workspace/free"
-        ? Response.json({
-            mode: "trial",
-            canPersist: false,
-            canDownload: false,
-            trial: { limit: 5, used: 0, remaining: 5 },
-          })
-        : undefined,
-    );
-    render(<XWorkmateWorkspacePage trialMode />);
-    expect(await screen.findByText(/访客试用 · 剩余 5/)).toBeInTheDocument();
+  it("does not render the retired guest trial banner", async () => {
+    render(<XWorkmateWorkspacePage />);
+    await screen.findByText("对话工作流");
+    expect(screen.queryByText(/访客试用/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/去注册/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/7 天 Free/)).not.toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.click(screen.getByTestId("role-button"));
-    expect(await screen.findByTestId("role-option-worker")).toHaveAttribute(
+    expect(screen.getByTestId("role-option-worker")).not.toHaveAttribute(
       "data-disabled",
     );
-    expect(screen.getByTestId("role-option-chat")).not.toHaveAttribute("data-disabled");
   });
 });

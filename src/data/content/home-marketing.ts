@@ -88,8 +88,8 @@ export const homeMarketingContentData = {
       "tagline": "One AI Workspace for all your AI.",
       "trialNote": "",
       "primaryCta": {
-        "label": "开始免费试用",
-        "href": "/ai-workspace?entry=trial"
+        "label": "进入工作空间",
+        "href": "/ai-workspace"
       },
       "secondaryCta": {
         "label": "下载客户端",
@@ -471,8 +471,8 @@ export const homeMarketingContentData = {
       "title": "先跑通一个真实任务",
       "description": "创建工作空间，连接已有模型和工具，产出第一份可下载结果。",
       "primaryCta": {
-        "label": "开始免费试用",
-        "href": "/ai-workspace?entry=trial"
+        "label": "进入工作空间",
+        "href": "/ai-workspace"
       },
       "secondaryCta": {
         "label": "联系团队部署",
@@ -569,8 +569,8 @@ export const homeMarketingContentData = {
       "tagline": "One AI Workspace for all your AI.",
       "trialNote": "",
       "primaryCta": {
-        "label": "Try it free",
-        "href": "/ai-workspace?entry=trial"
+        "label": "Enter workspace",
+        "href": "/ai-workspace"
       },
       "secondaryCta": {
         "label": "Download",
@@ -952,8 +952,8 @@ export const homeMarketingContentData = {
       "title": "Run one real task end to end",
       "description": "Create a workspace, connect the models and tools you already use, and produce your first downloadable result.",
       "primaryCta": {
-        "label": "Try it free in the workspace",
-        "href": "/ai-workspace?entry=trial"
+        "label": "Enter the workspace",
+        "href": "/ai-workspace"
       },
       "secondaryCta": {
         "label": "Talk to us about deployment",

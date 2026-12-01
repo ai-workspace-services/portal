@@ -10,8 +10,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/lib/userStore", () => ({
-  useUserStore: (select: (state: { user: null; isLoading: boolean }) => unknown) =>
-    select({ user: null, isLoading: false }),
+  useUserStore: (
+    select: (state: { user: null; isLoading: boolean }) => unknown,
+  ) => select({ user: null, isLoading: false }),
 }));
 
 import AiWorkspaceLayout from "@/app/ai-workspace/layout";
@@ -27,9 +28,6 @@ describe("/ai-workspace", () => {
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
         if (url.includes("action=ping")) return Response.json({ status: "ok" });
-        if (url.startsWith("/api/ai-workspace/free")) {
-          return Response.json({ mode: "trial", canPersist: false, canDownload: false });
-        }
         if (url.startsWith("/api/ai-workspace/tasks/catalog")) {
           return Response.json({ pinnedTasks: [], sharedProjects: [] });
         }
@@ -45,7 +43,9 @@ describe("/ai-workspace", () => {
       </AiWorkspaceLayout>,
     );
 
-    expect(screen.getAllByRole("complementary", { name: "任务导航" })).toHaveLength(1);
+    expect(
+      screen.getAllByRole("complementary", { name: "任务导航" }),
+    ).toHaveLength(1);
     expect(screen.getAllByText("XWorkmate")).toHaveLength(1);
     expect(screen.getByText("对话工作流")).toBeInTheDocument();
   });
@@ -59,10 +59,14 @@ describe("/ai-workspace", () => {
     expect(screen.queryByTestId("sidebar-reveal")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("sidebar-collapse"));
-    expect(screen.queryByRole("complementary", { name: "任务导航" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("complementary", { name: "任务导航" }),
+    ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("sidebar-reveal"));
-    expect(screen.getByRole("complementary", { name: "任务导航" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("complementary", { name: "任务导航" }),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId("sidebar-reveal")).not.toBeInTheDocument();
   });
 
@@ -74,7 +78,9 @@ describe("/ai-workspace", () => {
       </AiWorkspaceLayout>,
     );
 
-    expect(await screen.findByText("登录账号后使用 Bot 团队")).toBeInTheDocument();
+    expect(
+      await screen.findByText("登录账号后使用 Bot 团队"),
+    ).toBeInTheDocument();
     expect(screen.getByTestId("bot-team-submit")).toBeDisabled();
     const nav = screen.getByRole("navigation", { name: "工作区" });
     expect(within(nav).getByRole("link", { name: "Bot 团队" })).toHaveAttribute(
