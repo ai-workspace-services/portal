@@ -40,6 +40,7 @@ import {
 } from "react";
 
 import { BUILTIN_PLUGIN_GROUPS } from "@/components/ai-workspace/builtinPlugins";
+import { PluginMarketPanel } from "@/components/ai-workspace/plugins/PluginMarketPanel";
 import { AiWorkspaceShell } from "@/components/ai-workspace/shell/AiWorkspaceShell";
 import { PaneToggleIcon } from "@/components/ai-workspace/shell/PaneToggleIcon";
 import { SidebarRevealButton } from "@/components/ai-workspace/shell/SidebarRevealButton";
@@ -105,6 +106,7 @@ type ComposerFile = {
 type XWorkmateWorkspacePageProps = {
   initialPrompt?: string;
   initialSessionKey?: string;
+  view?: string;
 };
 
 function seedTasks(): TaskItem[] {
@@ -193,11 +195,34 @@ async function pingBridge(
     },
   });
 
+  let payload: (PingResponse & {
+    error?: { code?: string; message?: string };
+  }) | null = null;
+  try {
+    payload = (await response.json()) as PingResponse & {
+      error?: { code?: string; message?: string };
+    };
+  } catch {
+    payload = null;
+  }
+
   if (!response.ok) {
+    const code = payload?.error?.code;
+    const message = payload?.error?.message;
+    if (typeof message === "string" && message.trim()) {
+      throw new Error(
+        code
+          ? `${message} (${code}, ${response.status})`
+          : `${message} (${response.status})`,
+      );
+    }
     throw new Error(`Bridge ping failed: ${response.status}`);
   }
 
-  return (await response.json()) as PingResponse;
+  if (!payload) {
+    throw new Error(`Bridge ping failed: ${response.status}`);
+  }
+  return payload;
 }
 
 /**
@@ -228,7 +253,10 @@ export function XWorkmateWorkspacePage(
 function ConversationWorkspace({
   initialPrompt = "",
   initialSessionKey = "",
+  view = "",
 }: XWorkmateWorkspacePageProps): ReactNode {
+  const pluginSection =
+    view === "marketplace" || view === "plugins" ? view : null;
   const shell = useWorkspaceShell();
   const [prompt, setPrompt] = useState(initialPrompt);
   const [files, setFiles] = useState<ComposerFile[]>([]);
@@ -564,6 +592,14 @@ function ConversationWorkspace({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto bg-[#f8fafc] px-4 py-6 dark:bg-surface">
+          {pluginSection ? (
+            <PluginMarketPanel
+              section={pluginSection}
+              bridgeStatus={bridgeStatus}
+              bridgeError={lastError}
+              onRetryBridge={() => void checkBridge()}
+            />
+          ) : (
           <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4">
             {messages.length === 0 ? (
               bridgeStatus === "error" ? (
@@ -585,8 +621,10 @@ function ConversationWorkspace({
               ))
             )}
           </div>
+          )}
         </div>
 
+        {pluginSection ? null : (
         <div className="shrink-0 bg-[#f8fafc] px-4 pb-4 pt-2 dark:bg-surface">
           <div className="mx-auto max-w-[860px]">
             {lastError && messages.length > 0 ? (
@@ -808,6 +846,7 @@ function ConversationWorkspace({
             </div>
           ) : null}
         </div>
+        )}
       </section>
 
       {rightPanelOpen ? (

@@ -226,8 +226,20 @@ export default function Sidebar({ onHide, mobile = false }: SidebarProps) {
       </div>
 
       <nav aria-label="工作区" className="mt-3 space-y-0.5 px-2">
-        <NavRow icon={Puzzle} label="插件" href={`${shell.homeHref}?view=plugins`} onClick={closeOnMobile} />
-        <NavRow icon={Store} label="插件市场" href={`${WORKBENCH_HREF}?view=marketplace`} onClick={closeOnMobile} />
+        <NavRow
+          icon={Puzzle}
+          label="插件"
+          href={`${shell.homeHref}?view=plugins`}
+          selected={searchParams.get("view") === "plugins"}
+          onClick={closeOnMobile}
+        />
+        <NavRow
+          icon={Store}
+          label="插件市场"
+          href={`${shell.homeHref}?view=marketplace`}
+          selected={searchParams.get("view") === "marketplace"}
+          onClick={closeOnMobile}
+        />
         <NavRow
           href={WORKBENCH_HREF}
           icon={Sparkles}

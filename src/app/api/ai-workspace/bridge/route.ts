@@ -7,6 +7,7 @@ import {
   userBridgeCredentialErrorResponse,
   type ResolvedUserBridgeTarget,
 } from "@/server/xworkmate/bridgeCredential";
+import { fetchUserBridge } from "@/server/xworkmate/userBridgeFetch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,18 +49,9 @@ export async function GET(request: NextRequest): Promise<Response> {
     return jsonError("Unsupported bridge action.", 400);
   }
 
-  const response = await fetch(`${resolved.target.url}/api/ping`, {
+  return fetchUserBridge(`${resolved.target.url}/api/ping`, {
     cache: "no-store",
     headers: bridgeHeaders(resolved.target.token),
-  });
-  const body = await response.text();
-
-  return new Response(body, {
-    status: response.status,
-    headers: {
-      "Content-Type":
-        response.headers.get("content-type") ?? "application/json",
-    },
   });
 }
 
@@ -75,19 +67,10 @@ export async function POST(request: NextRequest): Promise<Response> {
     return jsonError("Invalid JSON body.", 400);
   }
 
-  const response = await fetch(`${resolved.target.url}/acp/rpc`, {
+  return fetchUserBridge(`${resolved.target.url}/acp/rpc`, {
     method: "POST",
     cache: "no-store",
     headers: bridgeHeaders(resolved.target.token),
     body: JSON.stringify(payload),
-  });
-  const body = await response.text();
-
-  return new Response(body, {
-    status: response.status,
-    headers: {
-      "Content-Type":
-        response.headers.get("content-type") ?? "application/json",
-    },
   });
 }

@@ -34,6 +34,44 @@ function stubFetch(handler: Handler = () => undefined) {
       if (url.includes("action=ping")) {
         return Response.json({ status: "ok", version: "test-version" });
       }
+      if (url.startsWith("/api/ai-workspace/plugins/defaults")) {
+        return Response.json({
+          plugins: [
+            {
+              requestedName: "dshmarket",
+              installName: "dshmarket",
+              policy: "enabled",
+              summary: "官方市场",
+              installCommand: "dsh plugin --profile web add dshmarket",
+              inOfficialCatalog: true,
+              description: "官方市场",
+            },
+            {
+              requestedName: "@deepseek-ai/dsh-cua-bundle",
+              installName: "@deepseek-ai/dsh-cua-bundle",
+              policy: "installed_incompatible",
+              summary: "CUA",
+              note: "与当前 dsh 不兼容：只安装不强行启用。",
+              installCommand:
+                "dsh plugin --profile web add @deepseek-ai/dsh-cua-bundle",
+              inOfficialCatalog: false,
+              description: "CUA",
+            },
+          ],
+        });
+      }
+      if (url.startsWith("/api/ai-workspace/plugins/catalog")) {
+        return Response.json({
+          total: 1,
+          plugins: [
+            {
+              name: "dsh-deja",
+              description: "跨会话记忆",
+              inOfficialCatalog: true,
+            },
+          ],
+        });
+      }
       if (url.startsWith("/api/ai-workspace/tasks/catalog")) {
         return Response.json({ pinnedTasks: [], sharedProjects: [] });
       }
@@ -183,6 +221,59 @@ describe("XWorkmateWorkspacePage", () => {
     expect(await screen.findByText("先连接 Bridge")).toBeInTheDocument();
     expect(screen.getByText("Bridge ping failed: 500")).toBeInTheDocument();
     expect(screen.getByText("Bridge 未连接")).toBeInTheDocument();
+  });
+
+  it("surfaces a structured Bridge unreachable error from the BFF", async () => {
+    stubFetch((url) =>
+      url.includes("action=ping")
+        ? Response.json(
+            {
+              error: {
+                code: "bridge_unreachable",
+                message: "The Bridge host xworkmate-bridge.svc.plus is unreachable.",
+              },
+            },
+            { status: 502 },
+          )
+        : undefined,
+    );
+    render(<XWorkmateWorkspacePage />);
+
+    expect(await screen.findByText("先连接 Bridge")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /The Bridge host xworkmate-bridge.svc.plus is unreachable\. \(bridge_unreachable, 502\)/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the plugin views even when Bridge ping fails", async () => {
+    stubFetch((url) =>
+      url.includes("action=ping")
+        ? Response.json(
+            {
+              error: {
+                code: "bridge_unreachable",
+                message: "The Bridge host xworkmate-bridge.svc.plus is unreachable.",
+              },
+            },
+            { status: 502 },
+          )
+        : undefined,
+    );
+    render(<XWorkmateWorkspacePage view="plugins" />);
+
+    expect(await screen.findByTestId("plugin-market-panel")).toBeInTheDocument();
+    expect(screen.queryByText("先连接 Bridge")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Bridge 当前不可用，但不阻止浏览插件市场。"),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("dshmarket")).toBeInTheDocument();
+    expect(screen.getByText("默认启用")).toBeInTheDocument();
+    expect(
+      screen.getByText("已安装 · 与当前 dsh 不兼容 · 不启用"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("已生效")).not.toBeInTheDocument();
   });
 
   it("runs a Chat turn through the bridge and renders the result", async () => {
