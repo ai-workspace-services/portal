@@ -119,7 +119,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       : "en";
     const [home, collections] = await Promise.all([
       getDocsHome(language),
-      getDocCollections(language),
+      getDocCollections(language, { summary: true }),
     ]);
     return NextResponse.json({
       home,

@@ -221,7 +221,10 @@ export default async function SupportPage() {
   let isLiveDocsService = false;
 
   try {
-    const [h, c] = await Promise.all([getDocsHome(), getDocCollections()]);
+    const [h, c] = await Promise.all([
+      getDocsHome(),
+      getDocCollections(undefined, { summary: true }),
+    ]);
     home = h;
     rawCollections = c;
     isLiveDocsService = true;
