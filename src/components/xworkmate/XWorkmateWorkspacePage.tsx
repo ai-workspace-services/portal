@@ -13,9 +13,9 @@ import {
   Image as ImageIcon,
   Loader2,
   Menu,
+  Mic,
   MessageCircle,
   Paperclip,
-  Pencil,
   PlayCircle,
   Plug,
   Plus,
@@ -242,6 +242,8 @@ function ConversationWorkspace({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lastError, setLastError] = useState("");
   const [workingDirectory, setWorkingDirectory] = useState("");
+  const [workspaceChoice, setWorkspaceChoice] = useState("");
+  const [ptcMode, setPtcMode] = useState("default");
   const abortRef = useRef<AbortController | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -530,7 +532,7 @@ function ConversationWorkspace({
 
   return (
     <div className="flex h-full min-h-0 w-full overflow-hidden bg-white text-[#1f2430] dark:text-text">
-      <section className="flex min-w-0 flex-1 flex-col">
+      <section className="relative flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[#eef1f5] px-3 dark:border-surface-border">
           <SidebarRevealButton />
           <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[#17181c] dark:text-text">
@@ -570,7 +572,12 @@ function ConversationWorkspace({
                   onRetry={() => void checkBridge()}
                 />
               ) : (
-                <StartCard onStart={() => composerRef.current?.focus()} />
+                <HomeHero
+                  workspaceChoice={workspaceChoice}
+                  onWorkspaceChange={setWorkspaceChoice}
+                  ptcMode={ptcMode}
+                  onPtcModeChange={setPtcMode}
+                />
               )
             ) : (
               messages.map((message) => (
@@ -587,7 +594,13 @@ function ConversationWorkspace({
                 {lastError}
               </div>
             ) : null}
-            <div className="rounded-2xl border border-[#e1e6ed] bg-white p-3 shadow-[0_4px_18px_rgba(15,23,42,0.04)] transition focus-within:border-[#9cc0ef] dark:border-surface-border dark:focus-within:border-[color:var(--color-primary-border)]">
+            <div
+              className={
+                messages.length === 0
+                  ? "rounded-3xl border-2 border-dashed border-[#c9d3e0] bg-white p-4 shadow-none transition focus-within:border-[#9cc0ef] dark:border-surface-border"
+                  : "rounded-2xl border border-[#e1e6ed] bg-white p-3 shadow-[0_4px_18px_rgba(15,23,42,0.04)] transition focus-within:border-[#9cc0ef] dark:border-surface-border dark:focus-within:border-[color:var(--color-primary-border)]"
+              }
+            >
               <div className="flex flex-wrap items-center gap-1.5">
                 <DropdownMenu.Root>
                   <DropdownMenu.Trigger asChild>
@@ -737,7 +750,11 @@ function ConversationWorkspace({
                 id="xworkmate-composer"
                 ref={composerRef}
                 className="mt-2 h-[88px] w-full resize-none bg-transparent px-1 text-sm leading-6 outline-none placeholder:text-[#9aa3b2] dark:placeholder:text-text-subtle"
-                placeholder="输入需求、补充上下文，XWorkmate 会沿用当前任务上下文持续处理。"
+                placeholder={
+                  messages.length === 0
+                    ? "选择一个工作区开始"
+                    : "输入需求、补充上下文，XWorkmate 会沿用当前任务上下文持续处理。"
+                }
                 value={prompt}
                 onChange={(event) => setPrompt(event.target.value)}
                 onKeyDown={onComposerKeyDown}
@@ -762,18 +779,34 @@ function ConversationWorkspace({
                   data-testid="send-button"
                   disabled={!canSend}
                   onClick={() => void submit(false)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#075ecc] dark:bg-[var(--color-action)] px-3.5 text-sm font-medium text-white transition hover:bg-[#0452b6] dark:hover:bg-[var(--color-action-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                  aria-label="发送"
+                  className={
+                    messages.length === 0
+                      ? "grid size-9 place-items-center rounded-full bg-[#9ec2f5] text-white transition hover:bg-[#7eaee8] disabled:cursor-not-allowed disabled:opacity-50"
+                      : "inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#075ecc] dark:bg-[var(--color-action)] px-3.5 text-sm font-medium text-white transition hover:bg-[#0452b6] dark:hover:bg-[var(--color-action-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                  }
                 >
                   {isSubmitting ? (
                     <Loader2 className="size-4 animate-spin" />
                   ) : (
                     <ArrowUp className="size-4" />
                   )}
-                  立即执行
+                  {messages.length === 0 ? null : "立即执行"}
                 </button>
               </div>
             </div>
           </div>
+          {messages.length === 0 ? (
+            <div className="pointer-events-none absolute right-6 top-1/2 hidden -translate-y-1/2 lg:block">
+              <div
+                className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-[#2b2f36] px-3 py-2 text-xs text-white shadow-lg"
+                title="语音输入即将在后续版本提供"
+              >
+                <Mic className="size-3.5" />
+                正在讲话
+              </div>
+            </div>
+          ) : null}
         </div>
       </section>
 
@@ -930,30 +963,52 @@ function ConnectBridgeCard({
   );
 }
 
-function StartCard({ onStart }: { onStart: () => void }) {
+function HomeHero({
+  workspaceChoice,
+  onWorkspaceChange,
+  ptcMode,
+  onPtcModeChange,
+}: {
+  workspaceChoice: string;
+  onWorkspaceChange: (value: string) => void;
+  ptcMode: string;
+  onPtcModeChange: (value: string) => void;
+}) {
   return (
-    <div className="mx-auto mt-6 w-full max-w-[560px] rounded-2xl border border-[#e4e8ef] bg-white p-6 shadow-[0_8px_24px_rgba(15,23,42,0.05)] dark:border-surface-border">
-      <div className="flex items-start gap-4">
-        <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#075ecc] dark:text-primary">
-          <Pencil className="size-5" />
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-lg font-semibold text-[#17181c] dark:text-text">
-            开始对话或运行任务
-          </h1>
-          <p className="mt-1 text-sm leading-6 text-[#697386] dark:text-text-muted">
-            输入需求，连接模型与工具，让 XWorkmate 帮你把想法推进到结果。Chat
-            直接回答；其他角色交给 Bot 团队执行。
-          </p>
-          <button
-            type="button"
-            onClick={onStart}
-            className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#075ecc] dark:bg-[var(--color-action)] px-3.5 text-sm font-medium text-white transition hover:bg-[#0452b6] dark:hover:bg-[var(--color-action-hover)]"
+    <div className="mx-auto mt-10 flex w-full max-w-[720px] flex-col items-center text-center">
+      <div className="flex items-center justify-center gap-2">
+        <h1 className="text-[32px] font-semibold tracking-tight text-[#17181c] dark:text-text">
+          探索未至之境
+        </h1>
+        <span className="rounded-md bg-[#e8f1ff] px-1.5 py-0.5 text-[11px] font-medium text-[#3b6cb5] dark:bg-primary-muted dark:text-primary">
+          预览版
+        </span>
+      </div>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+        <label className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#e4e8ef] bg-white px-3 text-sm text-[#3d4553] dark:border-surface-border dark:bg-surface dark:text-text">
+          <span className="text-[#8a93a2]">工作区</span>
+          <select
+            aria-label="选择工作区"
+            value={workspaceChoice}
+            onChange={(event) => onWorkspaceChange(event.target.value)}
+            className="bg-transparent outline-none"
           >
-            <Pencil className="size-4" />
-            开始输入
-          </button>
-        </div>
+            <option value="">选择工作区</option>
+            <option value="default">默认工作区</option>
+          </select>
+        </label>
+        <label className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#e4e8ef] bg-white px-3 text-sm text-[#3d4553] dark:border-surface-border dark:bg-surface dark:text-text">
+          <span className="text-[#8a93a2]">PTC 模式</span>
+          <select
+            aria-label="PTC 模式"
+            value={ptcMode}
+            onChange={(event) => onPtcModeChange(event.target.value)}
+            className="bg-transparent outline-none"
+          >
+            <option value="default">默认</option>
+            <option value="preview">预览</option>
+          </select>
+        </label>
       </div>
     </div>
   );

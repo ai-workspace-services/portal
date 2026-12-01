@@ -1,16 +1,17 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 
-import { getAccountSession } from "@/server/account/session";
+import {
+  isSitRuntime,
+  resolveAuthenticatedUserBridge,
+  sitBridgeUnavailableResponse,
+  userBridgeCredentialErrorResponse,
+} from "@/server/xworkmate/bridgeCredential";
 
-const DEFAULT_FORWARD_HEADERS = [
+const FORWARD_HEADER_NAMES = [
   "accept",
   "accept-language",
-  "authorization",
   "content-type",
-  "cookie",
   "user-agent",
-  "x-account-session",
-  "x-forwarded-for",
   "x-request-id",
   "x-trace-id",
 ];
@@ -44,32 +45,30 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
 async function handleProxy(request: NextRequest, params: { path: string[] }) {
   // No isolated Bridge target is declared for Feature SIT. Do not forward
-  // its cookies or authorization to the production Bridge.
-  if (process.env.NEXT_PUBLIC_RUNTIME_ENVIRONMENT === "sit") {
-    return NextResponse.json({ error: "bridge_unavailable" }, { status: 503 });
+  // cookies or authorization to the production Bridge.
+  if (isSitRuntime()) {
+    return sitBridgeUnavailableResponse();
   }
-  const session = await getAccountSession(request).catch(() => ({
-    token: undefined,
-    user: null,
-  }));
-  if (!session.token && !session.user) {
-    return NextResponse.json(
-      { error: { code: "unauthorized", message: "Authentication required." } },
-      { status: 401 },
-    );
+  const resolved = await resolveAuthenticatedUserBridge(request);
+  if (!resolved.ok) {
+    return userBridgeCredentialErrorResponse(resolved);
   }
-  const upstreamBaseUrl = "https://xworkmate-bridge.svc.plus";
+
   const path = params.path.join("/");
   const search = request.nextUrl.search;
-  const targetUrl = `${upstreamBaseUrl}/${path}${search}`;
+  const targetUrl = `${resolved.target.url}/${path}${search}`;
 
   const forwardHeaders = new Headers();
-  for (const name of DEFAULT_FORWARD_HEADERS) {
+  for (const name of FORWARD_HEADER_NAMES) {
     const value = request.headers.get(name);
     if (value) {
       forwardHeaders.set(name, value);
     }
   }
+  // Ticket-exchange only: never forward xc_session, incoming Bearer session
+  // tokens, or an empty Authorization header to Bridge.
+  forwardHeaders.set("Authorization", `Bearer ${resolved.target.token}`);
+  forwardHeaders.set("Accept", request.headers.get("accept") ?? "application/json");
 
   let body: ArrayBuffer | undefined;
   if (!["GET", "HEAD"].includes(request.method.toUpperCase())) {
@@ -108,9 +107,6 @@ async function handleProxy(request: NextRequest, params: { path: string[] }) {
     });
   } catch (error) {
     console.error("AI Workspace Proxy request failed", error);
-    return NextResponse.json(
-      { error: "upstream_unreachable" },
-      { status: 502 },
-    );
+    return Response.json({ error: "upstream_unreachable" }, { status: 502 });
   }
 }
