@@ -25,12 +25,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Content archives stay in content-service, not in the Portal image.
   const [posts, collections] = await Promise.all([
     collectBlogPages((page) =>
-      getBlogList({ page, pageSize: 100, lang: "default" }),
+      getBlogList({ page, pageSize: 500, lang: "default", summary: true }),
     ).catch((error) => {
       console.warn("Sitemap blog catalog unavailable", error);
       return [];
     }),
-    Promise.all([getDocCollections("zh"), getDocCollections("en")])
+    Promise.all([
+      getDocCollections("zh", { summary: true }),
+      getDocCollections("en", { summary: true }),
+    ])
       .then((results) => results.flat())
       .catch((error) => {
         console.warn("Sitemap documentation catalog unavailable", error);

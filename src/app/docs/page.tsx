@@ -59,7 +59,9 @@ export default async function DocsHomePage() {
         <section className="rounded-[1rem] border border-slate-900/8 bg-white/90 p-5 shadow-[var(--shadow-soft)] lg:p-6">
           <article
             className="public-doc-prose"
-            dangerouslySetInnerHTML={{ __html: home.html }}
+            dangerouslySetInnerHTML={{
+              __html: home.html.replace(/<(\/?)h1(\b[^>]*)>/gi, "<$1h2$2>"),
+            }}
           />
         </section>
       ) : null}

@@ -220,9 +220,12 @@ export async function getDocsHome(
 
 export async function getDocCollections(
   langOverride?: ContentLanguage,
+  options?: { summary?: boolean },
 ): Promise<DocCollectionPayload[]> {
   const lang = langOverride || (await detectLanguage());
-  return request<DocCollectionPayload[]>(`/api/v1/docs/collections?lang=${lang}`, {
+  const search = new URLSearchParams({ lang });
+  if (options?.summary) search.set("summary", "1");
+  return request<DocCollectionPayload[]>(`/api/v1/docs/collections?${search.toString()}`, {
     tags: [CONTENT_CACHE_TAGS.docs],
   });
 }
@@ -262,6 +265,7 @@ export async function getBlogList(params?: {
   category?: string;
   query?: string;
   lang?: BlogListLanguage;
+  summary?: boolean;
 }): Promise<BlogListPayload> {
   const lang = params?.lang || (await detectLanguage());
   const search = new URLSearchParams();
@@ -270,6 +274,7 @@ export async function getBlogList(params?: {
   search.set("pageSize", String(params?.pageSize ?? 10));
   if (params?.category) search.set("category", params.category);
   if (params?.query) search.set("query", params.query);
+  if (params?.summary) search.set("summary", "1");
   return request<BlogListPayload>(`/api/v1/blogs?${search.toString()}`, {
     // A free-text query is per visitor; only the browsable listings are cached.
     ...(params?.query ? { revalidate: 0 } : { tags: [CONTENT_CACHE_TAGS.blogs] }),

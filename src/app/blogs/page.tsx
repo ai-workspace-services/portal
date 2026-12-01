@@ -37,6 +37,7 @@ export default async function BlogPage() {
     // presentation preference; filtering the server request here hid every
     // post written in the other language from the public archive.
     lang: "default",
+    summary: true,
   }).catch((error) => {
     console.warn("Blog listing unavailable, rendering empty state", error);
     return EMPTY_LISTING;

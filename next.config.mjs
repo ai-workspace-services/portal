@@ -115,6 +115,24 @@ const nextConfig = {
         ],
       },
       {
+        source: "/docs/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=300, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
+        source: "/blogs/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=300, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
         // 静态资产开启 168 小时 (7 天 = 604800 秒) 强缓存
         source: "/_next/static/:path*",
         headers: [{ key: "Cache-Control", value: hashedAsset },
