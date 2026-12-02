@@ -1,11 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/docsServiceClient", () => ({
-  getBlogList: vi.fn(async () => ({
-    page: 1,
-    totalPages: 1,
-    posts: [{ slug: "new/article", date: "2026-10-06" }],
-  })),
   getDocCollections: vi.fn(async () => [
     { slug: "xworkmate", versions: [{ slug: "start" }] },
   ]),
@@ -23,10 +18,11 @@ describe("generated public sitemap", () => {
       "/products/cloud-hub",
       "/contact",
       "/prices",
-      "/blogs/new/article",
+      "/docs",
       "/docs/xworkmate/start",
     ])
       expect(urls).toContain(`https://xworktech.com${route}`);
+    expect(urls.some((url) => /\/blogs(\/|$)/.test(url))).toBe(false);
     expect(new Set(urls).size).toBe(urls.length);
     expect(
       urls.some((url) => /\/(login|register|panel|api)(\/|$)/.test(url)),

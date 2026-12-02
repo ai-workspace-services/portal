@@ -21,8 +21,8 @@ Support: support@xworktech.com
 ## Public resources
 
 - [Products](https://xworktech.com/products)
-- [Docs](https://xworktech.com/docs)
-- [Articles](https://xworktech.com/blogs)
+- [Docs](https://xworktech.com/docs) · [Markdown index](https://xworktech.com/docs/llms.txt)
+- [Articles](https://xworktech.com/blogs) · [Markdown index](https://xworktech.com/blogs/llms.txt)
 - [Pricing](https://xworktech.com/prices)
 - [Downloads](https://xworktech.com/download)
 - [About](https://xworktech.com/about)

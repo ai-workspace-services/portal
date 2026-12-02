@@ -10,6 +10,29 @@ vi.mock("next/headers", () => ({
 
 import robots from "./robots";
 
+const contentPaths = [
+  "/docs$",
+  "/docs/",
+  "/blog$",
+  "/blog/",
+  "/blogs$",
+  "/blogs/",
+];
+const anthropicAgents = [
+  "ClaudeBot",
+  "Claude-SearchBot",
+  "Claude-User",
+  "Claude-Agent",
+];
+const restrictedContentAgents = [
+  "Baiduspider",
+  "Bytespider",
+  "TikTokSpider",
+  "Doubaobot",
+  "Sogou",
+  "TencentBot",
+];
+
 function mockRequestHeaders(values: Record<string, string>) {
   const normalized = Object.fromEntries(
     Object.entries(values).map(([key, value]) => [key.toLowerCase(), value]),
@@ -24,8 +47,10 @@ describe("dynamic robots.txt route", () => {
     headersMock.mockReset();
   });
 
-  it("allows search and AI bots with sitemap on xworktech.com", async () => {
-    mockRequestHeaders({ "x-forwarded-host": "xworktech.com:443, proxy.local" });
+  it("keeps the public brand available to search and permitted AI crawlers", async () => {
+    mockRequestHeaders({
+      "x-forwarded-host": "xworktech.com:443, proxy.local",
+    });
 
     const result = await robots();
     const rules = Array.isArray(result.rules) ? result.rules : [result.rules];
@@ -37,9 +62,6 @@ describe("dynamic robots.txt route", () => {
       "ChatGPT-User",
       "GPTBot",
       "PerplexityBot",
-      "ClaudeBot",
-      "Claude-SearchBot",
-      "Claude-User",
       "*",
     ]) {
       const rule = rules.find((entry) => entry.userAgent === agent);
@@ -54,15 +76,59 @@ describe("dynamic robots.txt route", () => {
       ]);
     }
 
-    expect(result.sitemap).toBe("https://xworktech.com/sitemap.xml");
+    expect(rules[0]).toEqual({
+      userAgent: anthropicAgents,
+      disallow: "/*",
+    });
+    expect(rules[1]).toEqual({
+      userAgent: restrictedContentAgents,
+      allow: ["/", "/_next/static/", "/_next/image"],
+      disallow: [
+        "/admin/",
+        "/api/",
+        "/internal/",
+        "/panel/",
+        "/_next/data/",
+        ...contentPaths,
+      ],
+    });
+    expect(result.sitemap).toEqual([
+      "https://xworktech.com/sitemap.xml",
+      "https://xworktech.com/docs/sitemap.xml",
+    ]);
   });
 
-  it("blocks indexing and omits sitemap on console.svc.plus", async () => {
-    mockRequestHeaders({ host: "console.svc.plus" });
+  it("opens only the public content roots and descendants on the console alias", async () => {
+    mockRequestHeaders({
+      "x-forwarded-host": " Console.SVC.plus:443, proxy.local",
+      host: "proxy.local",
+    });
 
     const result = await robots();
 
-    expect(result.rules).toEqual([{ userAgent: "*", disallow: "/" }]);
-    expect(result.sitemap).toBeUndefined();
+    expect(result.rules).toEqual([
+      {
+        userAgent: [...anthropicAgents, ...restrictedContentAgents],
+        disallow: "/",
+      },
+      {
+        userAgent: "*",
+        allow: contentPaths,
+        disallow: "/",
+      },
+    ]);
+    expect(result.sitemap).toBe("https://console.svc.plus/blogs/sitemap.xml");
   });
+
+  it.each(["svc.plus", "account.svc.plus", "console-preview.svc.plus"])(
+    "leaves platform host %s closed to crawlers",
+    async (host) => {
+      mockRequestHeaders({ host });
+
+      const result = await robots();
+
+      expect(result.rules).toEqual([{ userAgent: "*", disallow: "/" }]);
+      expect(result.sitemap).toBeUndefined();
+    },
+  );
 });

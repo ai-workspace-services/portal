@@ -35,6 +35,12 @@ describe("discovery generation", () => {
     }
     await generatePublicDiscovery(content, root);
     const first = await readFile(path.join(root, "public/llms.txt"), "utf8");
+    expect(first).toContain(
+      "[Markdown index](https://xworktech.com/docs/llms.txt)",
+    );
+    expect(first).toContain(
+      "[Markdown index](https://xworktech.com/blogs/llms.txt)",
+    );
     for (const product of publicDiscovery.products) {
       expect(
         await readFile(
