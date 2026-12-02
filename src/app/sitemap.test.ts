@@ -19,7 +19,9 @@ describe("generated public sitemap", () => {
       "/contact",
       "/prices",
       "/docs",
+      "/ebooks",
       "/docs/xworkmate/start",
+      "/products/open-platform",
     ])
       expect(urls).toContain(`https://xworktech.com${route}`);
     expect(urls.some((url) => /\/blogs(\/|$)/.test(url))).toBe(false);

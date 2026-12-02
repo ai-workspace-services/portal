@@ -1,118 +1,101 @@
-/**
- * /docs 文档中心首页。内容由 content-service 提供（首页正文 + 文档集合），
- * 服务端渲染，品牌域名下直接返回 200，不再跳转到 /support。
- * content-service 不可达时仍渲染公开的 GitHub 文档入口，保证页面始终有实质内容。
- */
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowRight, BookOpen, Layers3, LibraryBig } from "lucide-react";
 
 import { PublicPageIntro } from "@/components/public/PublicPageShell";
-import { EbookCatalog } from "@/components/docs/EbookCatalog";
 import { getContentLanguage } from "@server/contentLanguage";
+import openPlatformData from "@/data/content/open-platform.json";
+import ebooks from "@/data/ebooks.json";
 
-import { getDocCollections, getDocsHomeContent } from "./resources.server";
-import type { DocCollection } from "./types";
+import { getDocCollections } from "./resources.server";
 
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "产品文档与自建部署指南",
-  description:
-    "XWorkmate、XConnect 与 Open Platform 官方技术文档，涵盖客户端使用指南、多云架构说明、电子书教程与自建部署运维手册。",
+  title: "文档中心 | XWork",
+  description: "产品文档、电子书与解决方案合集。",
   alternates: { canonical: "https://xworktech.com/docs" },
 };
 
-function collectionHref(collection: DocCollection): string {
-  if (collection.entryHref) return collection.entryHref;
-  const version =
-    collection.versions.find((item) => item.slug === collection.defaultVersionSlug) ??
-    collection.versions[0];
-  return version ? `/docs/${collection.slug}/${version.slug}` : `/docs/${collection.slug}`;
-}
-
 export default async function DocsHomePage() {
   const isChinese = (await getContentLanguage().catch(() => "en")) === "zh";
-  const [home, collections] = await Promise.all([
-    getDocsHomeContent().catch(() => undefined),
-    getDocCollections().catch(() => [] as DocCollection[]),
-  ]);
-
-  const title = isChinese ? "文档中心" : "Documentation";
-  const subtitle =
-    home?.description ||
-    (isChinese
-      ? "XWorkmate、XConnect 与开放平台的使用指南、架构说明与运维手册。"
-      : "Guides, architecture notes, and runbooks for XWorkmate, XConnect, and the open platform.");
+  const collections = await getDocCollections().catch(() => []);
+  const locale = isChinese ? "zh" : "en";
+  const cards = [
+    {
+      href: "/docs/reference",
+      icon: BookOpen,
+      title: isChinese ? "产品文档" : "Product documentation",
+      detail: collections.length
+        ? isChinese
+          ? `${collections.length} 个文档集合`
+          : `${collections.length} documentation collections`
+        : isChinese
+          ? "使用指南、架构说明与运维文档"
+          : "Guides, architecture, and operations documentation",
+    },
+    {
+      href: "/ebooks",
+      icon: LibraryBig,
+      title: isChinese ? "电子书" : "E-books",
+      detail: isChinese
+        ? `${ebooks.books.length} 本 · ${ebooks.release.version} 版本`
+        : `${ebooks.books.length} titles · ${ebooks.release.version}`,
+    },
+    {
+      href: "/products/open-platform",
+      icon: Layers3,
+      title: isChinese ? "解决方案合集" : "Solutions collection",
+      detail: openPlatformData[locale].hero.title,
+    },
+  ];
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       <section className="rounded-[1rem] border border-slate-900/8 bg-white/90 p-5 shadow-[var(--shadow-soft)] lg:p-6">
         <PublicPageIntro
-          eyebrow={isChinese ? "文档" : "Docs"}
-          title={title}
-          subtitle={subtitle}
+          eyebrow={isChinese ? "文档与知识" : "Knowledge"}
+          title={isChinese ? "文档中心" : "Documentation"}
+          subtitle={
+            isChinese
+              ? "产品文档、电子书与解决方案合集。"
+              : "Product documentation, e-books, and solution collections."
+          }
           titleClassName="text-4xl tracking-[-0.06em] sm:text-5xl"
         />
       </section>
 
-      {home?.html ? (
-        <section className="rounded-[1rem] border border-slate-900/8 bg-white/90 p-5 shadow-[var(--shadow-soft)] lg:p-6">
-          <article
-            className="public-doc-prose"
-            dangerouslySetInnerHTML={{
-              __html: home.html.replace(/<(\/?)h1(\b[^>]*)>/gi, "<$1h2$2>"),
-            }}
-          />
-        </section>
-      ) : null}
-
-      <nav aria-label={isChinese ? "本页目录" : "On this page"} className="flex flex-wrap gap-2 text-sm">
-        {[
-          ["#docs-ebooks", isChinese ? "电子书与教程" : "E-books"],
-          ...(collections.length > 0 ? [["#docs-collections", isChinese ? "文档集合" : "Collections"]] : []),
-        ].map(([href, label]) => (
-          <a key={href} href={href} className="rounded-full border border-slate-900/8 bg-white px-3 py-1 text-text-muted transition hover:border-primary hover:text-primary">
-            {label}
-          </a>
-        ))}
+      <nav
+        aria-label={
+          isChinese ? "文档与知识入口" : "Documentation and knowledge"
+        }
+      >
+        <ul className="grid gap-4 md:grid-cols-3">
+          {cards.map(({ href, icon: Icon, title, detail }) => (
+            <li key={href}>
+              <Link
+                href={href}
+                className="group flex h-full min-h-48 flex-col rounded-[1rem] border border-slate-900/8 bg-white p-5 shadow-[var(--shadow-soft)] transition hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
+                <span className="mt-5 text-lg font-semibold text-slate-950">
+                  {title}
+                </span>
+                <span className="mt-2 text-sm leading-6 text-text-muted">
+                  {detail}
+                </span>
+                <span className="mt-auto flex items-center gap-2 pt-5 text-sm font-medium text-primary">
+                  {isChinese ? "查看" : "Explore"}
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </nav>
-
-      <EbookCatalog isChinese={isChinese} />
-
-      {collections.length > 0 ? (
-        <section aria-labelledby="docs-collections" className="scroll-mt-24 space-y-5">
-          <header className="space-y-1 border-b border-slate-900/8 pb-4">
-          <h2 id="docs-collections" className="text-2xl font-semibold tracking-tight text-slate-950">
-            {isChinese ? "文档集合" : "Collections"}
-          </h2>
-          <p className="text-sm text-text-subtle">{isChinese ? "使用指南、架构说明与运维手册，按产品分组。" : "Guides, architecture and runbooks grouped by product."}</p>
-        </header>
-          <ul className="grid gap-4 sm:grid-cols-2">
-            {collections.map((collection) => (
-              <li key={collection.slug}>
-                <Link
-                  href={collectionHref(collection)}
-                  className="block h-full rounded-[1rem] border border-slate-900/8 bg-white p-5 shadow-[var(--shadow-soft)] transition hover:border-primary"
-                >
-                  <span className="block text-base font-semibold text-slate-950">
-                    {collection.title}
-                  </span>
-                  {collection.description ? (
-                    <span className="mt-2 block text-sm text-text-muted">
-                      {collection.description}
-                    </span>
-                  ) : null}
-                  <span className="mt-3 block text-xs text-text-subtle">
-                    {isChinese ? "文章数" : "Articles"}:{" "}
-                    {collection.articleCount ?? collection.versions.length}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
     </div>
   );
 }
