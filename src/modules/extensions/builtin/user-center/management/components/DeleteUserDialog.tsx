@@ -121,7 +121,7 @@ export default function DeleteUserDialog({
           id={hintId}
           className="rounded-lg border border-[color:var(--color-surface-border)] bg-[var(--color-surface-muted)] px-3 py-2 text-xs leading-5 text-[var(--color-text-muted)]"
         >
-          删除操作会将账号归档并停用（保留历史标识与审计记录）。管理员账号及有效订阅/付费账号受保护，无法直接归档删除。
+          删除操作会将账号归档并停用（保留历史标识与审计记录），归档后可由管理员重新启用。仅 Root 账号受保护，无法删除归档。
         </p>
 
         <div>

@@ -141,9 +141,55 @@ describe("UserManagementWorkspace", () => {
         canEditRoles
         canDeleteUsers
         onDeleteUser={onDeleteUser}
+        onActivateUser={vi.fn()}
       />,
     );
     expect(screen.getAllByText("已归档").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByRole("button", { name: "已归档" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "重新启用" })).toBeEnabled();
+  });
+
+  it("allows reactivating archived accounts and protects only root accounts", () => {
+    const onActivateUser = vi.fn();
+    const onDeleteUser = vi.fn();
+    const onDeactivateUser = vi.fn();
+    const archivedUser = {
+      ...users[1],
+      archivedAt: "2026-11-26T00:00:00Z",
+    };
+    const rootUser = {
+      ...users[0],
+      id: "root-user-id",
+      email: "root@svc.plus",
+      role: "root",
+    };
+
+    const { rerender } = render(
+      <UserManagementWorkspace
+        users={[archivedUser]}
+        canEditRoles
+        canDeleteUsers
+        onActivateUser={onActivateUser}
+        onDeleteUser={onDeleteUser}
+      />,
+    );
+
+    const reactivateButton = screen.getByRole("button", { name: "重新启用" });
+    expect(reactivateButton).toBeEnabled();
+    fireEvent.click(reactivateButton);
+    expect(onActivateUser).toHaveBeenCalledWith(archivedUser.id);
+
+    rerender(
+      <UserManagementWorkspace
+        users={[rootUser]}
+        canEditRoles
+        canDeleteUsers
+        onDeactivateUser={onDeactivateUser}
+        onDeleteUser={onDeleteUser}
+      />,
+    );
+    expect(screen.getByLabelText("用户角色")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "停用账号" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Root 受保护" })).toBeDisabled();
   });
 });

@@ -43,10 +43,15 @@ type UserManagementWorkspaceProps = {
 };
 
 const ROLE_LABELS: Record<string, string> = {
+  root: "Root 管理员",
   admin: "管理员",
   operator: "运营者",
   user: "用户",
 };
+
+function isRootRole(role?: string): boolean {
+  return (role ?? "").trim().toLowerCase() === "root";
+}
 
 function displayName(user: ManagedUser): string {
   return user.username?.trim() || user.name?.trim() || user.email;
@@ -131,11 +136,13 @@ export default function UserManagementWorkspace({
         user.id.toLowerCase().includes(normalizedQuery);
       const role = user.role ?? "user";
       const matchesRole = roleFilter === "all" || role === roleFilter;
-      const active = user.active !== false;
+      const archived = Boolean(user.archivedAt);
+      const active = user.active !== false && !archived;
       const matchesStatus =
         statusFilter === "all" ||
         (statusFilter === "active" && active) ||
-        (statusFilter === "inactive" && !active);
+        (statusFilter === "inactive" && !active && !archived) ||
+        (statusFilter === "archived" && archived);
       return matchesQuery && matchesRole && matchesStatus;
     });
   }, [data, query, roleFilter, statusFilter]);
@@ -143,7 +150,9 @@ export default function UserManagementWorkspace({
   const selectedUser = isInspectorOpen
     ? (data.find((user) => user.id === selectedUserId) ?? visibleUsers[0])
     : undefined;
-  const selectedActive = selectedUser?.active !== false;
+  const selectedArchived = Boolean(selectedUser?.archivedAt);
+  const selectedActive = selectedUser?.active !== false && !selectedArchived;
+  const selectedIsRoot = isRootRole(selectedUser?.role);
   const pending = selectedUser ? pendingUserIds?.has(selectedUser.id) : false;
 
   const selectUser = (user: ManagedUser) => {
@@ -178,6 +187,7 @@ export default function UserManagementWorkspace({
                 className="h-9 appearance-none rounded-md border border-[color:var(--color-surface-border)] bg-[var(--color-surface)] px-3 pr-8 text-sm outline-none focus:border-[var(--color-primary)]"
               >
                 <option value="all">所有角色</option>
+                <option value="root">Root 管理员</option>
                 <option value="admin">管理员</option>
                 <option value="operator">运营者</option>
                 <option value="user">用户</option>
@@ -193,6 +203,7 @@ export default function UserManagementWorkspace({
                 <option value="all">所有状态</option>
                 <option value="active">活跃</option>
                 <option value="inactive">停用</option>
+                <option value="archived">已归档</option>
               </select>
               <ChevronDown className="pointer-events-none absolute right-2 top-2.5 h-4 w-4 text-[var(--color-text-subtle)]" />
             </label>
@@ -341,9 +352,10 @@ export default function UserManagementWorkspace({
                             </button>
                             <button
                               type="button"
+                              disabled={!canEditRoles || isRootRole(role)}
                               onClick={() => onRenewUuid?.(user.id)}
                               aria-label={`重置 ${user.email} UUID`}
-                              className="rounded-md border border-[color:var(--color-surface-border)] p-1.5 hover:bg-white"
+                              className="rounded-md border border-[color:var(--color-surface-border)] p-1.5 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               <KeyRound className="h-4 w-4" />
                             </button>
@@ -477,12 +489,15 @@ export default function UserManagementWorkspace({
                         <select
                           aria-label="用户角色"
                           value={selectedUser.role ?? "user"}
-                          disabled={!canEditRoles || pending}
+                          disabled={!canEditRoles || pending || selectedIsRoot}
                           onChange={(event) =>
                             onRoleChange?.(selectedUser.id, event.target.value)
                           }
-                          className="rounded-md border border-[var(--color-primary-border)] bg-white px-2 py-1 text-xs text-[var(--color-primary)]"
+                          className="rounded-md border border-[var(--color-primary-border)] bg-white px-2 py-1 text-xs text-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-60"
                         >
+                          {selectedIsRoot ? (
+                            <option value="root">Root 管理员</option>
+                          ) : null}
                           <option value="admin">管理员</option>
                           <option value="operator">运营者</option>
                           <option value="user">用户</option>
@@ -577,20 +592,32 @@ export default function UserManagementWorkspace({
                         }
                         disabled={
                           !canEditRoles ||
+                          selectedIsRoot ||
                           pendingAccessIds?.has(selectedUser.id) ||
                           (selectedActive ? !onDeactivateUser : !onActivateUser)
                         }
-                        title="控制账号登录和业务访问"
-                        className="inline-flex items-center gap-2 rounded-md border border-[color:var(--color-surface-border)] p-2.5 text-left text-sm hover:bg-[var(--color-surface-hover)] disabled:opacity-50"
+                        title={
+                          selectedIsRoot
+                            ? "Root 账号受保护，不可停用"
+                            : selectedArchived
+                              ? "重新启用已归档账号，恢复登录和业务访问"
+                              : "控制账号登录和业务访问"
+                        }
+                        className="inline-flex items-center gap-2 rounded-md border border-[color:var(--color-surface-border)] p-2.5 text-left text-sm hover:bg-[var(--color-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <UserMinus className="h-4 w-4 text-red-500" />
-                        {selectedActive ? "停用账号" : "启用账号"}
+                        {selectedArchived
+                          ? "重新启用"
+                          : selectedActive
+                            ? "停用账号"
+                            : "启用账号"}
                       </button>
 
                       <button
                         type="button"
                         disabled={
                           !canEditRoles ||
+                          selectedIsRoot ||
                           !selectedActive ||
                           pendingAccessIds?.has(selectedUser.id) ||
                           !selectedUser.proxyAccessState ||
@@ -598,13 +625,17 @@ export default function UserManagementWorkspace({
                             ? !onResumeUser
                             : !onPauseUser)
                         }
-                        title="仅控制节点访问，账号仍可登录"
+                        title={
+                          selectedIsRoot
+                            ? "Root 账号受保护，不可暂停流量"
+                            : "仅控制节点访问，账号仍可登录"
+                        }
                         onClick={() =>
                           selectedUser.proxyAccessState === "paused"
                             ? onResumeUser?.(selectedUser.id)
                             : onPauseUser?.(selectedUser.id)
                         }
-                        className="inline-flex items-center gap-2 rounded-md border border-[color:var(--color-surface-border)] p-2.5 text-left text-sm hover:bg-[var(--color-surface-hover)] disabled:opacity-50"
+                        className="inline-flex items-center gap-2 rounded-md border border-[color:var(--color-surface-border)] p-2.5 text-left text-sm hover:bg-[var(--color-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {selectedUser.proxyAccessState === "paused"
                           ? "恢复流量"
@@ -612,8 +643,18 @@ export default function UserManagementWorkspace({
                       </button>
                       <button
                         type="button"
+                        disabled={
+                          !canEditRoles ||
+                          selectedIsRoot ||
+                          Boolean(pendingAccessIds?.has(selectedUser.id))
+                        }
                         onClick={() => onRenewUuid?.(selectedUser.id)}
-                        className="inline-flex items-center gap-2 rounded-md border border-[color:var(--color-surface-border)] p-2.5 text-left text-sm hover:bg-[var(--color-surface-hover)]"
+                        title={
+                          selectedIsRoot
+                            ? "Root 账号受保护，不可重置 UUID"
+                            : "轮换节点凭证 UUID"
+                        }
+                        className="inline-flex items-center gap-2 rounded-md border border-[color:var(--color-surface-border)] p-2.5 text-left text-sm hover:bg-[var(--color-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <KeyRound className="h-4 w-4 text-[var(--color-primary)]" />
                         重置 UUID
@@ -630,14 +671,26 @@ export default function UserManagementWorkspace({
                         disabled={
                           !(canDeleteUsers ?? canEditRoles) ||
                           !onDeleteUser ||
-                          Boolean(selectedUser.archivedAt) ||
+                          selectedIsRoot ||
+                          selectedArchived ||
                           Boolean(pendingAccessIds?.has(selectedUser.id))
                         }
                         onClick={() => onDeleteUser?.(selectedUser.id)}
+                        title={
+                          selectedIsRoot
+                            ? "Root 账号受保护，不可删除"
+                            : selectedArchived
+                              ? "该账号已归档，可点击重新启用恢复"
+                              : "删除（归档）用户"
+                        }
                         className="inline-flex items-center gap-2 rounded-md border border-[color:var(--color-surface-border)] p-2.5 text-left text-sm text-[var(--color-danger)] hover:bg-[var(--color-danger-muted)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Trash2 className="h-4 w-4" />
-                        {selectedUser.archivedAt ? "已归档" : "删除用户"}
+                        {selectedIsRoot
+                          ? "Root 受保护"
+                          : selectedArchived
+                            ? "已归档"
+                            : "删除用户"}
                       </button>
                     </div>
                   </section>

@@ -113,6 +113,9 @@ function formatDeleteUserError(error: unknown): string {
       return "请填写删除原因，变更会写入审计日志。";
     case "reason must be at most 500 characters":
       return "删除原因最多 500 个字符。";
+    case "root account is protected from archive":
+    case "root account cannot be archived":
+      return "Root 账号受保护，无法删除归档。";
     case "administrator or paid accounts are protected from archive":
       return "管理员账号或付费/有效订阅账号受保护，无法删除归档。";
     case "user is already archived":
@@ -154,15 +157,16 @@ export default function UserCenterManagementRoute({
   const canAccess = accessDecision.allowed;
   const canViewAgents =
     accessDecision.userRole === "admin" || accessDecision.userRole === "operator";
-  const canEditPermissions = Boolean(user?.isAdmin);
-  const canEditRoles = Boolean(user?.isAdmin);
+  const isEffectiveAdmin = Boolean(
+    accessDecision.userRole === "admin" || user?.isAdmin || user?.isRoot,
+  );
+  const canEditPermissions = isEffectiveAdmin;
+  const canEditRoles = isEffectiveAdmin;
   const canDeleteUsers = Boolean(
-    accessDecision.userRole === "admin" ||
-      user?.isAdmin ||
-      user?.isRoot ||
+    isEffectiveAdmin ||
       user?.permissions?.includes("admin.users.delete.write"),
   );
-  const canCreateCustomUser = Boolean(user?.isRoot);
+  const canCreateCustomUser = isEffectiveAdmin;
   const canManageSubscriptions = Boolean(
     user?.isRoot || user?.isAdmin || user?.role === "operator",
   );
@@ -573,7 +577,7 @@ export default function UserCenterManagementRoute({
         await jsonFetcher(`${ADMIN_API_BASE}/users/${userId}/${action}`, {
           method: "POST",
         });
-        await usersSWR.mutate();
+        await Promise.all([usersSWR.mutate(), metricsSWR.mutate()]);
       } catch (error) {
         alert(error instanceof Error ? error.message : "操作失败");
       } finally {
@@ -584,7 +588,7 @@ export default function UserCenterManagementRoute({
         });
       }
     },
-    [canEditRoles, usersSWR],
+    [canEditRoles, metricsSWR, usersSWR],
   );
   const handleActivateUser = (userId: string) =>
     handleAccessChange(userId, "activate");
@@ -695,7 +699,7 @@ export default function UserCenterManagementRoute({
   const handleCreateCustomUser = useCallback(
     async (input: CreateManagedUserInput) => {
       if (!canCreateCustomUser) {
-        throw new Error("仅 root 管理员可创建自定义 UUID 用户");
+        throw new Error("仅管理员可创建自定义 UUID 用户");
       }
 
       await jsonFetcher(`${ADMIN_API_BASE}/users`, {

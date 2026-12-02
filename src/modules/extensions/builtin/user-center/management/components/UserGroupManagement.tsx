@@ -1329,7 +1329,7 @@ export function UserGroupManagement({
         {canCreateCustomUser ? (
           <details className="rounded-md border border-[color:var(--color-surface-border)] p-4">
             <summary className="cursor-pointer text-sm font-medium text-[var(--color-heading)]">
-              Root 管理员：创建自定义 UUID 用户
+              管理员：创建自定义 UUID 用户
             </summary>
             <form
               onSubmit={createUser}
