@@ -28,12 +28,11 @@ import type { ReferralContent } from "@/lib/referral-content";
 import { XCONNECT_ORIGIN } from "@/lib/xconnect-site";
 import { useXConnectMobile } from "@/lib/use-xconnect-mobile";
 
-const serviceImages = [
-  "openai.svg",
-  "claude-color.svg",
-  "gemini-color.svg",
-  "grok.svg",
-];
+const serviceImages: Record<string, string> = {
+  ChatGPT: "openai.svg",
+  Gemini: "gemini-color.svg",
+  "Grok AI": "grok.svg",
+};
 const stepIcons = [UserRound, Download, LogIn];
 const diagnosticIcons = [Activity, Network, Check];
 
@@ -152,18 +151,18 @@ export default function XConnectProductView({
             </a>
           ) : null}
           <div className={styles.services}>
-            {c.services.names.map((name, index) => (
+            {c.services.names.map((name) => (
               <span key={name}>
-                {index < 4 ? (
+                {serviceImages[name] ? (
                   <Image
-                    src={`/marketing/ai-logos/${serviceImages[index]}`}
+                    src={`/marketing/ai-logos/${serviceImages[name]}`}
                     alt=""
                     width={30}
                     height={30}
                   />
-                ) : (
+                ) : name === "GitHub" ? (
                   <Github size={30} aria-hidden />
-                )}
+                ) : null}
                 {name}
               </span>
             ))}
