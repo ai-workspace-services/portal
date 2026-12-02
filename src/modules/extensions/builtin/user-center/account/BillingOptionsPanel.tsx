@@ -36,8 +36,20 @@ import MembershipTierMark from "../components/MembershipTierMark";
 
 export default function BillingOptionsPanel({
   currentPlanId,
+  cancelingExternalId,
+  cancelingExpiresAt,
+  onResumeSubscription,
+  resuming = false,
+  mfaReady = true,
+  refreshNonce = 0,
 }: {
   currentPlanId?: string;
+  cancelingExternalId?: string;
+  cancelingExpiresAt?: string | null;
+  onResumeSubscription?: (externalId: string) => void | Promise<void>;
+  resuming?: boolean;
+  mfaReady?: boolean;
+  refreshNonce?: number;
 }) {
   const { language } = useLanguage();
   const zh = language === "zh";
@@ -55,6 +67,12 @@ export default function BillingOptionsPanel({
   const [cooldownUntil, setCooldownUntil] = useState<string>();
   const [reviewPending, setReviewPending] = useState(false);
   const [pendingPlanId, setPendingPlanId] = useState<string>();
+  const [remoteCancelingExternalId, setRemoteCancelingExternalId] = useState<
+    string | undefined
+  >();
+  const [remoteEffectiveAt, setRemoteEffectiveAt] = useState<
+    string | undefined
+  >();
   const [confirmation, setConfirmation] = useState<{
     quote: SubscriptionPreview;
     payload: StripeCheckoutPayload;
@@ -112,6 +130,12 @@ export default function BillingOptionsPanel({
           setCooldownUntil(status.cooldownUntil);
           setReviewPending(status.refundReviewPending === true);
           setPendingPlanId(status.pendingPlanId);
+          setRemoteCancelingExternalId(
+            status.subscriptionStatus === "canceling"
+              ? status.externalId
+              : undefined,
+          );
+          setRemoteEffectiveAt(status.effectiveAt);
           if (!status.pending) setSettledPlanId(status.planId || undefined);
         }
       } catch {
@@ -126,7 +150,7 @@ export default function BillingOptionsPanel({
       active = false;
       window.clearInterval(timer);
     };
-  }, [currentPlanId, mutate]);
+  }, [currentPlanId, mutate, refreshNonce]);
 
   const catalogOptions = useMemo(
     () => billingPlans(catalog).map(({ plan }) => plan),
@@ -189,6 +213,39 @@ export default function BillingOptionsPanel({
       </div>
 
       <CheckoutStatusBanner />
+      {(pendingPlanId === "FREE" || pendingPlanId === "PAUSED") &&
+      (cancelingExternalId || remoteCancelingExternalId) ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300/70 bg-amber-50/70 p-3 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-100"
+        >
+          <p className="max-w-xl">
+            {zh
+              ? `当前订阅已安排在${(cancelingExpiresAt || remoteEffectiveAt) ? ` ${new Date(cancelingExpiresAt || remoteEffectiveAt!).toLocaleDateString()} ` : "当前周期"}结束后取消。你可以随时重启开启自动续费，恢复后可继续使用或升级套餐。`
+              : `Your subscription is scheduled to cancel at period end${(cancelingExpiresAt || remoteEffectiveAt) ? ` (${new Date(cancelingExpiresAt || remoteEffectiveAt!).toLocaleDateString()})` : ""}. Resume renewal anytime to keep your plan active or unlock upgrades.`}
+          </p>
+          {onResumeSubscription ? (
+            <button
+              type="button"
+              disabled={!mfaReady || resuming || reviewPending}
+              onClick={() =>
+                void onResumeSubscription(
+                  (cancelingExternalId || remoteCancelingExternalId)!,
+                )
+              }
+              className="rounded-md bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[var(--color-action)]"
+            >
+              {resuming
+                ? zh
+                  ? "重启中…"
+                  : "Resuming…"
+                : zh
+                  ? "重启开启订阅"
+                  : "Resume subscription"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {purchasePending !== false && (
         <p role="status" className="text-sm text-[var(--color-text-subtle)]">
           {purchasePending

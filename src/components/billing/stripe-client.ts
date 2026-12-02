@@ -34,6 +34,8 @@ export async function previewSubscription(
 export async function getSubscriptionPurchase(): Promise<{
   pending: boolean;
   planId?: string;
+  subscriptionStatus?: string;
+  externalId?: string;
   url?: string;
   retryable?: boolean;
   cooldownUntil?: string;
@@ -106,6 +108,15 @@ export async function requestRefundReview(
   return postJson<RefundReviewStatus>("/api/auth/subscriptions/refund", {
     externalId,
   });
+}
+
+export async function resumeStripeSubscription(
+  externalId: string,
+): Promise<{ subscription?: Record<string, unknown> }> {
+  return postJson<{ subscription?: Record<string, unknown> }>(
+    "/api/auth/subscriptions/resume",
+    { externalId },
+  );
 }
 
 export type StripePortalPayload = {

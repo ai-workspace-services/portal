@@ -1,6 +1,6 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import SubscriptionStatusCard from "../SubscriptionStatusCard";
 
@@ -144,5 +144,49 @@ describe("SubscriptionStatusCard", () => {
         "当前暂无有效付费订阅，节点流量已暂停（控制台登录正常）。选择套餐并完成订阅后自动开启流量。",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("shows canceling status and allows resuming a canceling Stripe subscription", () => {
+    const onResume = vi.fn();
+    render(
+      <SubscriptionStatusCard
+        zh
+        records={[
+          {
+            id: "sub-local-1",
+            provider: "stripe",
+            kind: "subscription",
+            externalId: "sub_canceling_1",
+            status: "canceling",
+            meta: { expiresAt: "2030-05-01T00:00:00.000Z" },
+          },
+        ]}
+        usageSummary={{
+          accountUuid: "account-canceling",
+          totalBytes: 1 * 1024 ** 3,
+          usedBytes: 1 * 1024 ** 3,
+          usagePercent: 5,
+          periodEnd: "2030-05-01T00:00:00.000Z",
+          planAssignmentStatus: "assigned",
+          currentPlan: {
+            planId: "PLUS-20GB",
+            displayName: "Plus 20GB",
+            packageName: "plus",
+            maxTrafficBytes: 20 * 1024 ** 3,
+            unlimited: false,
+            assigned: true,
+            source: "account_entitlement",
+          },
+        }}
+        onResume={onResume}
+        mfaReady
+      />,
+    );
+
+    expect(screen.getAllByText("已安排到期取消")).toHaveLength(2);
+    const resumeBtn = screen.getByRole("button", { name: "重启开启订阅" });
+    expect(resumeBtn).not.toBeDisabled();
+    fireEvent.click(resumeBtn);
+    expect(onResume).toHaveBeenCalledWith("sub_canceling_1");
   });
 });
