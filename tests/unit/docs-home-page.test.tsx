@@ -1,16 +1,17 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { redirect, getDocsHomeContent, getDocCollections } = vi.hoisted(() => ({
-  redirect: vi.fn(() => {
-    throw new Error("NEXT_REDIRECT");
-  }),
-  getDocsHomeContent: vi.fn(),
+const { getDocCollections } = vi.hoisted(() => ({
   getDocCollections: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({ redirect, notFound: vi.fn() }));
 vi.mock("@/components/public/PublicPageShell", () => ({
-  PublicPageIntro: ({ title, subtitle }: { title: string; subtitle?: string }) => (
+  PublicPageIntro: ({
+    title,
+    subtitle,
+  }: {
+    title: string;
+    subtitle?: string;
+  }) => (
     <header>
       <h1>{title}</h1>
       <p>{subtitle}</p>
@@ -18,55 +19,29 @@ vi.mock("@/components/public/PublicPageShell", () => ({
   ),
 }));
 vi.mock("@server/contentLanguage", () => ({
-  getContentLanguage: async () => "en",
+  getContentLanguage: async () => "zh",
 }));
+vi.mock("@/app/docs/resources.server", () => ({ getDocCollections }));
 
-vi.mock("@/app/docs/resources.server", () => ({
-  getDocsHomeContent,
-  getDocCollections,
-}));
+import DocsHomePage, { metadata } from "@/app/docs/page";
 
-import DocsHomePage from "@/app/docs/page";
+describe("/docs hub", () => {
+  beforeEach(() => getDocCollections.mockReset());
 
-const collection = {
-  slug: "guide",
-  title: "Platform guide",
-  description: "Get started with the platform.",
-  tags: [],
-  versions: [{ slug: "overview", label: "Overview", title: "Overview", description: "", html: "" }],
-  defaultVersionSlug: "overview",
-  articleCount: 3,
-};
-
-describe("/docs home", () => {
-  beforeEach(() => {
-    redirect.mockClear();
-    getDocsHomeContent.mockReset();
-    getDocCollections.mockReset();
-  });
-
-  it("renders content-service collections on the docs page instead of redirecting", async () => {
-    getDocsHomeContent.mockResolvedValue({ title: "Docs", description: "All docs", html: "<p>Welcome</p>" });
-    getDocCollections.mockResolvedValue([collection]);
-
+  it("presents the three canonical destinations and canonicalizes on xworktech.com", async () => {
+    getDocCollections.mockResolvedValue([{ slug: "reference" }]);
     render(await DocsHomePage());
 
-    expect(redirect).not.toHaveBeenCalled();
-    expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
-    expect(screen.getByText("Welcome")).toBeTruthy();
-    const link = screen.getByRole("link", { name: /Platform guide/ });
-    expect(link.getAttribute("href")).toBe("/docs/guide/overview");
-  });
-
-  it("still renders public documentation links when content-service is unreachable", async () => {
-    getDocsHomeContent.mockRejectedValue(new Error("unreachable"));
-    getDocCollections.mockRejectedValue(new Error("unreachable"));
-
-    render(await DocsHomePage());
-
-    expect(redirect).not.toHaveBeenCalled();
-    expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
-    const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
-    expect(hrefs.some((h) => h?.startsWith("https://github.com/ai-workspace-"))).toBe(true);
+    expect(screen.getByRole("heading", { name: "文档中心" })).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: /产品文档/ }).getAttribute("href"),
+    ).toBe("/docs/reference");
+    expect(
+      screen.getByRole("link", { name: /电子书/ }).getAttribute("href"),
+    ).toBe("/ebooks");
+    expect(
+      screen.getByRole("link", { name: /解决方案合集/ }).getAttribute("href"),
+    ).toBe("/products/open-platform");
+    expect(metadata.alternates?.canonical).toBe("https://xworktech.com/docs");
   });
 });

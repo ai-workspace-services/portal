@@ -206,5 +206,6 @@ export function llmsIndex(data: PublicDiscovery): string {
     }
     return link;
   });
+  resources.push(`- [E-books](${COMPANY_SITE_URL}/ebooks)`);
   return `# ${COMPANY_LEGAL_NAME}\n\n> ${data.companyDescription}\n\n${data.labels.website.en}: ${COMPANY_SITE_URL}\n${data.labels.support.en}: ${COMPANY_SUPPORT_EMAIL}\n\n## ${data.labels.products.en}\n\n${data.products.map((product) => `- [${product.name.en}](${COMPANY_SITE_URL}/products/${product.slug}.en.md): ${product.description.en}\n  - [${data.labels.officialPage.en}](${COMPANY_SITE_URL}/products/${product.slug}) · [中文](${COMPANY_SITE_URL}/products/${product.slug}.md)`).join("\n")}\n\n## ${data.labels.publicResources.en}\n\n${resources.join("\n")}\n\n## ${data.labels.availabilityPricing.en}\n\n${data.availability.en}\n\n${data.pricing.en}\n`;
 }

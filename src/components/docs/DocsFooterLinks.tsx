@@ -23,7 +23,7 @@ const COLUMNS: Col[] = [
   ]},
   { zh: "文档", en: "Docs", links: [
     { zh: "文档首页", en: "Docs home", href: "/docs" },
-    { zh: "电子书", en: "E-books", href: "/docs/ebooks" },
+    { zh: "电子书", en: "E-books", href: "/ebooks" },
     { zh: "博客", en: "Blog", href: "/blogs" },
     { zh: "下载", en: "Downloads", href: "/download" },
     { zh: "llms.txt", en: "llms.txt", href: "/llms.txt" },

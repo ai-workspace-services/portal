@@ -48,6 +48,8 @@ describe("public discovery content", () => {
     const index = llmsIndex(publicDiscovery);
     expect(index).toContain("https://xworktech.com/download");
     expect(index).toContain("https://xworktech.com/prices");
+    expect(index).toContain("[E-books](https://xworktech.com/ebooks)");
+    expect(index).toContain("https://xworktech.com/products/open-platform");
     for (const product of publicDiscovery.products) {
       for (const locale of ["zh", "en"] as const) {
         const markdown = productMarkdown(publicDiscovery, product, locale);

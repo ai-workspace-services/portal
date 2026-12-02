@@ -10,13 +10,20 @@ vi.mock("next/headers", () => ({
 
 import robots from "./robots";
 
-const contentPaths = [
+const consoleContentPaths = [
   "/docs$",
   "/docs/",
   "/blog$",
   "/blog/",
   "/blogs$",
   "/blogs/",
+];
+const brandContentPaths = [
+  ...consoleContentPaths,
+  "/ebooks$",
+  "/ebooks/",
+  "/products/open-platform$",
+  "/products/open-platform/",
 ];
 const anthropicAgents = [
   "ClaudeBot",
@@ -66,7 +73,12 @@ describe("dynamic robots.txt route", () => {
     ]) {
       const rule = rules.find((entry) => entry.userAgent === agent);
       expect(rule, agent).toBeDefined();
-      expect(rule?.allow).toEqual(["/", "/_next/static/", "/_next/image"]);
+      expect(rule?.allow).toEqual([
+        "/",
+        "/_next/static/",
+        "/_next/image",
+        ...brandContentPaths,
+      ]);
       expect(rule?.disallow).toEqual([
         "/admin/",
         "/api/",
@@ -89,7 +101,7 @@ describe("dynamic robots.txt route", () => {
         "/internal/",
         "/panel/",
         "/_next/data/",
-        ...contentPaths,
+        ...brandContentPaths,
       ],
     });
     expect(result.sitemap).toEqual([
@@ -98,7 +110,7 @@ describe("dynamic robots.txt route", () => {
     ]);
   });
 
-  it("opens only the public content roots and descendants on the console alias", async () => {
+  it("opens docs and blogs on the console alias while brand-only routes stay canonical", async () => {
     mockRequestHeaders({
       "x-forwarded-host": " Console.SVC.plus:443, proxy.local",
       host: "proxy.local",
@@ -113,7 +125,7 @@ describe("dynamic robots.txt route", () => {
       },
       {
         userAgent: "*",
-        allow: contentPaths,
+        allow: consoleContentPaths,
         disallow: "/",
       },
     ]);

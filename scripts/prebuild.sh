@@ -16,25 +16,30 @@ echo "======================================"
 # build`; local builds pull the default backend when no mirror is present.
 if [[ -n "${WEBSITE_CONTENT_REPOSITORY:-}" ]]; then
   echo ""
-  echo "[1/3] Synchronizing Git-backed website content..."
+  echo "[1/4] Synchronizing Git-backed website content..."
   bash scripts/sync-content.sh pull
 elif [[ -f "src/content/content-manifest.yaml" ]]; then
   echo ""
-  echo "[1/3] Using synchronized Git-backed website content..."
+  echo "[1/4] Using synchronized Git-backed website content..."
 else
   echo ""
-  echo "[1/3] Synchronizing default Git-backed website content..."
+  echo "[1/4] Synchronizing default Git-backed website content..."
   bash scripts/sync-content.sh pull
 fi
 
 # Step 2: Validate the content contract before generating artifacts.
 echo ""
-echo "[2/3] Validating website content..."
+echo "[2/4] Validating website content..."
 npx tsx scripts/validate-website-content.ts
 
-# Step 3: Generate local marketing content artifacts
+# Step 3: Generate the public ebook catalog from its pinned source release.
 echo ""
-echo "[3/3] Generating marketing content..."
+echo "[3/4] Synchronizing the pinned ebook release..."
+npx tsx scripts/sync-ebooks.ts
+
+# Step 4: Generate local marketing content artifacts
+echo ""
+echo "[4/4] Generating marketing content..."
 npx tsx scripts/generate-content.ts
 
 echo ""

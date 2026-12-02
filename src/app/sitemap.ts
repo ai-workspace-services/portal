@@ -16,6 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const paths = [
     "/",
     "/products/xconnect/referral",
+    "/ebooks",
     ...publicDiscovery.resources.map(({ href }) => href),
     ...publicProductRoutes,
   ];

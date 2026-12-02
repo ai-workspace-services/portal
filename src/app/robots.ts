@@ -17,13 +17,20 @@ const BRAND_ALLOWED_AGENTS = [
 
 const CONSOLE_HOST = "console.svc.plus";
 const BRAND_HOST = new URL(COMPANY_SITE_URL).hostname;
-const CONTENT_PATHS = [
+const CONSOLE_CONTENT_PATHS = [
   "/docs$",
   "/docs/",
   "/blog$",
   "/blog/",
   "/blogs$",
   "/blogs/",
+];
+const BRAND_CONTENT_PATHS = [
+  ...CONSOLE_CONTENT_PATHS,
+  "/ebooks$",
+  "/ebooks/",
+  "/products/open-platform$",
+  "/products/open-platform/",
 ];
 const ANTHROPIC_AGENTS = [
   "ClaudeBot",
@@ -71,7 +78,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
           userAgent: [...ANTHROPIC_AGENTS, ...RESTRICTED_CONTENT_AGENTS],
           disallow: "/",
         },
-        { userAgent: "*", allow: CONTENT_PATHS, disallow: "/" },
+        { userAgent: "*", allow: CONSOLE_CONTENT_PATHS, disallow: "/" },
       ],
       sitemap: `https://${CONSOLE_HOST}/blogs/sitemap.xml`,
     };
@@ -85,7 +92,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
 
   const brandRules = BRAND_ALLOWED_AGENTS.map((userAgent) => ({
     userAgent,
-    allow: BRAND_ALLOW_PATHS,
+    allow: [...BRAND_ALLOW_PATHS, ...BRAND_CONTENT_PATHS],
     disallow: BRAND_DISALLOW_PATHS,
   }));
   const brandSitemap = `${COMPANY_SITE_URL}/sitemap.xml`;
@@ -99,7 +106,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
       {
         userAgent: RESTRICTED_CONTENT_AGENTS,
         allow: BRAND_ALLOW_PATHS,
-        disallow: [...BRAND_DISALLOW_PATHS, ...CONTENT_PATHS],
+        disallow: [...BRAND_DISALLOW_PATHS, ...BRAND_CONTENT_PATHS],
       },
       ...brandRules,
     ],
