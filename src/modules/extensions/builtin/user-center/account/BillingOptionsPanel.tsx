@@ -42,6 +42,8 @@ export default function BillingOptionsPanel({
   resuming = false,
   mfaReady = true,
   refreshNonce = 0,
+  mobile = false,
+  initialPlanId,
 }: {
   currentPlanId?: string;
   cancelingExternalId?: string;
@@ -50,6 +52,8 @@ export default function BillingOptionsPanel({
   resuming?: boolean;
   mfaReady?: boolean;
   refreshNonce?: number;
+  mobile?: boolean;
+  initialPlanId?: string;
 }) {
   const { language } = useLanguage();
   const zh = language === "zh";
@@ -59,6 +63,7 @@ export default function BillingOptionsPanel({
   const lastPurchase = useRef<
     { pending: boolean; planId?: string } | undefined
   >(undefined);
+  const [choice, setChoice] = useState<string>();
   const [message, setMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<string | null>(null);
   const [purchasePending, setPurchasePending] = useState<boolean | null>(null);
@@ -157,6 +162,27 @@ export default function BillingOptionsPanel({
     [catalog],
   );
 
+  const canSelect = (plan: CatalogPlan) => {
+    const mode = planCheckoutMode(plan);
+    const restricted = hasPaidSubscription && mode === "subscription";
+    return (
+      isPurchasable(plan) &&
+      !submitting &&
+      purchasePending === false &&
+      !reviewPending &&
+      !pendingPlanId &&
+      plan.planId !== selectedPlanId &&
+      (!restricted ||
+        (canUpgradeSubscription(currentCatalogPlan, plan) &&
+          (!cooldownUntil || Date.parse(cooldownUntil) <= Date.now())))
+    );
+  };
+  const selectedChoice = choice ?? initialPlanId;
+  const chosenPlan = mobile
+    ? catalogOptions.find((plan) => plan.planId === selectedChoice)
+    : undefined;
+  const chosenPrice = formatPlanPrice(chosenPlan, locale);
+
   const handleCheckout = async (plan: CatalogPlan) => {
     if (!isPurchasable(plan)) {
       setMessage(
@@ -175,7 +201,9 @@ export default function BillingOptionsPanel({
         stripePriceId: plan.stripePriceId ?? "",
         mode: checkoutMode,
         productSlug: XCONNECT_PRODUCT_SLUG,
-        sourcePath: "/panel/subscription",
+        sourcePath: mobile
+          ? "/panel/subscription?site=xconnect"
+          : "/panel/subscription",
       };
       if (checkoutMode === "subscription") {
         const quote = await previewSubscription(payload);
@@ -199,9 +227,10 @@ export default function BillingOptionsPanel({
     }
   };
 
+  const Options = mobile ? "section" : Card;
   return (
-    <Card className="space-y-5" data-testid="fixed-currency-billing-options">
-      <div>
+    <Options className="space-y-5" data-testid="fixed-currency-billing-options">
+      <div className={mobile ? "hidden" : undefined}>
         <h2 className="text-lg font-semibold text-[var(--color-heading)]">
           {zh ? "选择或升级方案" : "Choose or upgrade your plan"}
         </h2>
@@ -221,8 +250,8 @@ export default function BillingOptionsPanel({
         >
           <p className="max-w-xl">
             {zh
-              ? `当前订阅已安排在${(cancelingExpiresAt || remoteEffectiveAt) ? ` ${new Date(cancelingExpiresAt || remoteEffectiveAt!).toLocaleDateString()} ` : "当前周期"}结束后取消。你可以随时重启开启自动续费，恢复后可继续使用或升级套餐。`
-              : `Your subscription is scheduled to cancel at period end${(cancelingExpiresAt || remoteEffectiveAt) ? ` (${new Date(cancelingExpiresAt || remoteEffectiveAt!).toLocaleDateString()})` : ""}. Resume renewal anytime to keep your plan active or unlock upgrades.`}
+              ? `当前订阅已安排在${cancelingExpiresAt || remoteEffectiveAt ? ` ${new Date(cancelingExpiresAt || remoteEffectiveAt!).toLocaleDateString()} ` : "当前周期"}结束后取消。你可以随时重启开启自动续费，恢复后可继续使用或升级套餐。`
+              : `Your subscription is scheduled to cancel at period end${cancelingExpiresAt || remoteEffectiveAt ? ` (${new Date(cancelingExpiresAt || remoteEffectiveAt!).toLocaleDateString()})` : ""}. Resume renewal anytime to keep your plan active or unlock upgrades.`}
           </p>
           {onResumeSubscription ? (
             <button
@@ -298,7 +327,13 @@ export default function BillingOptionsPanel({
       >
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/30" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-xl bg-[var(--color-surface)] p-6 shadow-xl">
+          <Dialog.Content
+            className={
+              mobile
+                ? "fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] space-y-4 overflow-y-auto rounded-t-2xl bg-[var(--color-surface)] px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl"
+                : "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-xl bg-[var(--color-surface)] p-6 shadow-xl"
+            }
+          >
             <Dialog.Title className="text-lg font-semibold">
               {zh ? "确认套餐与费用" : "Confirm plan and payment"}
             </Dialog.Title>
@@ -425,6 +460,46 @@ export default function BillingOptionsPanel({
               Boolean(cooldownUntil) &&
               Date.parse(cooldownUntil!) > Date.now();
 
+            if (mobile && ctaMode !== "contact_sales") {
+              return (
+                <label
+                  key={plan.planId}
+                  className={`flex min-h-16 items-start gap-3 rounded-xl border p-3 ${selectedChoice === plan.planId ? "border-[var(--color-primary)] bg-[var(--color-primary-muted)]" : "border-[var(--color-surface-border)]"}`}
+                >
+                  <input
+                    className="mt-1 size-5 shrink-0 accent-[var(--color-primary)]"
+                    type="radio"
+                    name="xconnect-plan"
+                    value={plan.planId}
+                    checked={selectedChoice === plan.planId}
+                    disabled={!canSelect(plan)}
+                    onChange={() => setChoice(plan.planId)}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-bold">
+                      {plan.displayName || plan.planId}
+                    </span>
+                    <span className="block text-sm text-[var(--color-text-muted)]">
+                      {quotaText}
+                    </span>
+                    {description ? (
+                      <span className="block text-sm text-[var(--color-text-muted)]">
+                        {description}
+                      </span>
+                    ) : null}
+                    {isCurrent ? (
+                      <span className="block text-sm">
+                        {zh ? "当前套餐" : "Current plan"}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="shrink-0 text-right font-bold">
+                    {price ? price.amount + price.period : "—"}
+                  </span>
+                </label>
+              );
+            }
+
             return (
               <div
                 key={plan.planId}
@@ -532,6 +607,31 @@ export default function BillingOptionsPanel({
           </p>
         )}
       </div>
-    </Card>
+      {mobile && purchasePending === false ? (
+        <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-[color:var(--color-surface-border)] bg-[var(--color-surface)] px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <span className="text-sm">
+            {chosenPrice
+              ? `${zh ? "套餐价格" : "Plan price"} ${chosenPrice.amount}${chosenPrice.period}`
+              : zh
+                ? "请先选择套餐"
+                : "Select a plan"}
+          </span>
+          <button
+            type="button"
+            className="xds-btn xds-btn-primary min-h-12 shrink-0 disabled:opacity-50"
+            disabled={!chosenPlan || !canSelect(chosenPlan)}
+            onClick={() => chosenPlan && void handleCheckout(chosenPlan)}
+          >
+            {chosenPlan && planCheckoutMode(chosenPlan) === "payment"
+              ? zh
+                ? "继续支付"
+                : "Continue to payment"
+              : zh
+                ? "确认金额"
+                : "Review amount"}
+          </button>
+        </div>
+      ) : null}
+    </Options>
   );
 }

@@ -724,3 +724,47 @@
   --product-media-background: var(--color-surface);
   --product-media-border: var(--color-surface-border);
 }
+
+.accountLink {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.productMobile .hero {
+  padding-top: 24px;
+}
+
+.productMobile .actions {
+  max-width: none;
+}
+
+.productMobile .actions > a {
+  min-height: 48px;
+}
+
+.productMobile .nav {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.installLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  margin: 12px 0;
+  border-radius: 12px;
+  background: var(--color-primary-muted);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.installLink > :last-child {
+  margin-inline-start: auto;
+}

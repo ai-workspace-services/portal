@@ -161,10 +161,10 @@ await writeFile(
   ].join("\n"),
 );
 if (boundary === "console") {
-  await writeFile(path.join(boundaryRoot, "middleware.ts"), [
+  await writeFile(path.join(boundaryRoot, "src", "middleware.ts"), [
     'import type { NextRequest } from "next/server";',
     'import { NextResponse } from "next/server";',
-    'import { SESSION_COOKIE_NAME } from "../../src/lib/authGateway";',
+    'import { SESSION_COOKIE_NAME } from "../../../src/lib/authGateway";',
     "",
     "export function middleware(request: NextRequest) {",
     '  const { pathname } = request.nextUrl;',
