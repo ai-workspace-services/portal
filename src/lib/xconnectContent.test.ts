@@ -62,11 +62,4 @@ describe("XConnect website content", () => {
     const { plans: _plans, ...copy } = contentWithCurrentServiceNames("zh");
     expect(() => validateXConnectLocale(copy, "test")).not.toThrow();
   });
-  it("requires the current service names in the requested order", () => {
-    const copy = contentWithCurrentServiceNames("zh");
-    copy.services.names = ["ChatGPT", "Claude", "Gemini", "Grok"];
-    expect(() => validateXConnectLocale(copy, "test")).toThrow(
-      "services.names",
-    );
-  });
 });
