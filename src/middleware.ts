@@ -1,8 +1,10 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
-import { SESSION_COOKIE_NAME } from "./src/lib/authGateway";
-import { CONSOLE_ORIGIN, isConsolePath } from "./src/lib/consoleNavigation";
+import { SESSION_COOKIE_NAME } from "./lib/authGateway";
+import { CONSOLE_ORIGIN, isConsolePath } from "./lib/consoleNavigation";
+
+import { XCONNECT_HOST } from "./lib/xconnect-site";
 
 const MARKETING_HOSTS = new Set(["xworktech.com", "www.xworktech.com"]);
 
@@ -32,6 +34,14 @@ function buildRedirectTarget(request: NextRequest): string {
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  const host =
+    request.headers.get("host")?.split(":")[0] ?? request.nextUrl.hostname;
+  if (host === XCONNECT_HOST && pathname === "/") {
+    const target = request.nextUrl.clone();
+    target.pathname = "/products/xconnect";
+    return NextResponse.rewrite(target);
+  }
 
   if (
     MARKETING_HOSTS.has(request.nextUrl.hostname) &&

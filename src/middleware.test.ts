@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 
-import { middleware } from "../middleware";
+import { middleware } from "./middleware";
 
 describe("middleware public route policy", () => {
   it("keeps the campaign public but requires a session for referral records", () => {
@@ -153,4 +153,27 @@ it("keeps marketing workspace pages public", () => {
   expect(
     middleware(new NextRequest("https://console.svc.plus/support")),
   ).toBeUndefined();
+});
+
+it("serves the XConnect product landing at its host root", () => {
+  const response = middleware(
+    new NextRequest("https://xconnect.svc.plus/?ref=example"),
+  );
+  expect(response?.headers.get("x-middleware-rewrite")).toBe(
+    "https://xconnect.svc.plus/products/xconnect?ref=example",
+  );
+});
+
+it("keeps XConnect login and its return path on the product host", () => {
+  const response = middleware(
+    new NextRequest(
+      "https://xconnect.svc.plus/panel/subscription?view=records",
+    ),
+  );
+  const target = new URL(response!.headers.get("location")!);
+  expect(target.origin).toBe("https://xconnect.svc.plus");
+  expect(target.pathname).toBe("/login");
+  expect(target.searchParams.get("redirect")).toBe(
+    "/panel/subscription?view=records",
+  );
 });

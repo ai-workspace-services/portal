@@ -25,6 +25,9 @@ import styles from "./XConnectProductView.module.css";
 import ReferralPromoSection from "@/components/referrals/ReferralPromoSection";
 import type { ReferralContent } from "@/lib/referral-content";
 
+import { XCONNECT_ORIGIN } from "@/lib/xconnect-site";
+import { useXConnectMobile } from "@/lib/use-xconnect-mobile";
+
 const serviceImages = [
   "openai.svg",
   "claude-color.svg",
@@ -45,14 +48,18 @@ export default function XConnectProductView({
   const c = content[language];
   const locale = language === "zh" ? "zh" : "en";
   const catalog = useBillingCatalog();
+  const mobile = useXConnectMobile();
   const dynamicPlans = useMemo(
     () => buildXConnectPlanComparison(catalog, locale),
     [catalog, locale],
   );
   return (
-    <div className={`xds ${styles.page}`}>
+    <div className={`xds ${styles.page} ${mobile ? styles.productMobile : ""}`}>
       <header className={styles.header}>
-        <BoundaryLink href="/products/xconnect" className={styles.brand}>
+        <BoundaryLink
+          href={mobile ? XCONNECT_ORIGIN : "/products/xconnect"}
+          className={styles.brand}
+        >
           <Image
             src="/marketing/xconnect/brand-mark.png"
             alt=""
@@ -70,7 +77,14 @@ export default function XConnectProductView({
         </nav>
         <div className={styles.headerActions}>
           <LanguageToggle size="md" />
-          <BoundaryLink href={c.navigation.cta.href} className={styles.primary}>
+          <BoundaryLink
+            href={
+              mobile && c.navigation.cta.href === "/register"
+                ? `${XCONNECT_ORIGIN}/register`
+                : c.navigation.cta.href
+            }
+            className={styles.primary}
+          >
             {c.navigation.cta.label}
           </BoundaryLink>
         </div>
@@ -83,17 +97,38 @@ export default function XConnectProductView({
           </h1>
           <p className={styles.subtitle}>{c.hero.subtitle}</p>
           <div className={styles.actions}>
-            <BoundaryLink className={styles.primary} href={c.hero.cta.href}>
-              {c.hero.cta.label}
-              <ArrowRight size={18} aria-hidden />
-            </BoundaryLink>
-            <BoundaryLink
-              className={styles.secondary}
-              href={c.hero.secondaryCta.href}
-            >
-              <Download size={18} aria-hidden />
-              {c.hero.secondaryCta.label}
-            </BoundaryLink>
+            {mobile ? (
+              <>
+                <a className={styles.primary} href={c.hero.secondaryCta.href}>
+                  <Download size={18} aria-hidden />
+                  {c.hero.secondaryCta.label}
+                </a>
+                <a className={styles.secondary} href="#plans-title">
+                  {language === "zh" ? "查看套餐" : "View plans"}
+                </a>
+                <a
+                  className={styles.accountLink}
+                  href={`${XCONNECT_ORIGIN}/panel`}
+                >
+                  {language === "zh" ? "我的订阅" : "My subscription"}{" "}
+                  <ArrowRight size={16} aria-hidden />
+                </a>
+              </>
+            ) : (
+              <>
+                <BoundaryLink className={styles.primary} href={c.hero.cta.href}>
+                  {c.hero.cta.label}
+                  <ArrowRight size={18} aria-hidden />
+                </BoundaryLink>
+                <BoundaryLink
+                  className={styles.secondary}
+                  href={c.hero.secondaryCta.href}
+                >
+                  <Download size={18} aria-hidden />
+                  {c.hero.secondaryCta.label}
+                </BoundaryLink>
+              </>
+            )}
           </div>
           <p className={styles.platforms}>{c.hero.supportedPlatforms}</p>
           <figure className={styles.showcase}>
@@ -109,6 +144,13 @@ export default function XConnectProductView({
             </div>
             <figcaption>{c.hero.imageCaption}</figcaption>
           </figure>
+          {mobile ? (
+            <a className={styles.installLink} href={c.hero.secondaryCta.href}>
+              <Download size={18} aria-hidden />
+              {c.hero.secondaryCta.label}
+              <ArrowRight size={16} aria-hidden />
+            </a>
+          ) : null}
           <div className={styles.services}>
             {c.services.names.map((name, index) => (
               <span key={name}>
@@ -275,7 +317,9 @@ export default function XConnectProductView({
                   <tr key={row.label}>
                     <th scope="row">{row.label}</th>
                     {row.values.map((value, index) => (
-                      <td key={`${row.label}-${dynamicPlans.columns[index]?.planId ?? index}`}>
+                      <td
+                        key={`${row.label}-${dynamicPlans.columns[index]?.planId ?? index}`}
+                      >
                         {value}
                       </td>
                     ))}
@@ -306,7 +350,15 @@ export default function XConnectProductView({
                     </div>
                   ))}
                 </dl>
-                <BoundaryLink href={col.ctaHref}>{col.ctaLabel}</BoundaryLink>
+                {mobile && col.ctaHref === "/panel/subscription" ? (
+                  <a
+                    href={`${XCONNECT_ORIGIN}/panel/subscription?plan=${encodeURIComponent(col.planId)}`}
+                  >
+                    {col.ctaLabel}
+                  </a>
+                ) : (
+                  <BoundaryLink href={col.ctaHref}>{col.ctaLabel}</BoundaryLink>
+                )}
               </article>
             ))}
           </div>

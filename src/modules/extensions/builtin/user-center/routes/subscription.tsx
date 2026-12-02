@@ -16,6 +16,8 @@
  * 计费接口、Stripe 客户门户），没有新增字段。
  */
 
+import { useSearchParams } from "next/navigation";
+import { useXConnectMobile } from "@/lib/use-xconnect-mobile";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import billingPolicy from "@/data/content/billing-policy.json";
 import NetworkTeamsPanel from "../components/NetworkTeamsPanel";
@@ -125,6 +127,8 @@ function statusTone(
 export default function UserCenterSubscriptionRoute() {
   const { language } = useLanguage();
   const zh = language !== "en";
+  const mobile = useXConnectMobile();
+  const searchParams = useSearchParams();
   const copy = translations[language].userCenter.account.subscription;
 
   const user = useUserStore((state) => state.user);
@@ -153,9 +157,12 @@ export default function UserCenterSubscriptionRoute() {
     () => data?.subscriptions ?? [],
     [data?.subscriptions],
   );
-  const [activeTab, setActiveTab] = useState<"overview" | "usage" | "records">(
-    "overview",
-  );
+  const [selectedTab, setActiveTab] = useState<
+    "overview" | "usage" | "records"
+  >();
+  const activeTab =
+    selectedTab ??
+    (mobile && searchParams.get("view") === "records" ? "records" : "overview");
   const [submitting, setSubmitting] = useState<string | null>(null);
   const [resumingId, setResumingId] = useState<string | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
@@ -362,10 +369,7 @@ export default function UserCenterSubscriptionRoute() {
       setRefreshNonce((n) => n + 1);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
-      if (
-        msg.includes("72-hour") ||
-        msg.includes("refund_window_expired")
-      ) {
+      if (msg.includes("72-hour") || msg.includes("refund_window_expired")) {
         setError(
           zh
             ? "首次订阅成功付款已超过 72 小时退款申请窗口，按退款规则暂不可申请退款。"
@@ -409,6 +413,10 @@ export default function UserCenterSubscriptionRoute() {
           refunded: zh ? "已退款" : "Refunded",
         }[refundReview.status]
       : null;
+
+  const PlanCard = mobile ? "section" : XdsCard;
+  const PlanBody = mobile ? "div" : XdsCardBody;
+  const RefundSection = mobile ? "details" : "div";
 
   if (isReadOnlyRole) {
     return (
@@ -457,16 +465,22 @@ export default function UserCenterSubscriptionRoute() {
       <div className="xds-stack">
         <header className="xds-page-head">
           <h1 className="xds-page-title">
-            {zh ? "订阅与配额" : "Subscription and quota"}
+            {mobile
+              ? zh
+                ? "选择套餐"
+                : "Choose a plan"
+              : zh
+                ? "订阅与配额"
+                : "Subscription and quota"}
           </h1>
-          <p className="xds-page-sub">
+          <p className={mobile && !isReadOnlyRole ? "hidden" : "xds-page-sub"}>
             {zh
               ? "套餐、用量、余额和账单分录均来自现有订阅与 accounts.svc.plus 接口。所有支付统一经 Stripe 结算。"
               : "Plans, usage, balance and ledger all come from the existing subscription and accounts.svc.plus APIs. Payments settle through Stripe."}
           </p>
         </header>
 
-        <NetworkTeamsPanel />
+        {!mobile ? <NetworkTeamsPanel /> : null}
 
         <PaymentMfaNotice />
 
@@ -482,7 +496,7 @@ export default function UserCenterSubscriptionRoute() {
           </XdsAlert>
         ) : null}
 
-        {usageSummary || data ? (
+        {!mobile && (usageSummary || data) ? (
           <SubscriptionStatusCard
             records={records}
             usageSummary={usageSummary}
@@ -494,10 +508,19 @@ export default function UserCenterSubscriptionRoute() {
         ) : null}
 
         {/* ── Tabs ── */}
-        <div className="xds-tabs">
+        <div className={mobile ? "xds-tabs flex-wrap" : "xds-tabs"}>
           {(
             [
-              { key: "overview", label: zh ? "概览" : "Overview" },
+              {
+                key: "overview",
+                label: mobile
+                  ? zh
+                    ? "套餐"
+                    : "Plans"
+                  : zh
+                    ? "概览"
+                    : "Overview",
+              },
               { key: "usage", label: zh ? "用量明细" : "Usage detail" },
               { key: "records", label: zh ? "订阅记录" : "Records" },
             ] as const
@@ -518,7 +541,8 @@ export default function UserCenterSubscriptionRoute() {
         {activeTab === "overview" ? (
           <>
             <section
-              className="xds-grid xds-g-4"
+              hidden={mobile}
+              className={mobile ? "hidden" : "xds-grid xds-g-4"}
               style={{ gap: 12, alignItems: "start" }}
             >
               <XdsStat
@@ -582,7 +606,10 @@ export default function UserCenterSubscriptionRoute() {
                       className="xds-mt-12"
                     />
                     <XdsMeter
-                      percent={usageSummary.vpsUsagePercent ?? usageSummary.usagePercent}
+                      percent={
+                        usageSummary.vpsUsagePercent ??
+                        usageSummary.usagePercent
+                      }
                       label={`${zh ? "VPS 流量 (Media-Pool)" : "VPS quota (Media-Pool)"} · ${bytesOrDash(usageSummary.vpsUsedBytes ?? usageSummary.usedBytes)} / ${bytesOrDash(usageSummary.vpsQuotaBytes ?? usageSummary.currentPlan?.maxTrafficBytes ?? usageSummary.includedQuotaBytes)}`}
                       className="xds-mt-12"
                     />
@@ -619,15 +646,21 @@ export default function UserCenterSubscriptionRoute() {
             </section>
 
             {/* ── 套餐选择 ── */}
-            <XdsCard>
-              <XdsCardHead
-                title={zh ? "选择套餐" : "Choose a plan"}
-                description={
-                  billingPolicy[zh ? "zh" : "en"].planSelectionDescription
-                }
-              />
-              <XdsCardBody>
+            <PlanCard id={mobile ? "renewal" : undefined}>
+              {!mobile ? (
+                <XdsCardHead
+                  title={zh ? "选择套餐" : "Choose a plan"}
+                  description={
+                    billingPolicy[zh ? "zh" : "en"].planSelectionDescription
+                  }
+                />
+              ) : null}
+              <PlanBody>
                 <BillingOptionsPanel
+                  mobile={mobile}
+                  initialPlanId={
+                    mobile ? (searchParams.get("plan") ?? undefined) : undefined
+                  }
                   currentPlanId={
                     usageSummary?.currentPlan?.assigned
                       ? usageSummary.currentPlan.planId
@@ -658,8 +691,8 @@ export default function UserCenterSubscriptionRoute() {
                 >
                   {billingPolicy[zh ? "zh" : "en"].purchaseHelp}
                 </XdsAlert>
-              </XdsCardBody>
-            </XdsCard>
+              </PlanBody>
+            </PlanCard>
           </>
         ) : null}
 
@@ -927,115 +960,129 @@ export default function UserCenterSubscriptionRoute() {
         ) : null}
 
         {/* ── 退款与取消：破坏性操作必须解释后果 ── */}
-        <XdsCard className="xds-danger-zone">
-          <XdsCardHead
-            title={
-              <span style={{ color: "var(--danger)" }}>
-                {zh ? "退款与取消订阅" : "Refunds and cancellation"}
-              </span>
-            }
-            description={
-              <span style={{ color: "var(--danger)", opacity: 0.85 }}>
-                {zh
-                  ? "变更订阅和申请退款前需要完成 MFA 验证。到期取消前可随时重启续费；退款按 72 小时规则审核执行。"
-                  : "MFA is required before changing a subscription or requesting a refund. Scheduled cancellations can be resumed before period end; refunds follow the 72-hour review policy."}
-              </span>
-            }
-          />
-          <XdsCardBody>
-            <div className="xds-sec-row">
-              <div style={{ maxWidth: "64ch" }}>
-                <div className="xds-t-body-sm" style={{ fontWeight: 500 }}>
-                  {zh ? "申请退款" : "Request a refund"}
-                </div>
-                <p className="xds-t-caption" style={{ marginTop: 3 }}>
-                  {billingPolicy[zh ? "zh" : "en"].refundSummary}
-                </p>
-                {refundStatusText && (
-                  <p role="status" className="xds-t-caption">
-                    {refundStatusText}
+        <RefundSection
+          className={
+            mobile
+              ? "rounded-xl border border-[color:var(--color-surface-border)]"
+              : "contents"
+          }
+        >
+          {mobile ? (
+            <summary className="min-h-12 cursor-pointer p-3">
+              {zh ? "退款与取消订阅" : "Refunds and cancellation"}
+            </summary>
+          ) : null}
+          <XdsCard className="xds-danger-zone">
+            <XdsCardHead
+              title={
+                <span style={{ color: "var(--danger)" }}>
+                  {zh ? "退款与取消订阅" : "Refunds and cancellation"}
+                </span>
+              }
+              description={
+                <span style={{ color: "var(--danger)", opacity: 0.85 }}>
+                  {zh
+                    ? "变更订阅和申请退款前需要完成 MFA 验证。到期取消前可随时重启续费；退款按 72 小时规则审核执行。"
+                    : "MFA is required before changing a subscription or requesting a refund. Scheduled cancellations can be resumed before period end; refunds follow the 72-hour review policy."}
+                </span>
+              }
+            />
+            <XdsCardBody>
+              <div className="xds-sec-row">
+                <div style={{ maxWidth: "64ch" }}>
+                  <div className="xds-t-body-sm" style={{ fontWeight: 500 }}>
+                    {zh ? "申请退款" : "Request a refund"}
+                  </div>
+                  <p className="xds-t-caption" style={{ marginTop: 3 }}>
+                    {billingPolicy[zh ? "zh" : "en"].refundSummary}
                   </p>
+                  {refundStatusText && (
+                    <p role="status" className="xds-t-caption">
+                      {refundStatusText}
+                    </p>
+                  )}
+                </div>
+                <XdsButton
+                  onClick={handleRefundRequest}
+                  disabled={
+                    !mfaReady ||
+                    refundSubmitting ||
+                    !refundReview ||
+                    refundReview.status !== "none" ||
+                    eligibleRefundRecords.length !== 1
+                  }
+                  style={{ flex: "none" }}
+                >
+                  {refundSubmitting
+                    ? zh
+                      ? "提交中…"
+                      : "Submitting…"
+                    : refundStatusText || (zh ? "申请退款" : "Request refund")}
+                </XdsButton>
+              </div>
+              <div className="xds-sec-row">
+                <div style={{ maxWidth: "64ch" }}>
+                  <div className="xds-t-body-sm" style={{ fontWeight: 500 }}>
+                    {cancelingStripeRecord
+                      ? zh
+                        ? "重启开启订阅"
+                        : "Resume subscription"
+                      : zh
+                        ? "取消订阅"
+                        : "Cancel subscription"}
+                  </div>
+                  <p className="xds-t-caption" style={{ marginTop: 3 }}>
+                    {cancelingStripeRecord
+                      ? zh
+                        ? "当前订阅已安排在周期结束后取消。点击右侧按钮可立即恢复自动续费，不会重复扣费。"
+                        : "Your subscription is scheduled to cancel at period end. Resume automatic renewal now without being charged again."
+                      : zh
+                        ? "当前周期结束前服务保持可用，到期前可随时重启开启订阅；周期结束后进入暂停流量模式（控制台仍可正常登录），重新选择套餐即可开启流量。"
+                        : "Service stays available until the period ends and can be resumed anytime before expiry; afterward traffic pauses (console login stays active) until a paid subscription reactivates access."}
+                  </p>
+                </div>
+                {cancelingStripeRecord ? (
+                  <XdsButton
+                    variant="primary"
+                    onClick={() =>
+                      void handleResume(cancelingStripeRecord.externalId)
+                    }
+                    disabled={
+                      !mfaReady ||
+                      resumingId === cancelingStripeRecord.externalId
+                    }
+                    style={{ flex: "none" }}
+                  >
+                    {resumingId === cancelingStripeRecord.externalId
+                      ? zh
+                        ? "重启中…"
+                        : "Resuming…"
+                      : zh
+                        ? "重启开启订阅"
+                        : "Resume subscription"}
+                  </XdsButton>
+                ) : activeStripeRecord ? (
+                  <XdsButton
+                    variant="danger"
+                    onClick={() => setActiveTab("records")}
+                    disabled={!mfaReady}
+                    style={{ flex: "none" }}
+                  >
+                    {zh ? "去订阅记录取消" : "Cancel in records"}
+                  </XdsButton>
+                ) : (
+                  <XdsButton
+                    variant="secondary"
+                    onClick={() => setActiveTab("overview")}
+                    style={{ flex: "none" }}
+                  >
+                    {zh ? "重新开启订阅" : "Start a subscription"}
+                  </XdsButton>
                 )}
               </div>
-              <XdsButton
-                onClick={handleRefundRequest}
-                disabled={
-                  !mfaReady ||
-                  refundSubmitting ||
-                  !refundReview ||
-                  refundReview.status !== "none" ||
-                  eligibleRefundRecords.length !== 1
-                }
-                style={{ flex: "none" }}
-              >
-                {refundSubmitting
-                  ? zh
-                    ? "提交中…"
-                    : "Submitting…"
-                  : refundStatusText || (zh ? "申请退款" : "Request refund")}
-              </XdsButton>
-            </div>
-            <div className="xds-sec-row">
-              <div style={{ maxWidth: "64ch" }}>
-                <div className="xds-t-body-sm" style={{ fontWeight: 500 }}>
-                  {cancelingStripeRecord
-                    ? zh
-                      ? "重启开启订阅"
-                      : "Resume subscription"
-                    : zh
-                      ? "取消订阅"
-                      : "Cancel subscription"}
-                </div>
-                <p className="xds-t-caption" style={{ marginTop: 3 }}>
-                  {cancelingStripeRecord
-                    ? zh
-                      ? "当前订阅已安排在周期结束后取消。点击右侧按钮可立即恢复自动续费，不会重复扣费。"
-                      : "Your subscription is scheduled to cancel at period end. Resume automatic renewal now without being charged again."
-                    : zh
-                      ? "当前周期结束前服务保持可用，到期前可随时重启开启订阅；周期结束后进入暂停流量模式（控制台仍可正常登录），重新选择套餐即可开启流量。"
-                      : "Service stays available until the period ends and can be resumed anytime before expiry; afterward traffic pauses (console login stays active) until a paid subscription reactivates access."}
-                </p>
-              </div>
-              {cancelingStripeRecord ? (
-                <XdsButton
-                  variant="primary"
-                  onClick={() =>
-                    void handleResume(cancelingStripeRecord.externalId)
-                  }
-                  disabled={
-                    !mfaReady || resumingId === cancelingStripeRecord.externalId
-                  }
-                  style={{ flex: "none" }}
-                >
-                  {resumingId === cancelingStripeRecord.externalId
-                    ? zh
-                      ? "重启中…"
-                      : "Resuming…"
-                    : zh
-                      ? "重启开启订阅"
-                      : "Resume subscription"}
-                </XdsButton>
-              ) : activeStripeRecord ? (
-                <XdsButton
-                  variant="danger"
-                  onClick={() => setActiveTab("records")}
-                  disabled={!mfaReady}
-                  style={{ flex: "none" }}
-                >
-                  {zh ? "去订阅记录取消" : "Cancel in records"}
-                </XdsButton>
-              ) : (
-                <XdsButton
-                  variant="secondary"
-                  onClick={() => setActiveTab("overview")}
-                  style={{ flex: "none" }}
-                >
-                  {zh ? "重新开启订阅" : "Start a subscription"}
-                </XdsButton>
-              )}
-            </div>
-          </XdsCardBody>
-        </XdsCard>
+            </XdsCardBody>
+          </XdsCard>
+        </RefundSection>
       </div>
     </div>
   );

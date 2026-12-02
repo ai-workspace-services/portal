@@ -21,7 +21,7 @@ import { cloudHubCopy } from "@/lib/cloud-hub-copy";
 
 import { useCallback, useMemo } from "react";
 import BoundaryLink from "@/components/common/BoundaryLink";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import useSWR from "swr";
 import {
   Activity,
@@ -35,6 +35,11 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import CheckoutStatusBanner from "@/components/billing/CheckoutStatusBanner";
+import { getSubscriptionPurchase } from "@/components/billing/stripe-client";
+import { useXConnectMobile } from "@/lib/use-xconnect-mobile";
+import { XCONNECT_DOWNLOAD, XCONNECT_ORIGIN } from "@/lib/xconnect-site";
+import { formatBytes } from "@lib/format";
 import { useUserStore } from "@lib/userStore";
 import { useLanguage } from "@i18n/LanguageProvider";
 import { translations } from "@i18n/translations";
@@ -96,6 +101,8 @@ function summarizeUsageBuckets(
 
 export default function UserCenterAccountRoute() {
   const router = useRouter();
+  const pathname = usePathname();
+  const mobile = useXConnectMobile() && pathname === "/panel";
   const { language } = useLanguage();
   const zh = language !== "en";
   const copy = translations[language].userCenter.account;
@@ -112,10 +119,14 @@ export default function UserCenterAccountRoute() {
   const { data: usageSummary, mutate: mutateUsage } = useSWR(
     "account-usage-summary",
     fetchAccountUsageSummary,
-    { refreshInterval: 60_000, revalidateOnFocus: true },
+    { refreshInterval: mobile ? 5_000 : 60_000, revalidateOnFocus: true },
   );
   const { data: accountPolicy } = useSWR("account-policy", fetchAccountPolicy);
-  const { data: nodes, error: nodesError } = useSWR<VlessNode[]>(
+  const {
+    data: nodes,
+    error: nodesError,
+    mutate: mutateNodes,
+  } = useSWR<VlessNode[]>(
     user ? ["user-center-agent-nodes", user.id, user.proxyUuid] : null,
     fetchAgentNodes,
     { refreshInterval: 30_000 },
@@ -138,13 +149,22 @@ export default function UserCenterAccountRoute() {
   const hasTraffic =
     breakdown.last1Hour + breakdown.last24Hours + breakdown.monthToDate > 0;
 
-  const nodeList = nodesError ? [] : nodes ?? [];
-  const accessPaused = usageSummary?.networkAccessState === "paused" ||
-    usageSummary?.networkAccessState === "blocked" || usageSummary?.quotaExhausted === true;
-  const credentialsReady = Boolean(proxyUuid) && !accessPaused && nodeList.length > 0;
+  const nodeList = nodesError ? [] : (nodes ?? []);
+  const accessPaused =
+    usageSummary?.networkAccessState === "paused" ||
+    usageSummary?.networkAccessState === "blocked" ||
+    usageSummary?.quotaExhausted === true;
+  const credentialsReady =
+    Boolean(proxyUuid) && !accessPaused && nodeList.length > 0;
   // 「验证连接」只有在服务端确实下发了节点、且已经出现过用量时才算完成。
   // 没有连通性接口，所以不假装知道单个节点通不通。
   const connectionVerified = !accessPaused && nodeList.length > 0 && hasTraffic;
+
+  const { data: purchase, error: purchaseError } = useSWR(
+    mobile && user && !isReadOnlyRole ? "xconnect-purchase-status" : null,
+    getSubscriptionPurchase,
+    { refreshInterval: 5000 },
+  );
 
   const showEmail = hasPublicUserEmail({
     email: user?.email,
@@ -167,7 +187,136 @@ export default function UserCenterAccountRoute() {
   const handleRefresh = useCallback(() => {
     void mutateUsage();
     void mutateBuckets();
-  }, [mutateBuckets, mutateUsage]);
+    if (mobile) void mutateNodes();
+  }, [mobile, mutateBuckets, mutateNodes, mutateUsage]);
+
+  const onboarding = !isReadOnlyRole ? (
+    <OnboardingProgress
+      zh={zh}
+      mobile={mobile}
+      onRefresh={handleRefresh}
+      onSetupMfa={handleSetupMfa}
+      connectionContent={
+        <VlessConnectionCard
+          proxyUuid={proxyUuid}
+          nodes={nodeList}
+          zh={zh}
+          mobile={mobile}
+          onRefresh={handleRefresh}
+          embedded
+          accessPaused={accessPaused}
+        />
+      }
+      state={{
+        emailVerified: mobile ? Boolean(user?.emailVerified) : Boolean(user?.email),
+        mfaEnabled: Boolean(user?.mfaEnabled),
+        mfaPending: Boolean(user?.mfaPending),
+        credentialsReady,
+        connectionVerified,
+      }}
+    />
+  ) : null;
+
+  if (mobile) {
+    const plan = usageSummary?.currentPlan;
+    const remaining = usageSummary?.remainingIncludedQuota;
+    const expiry = accountPolicy?.expiresAt ?? usageSummary?.periodEnd;
+    const hasPaidPlan = [
+      "active",
+      "trialing",
+      "canceling",
+      "past_due",
+    ].includes(purchase?.subscriptionStatus ?? "");
+    const action = purchase?.pending
+      ? purchase.url
+        ? zh
+          ? "继续支付"
+          : "Continue payment"
+        : zh
+          ? "查看支付状态"
+          : "View payment status"
+      : hasPaidPlan
+        ? zh
+          ? "续费"
+          : "Renew"
+        : zh
+          ? "选择套餐"
+          : "Choose a plan";
+
+    return (
+      <div className="xds space-y-4">
+        <h1 className="xds-page-title">
+          {zh ? "我的订阅" : "My subscription"}
+        </h1>
+        <CheckoutStatusBanner />
+        <dl className="grid grid-cols-2 gap-3 rounded-xl bg-[var(--color-primary-muted)] p-4">
+          <div className="col-span-2">
+            <dt>{zh ? "当前套餐" : "Current plan"}</dt>
+            <dd className="font-semibold">{plan?.displayName ?? DASH}</dd>
+          </div>
+          <div>
+            <dt>{zh ? "剩余流量" : "Remaining data"}</dt>
+            <dd className="text-lg font-bold">
+              {plan?.unlimited
+                ? zh
+                  ? "不限量"
+                  : "Unlimited"
+                : typeof remaining === "number"
+                  ? formatBytes(remaining)
+                  : DASH}
+            </dd>
+          </div>
+          <div>
+            <dt>{zh ? "到期日" : "Expires on"}</dt>
+            <dd className="font-semibold">
+              {expiry && Number.isFinite(Date.parse(expiry))
+                ? new Date(expiry).toLocaleDateString(zh ? "zh-CN" : "en")
+                : DASH}
+            </dd>
+          </div>
+        </dl>
+        {!isReadOnlyRole && purchase ? (
+          <a
+            className="xds-btn xds-btn-primary flex min-h-12 w-full justify-center"
+            href={
+              purchase.url ??
+              (hasPaidPlan
+                ? "/panel/subscription#renewal"
+                : "/panel/subscription")
+            }
+          >
+            {action}
+          </a>
+        ) : null}
+        {purchaseError ? (
+          <p role="status">
+            {zh ? "暂时无法获取支付状态" : "Payment status unavailable"}
+          </p>
+        ) : null}
+        <ul className="divide-y divide-[color:var(--color-surface-border)]">
+          <li>
+            <a
+              className="flex min-h-12 items-center justify-between"
+              href={`${XCONNECT_ORIGIN}/panel/subscription?view=records`}
+            >
+              {zh ? "订单与支付记录" : "Orders and payments"}
+              <ArrowRight size={16} aria-hidden />
+            </a>
+          </li>
+          <li>
+            <a
+              className="flex min-h-12 items-center justify-between"
+              href={XCONNECT_DOWNLOAD}
+            >
+              {zh ? "下载客户端" : "Download client"}
+              <ArrowRight size={16} aria-hidden />
+            </a>
+          </li>
+        </ul>
+        {onboarding}
+      </div>
+    );
+  }
 
   return (
     <div className="xds" style={{ background: "transparent" }}>
@@ -250,28 +399,7 @@ export default function UserCenterAccountRoute() {
         ) : null}
 
         {/* ── 三步引导 ── */}
-        {!isReadOnlyRole ? (
-          <OnboardingProgress
-            zh={zh}
-            onSetupMfa={handleSetupMfa}
-            connectionContent={
-              <VlessConnectionCard
-                proxyUuid={proxyUuid}
-                nodes={nodeList}
-                zh={zh}
-                embedded
-                accessPaused={accessPaused}
-              />
-            }
-            state={{
-              emailVerified: Boolean(user?.email),
-              mfaEnabled: Boolean(user?.mfaEnabled),
-              mfaPending: Boolean(user?.mfaPending),
-              credentialsReady,
-              connectionVerified,
-            }}
-          />
-        ) : null}
+        {onboarding}
 
         {/* ── 账户元信息条 ── */}
         <IdentityStrip

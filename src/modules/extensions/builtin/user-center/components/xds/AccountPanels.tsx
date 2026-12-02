@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { toDataURL } from "qrcode";
 
+import { XCONNECT_DOWNLOAD } from "@/lib/xconnect-site";
 import { formatBytes } from "@lib/format";
 import {
   XdsBadge,
@@ -122,11 +123,15 @@ export function OnboardingProgress({
   zh,
   onSetupMfa,
   connectionContent,
+  mobile = false,
+  onRefresh,
 }: {
   state: OnboardingState;
   zh: boolean;
   onSetupMfa: () => void;
   connectionContent?: ReactNode;
+  mobile?: boolean;
+  onRefresh?: () => void;
 }) {
   const step1Done = state.emailVerified;
   const step2Done = state.credentialsReady;
@@ -184,6 +189,86 @@ export function OnboardingProgress({
       ],
     },
   ];
+
+  if (mobile) {
+    return (
+      <section className="space-y-3" aria-labelledby="xconnect-getting-started">
+        <h2 id="xconnect-getting-started" className="xds-panel-title">
+          {zh ? "开始使用" : "Get started"}
+        </h2>
+        <div className="flex items-center gap-3">
+          <span>{doneCount} / 3</span>
+          <XdsMeter
+            percent={(doneCount / 3) * 100}
+            label={zh ? "账户设置进度" : "Setup progress"}
+            className="flex-1"
+          />
+        </div>
+        {steps.map((step, index) => (
+          <details
+            key={step.title}
+            open={index === activeIndex}
+            className="rounded-xl border border-[color:var(--color-surface-border)]"
+          >
+            <summary
+              className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-t-xl px-3 font-semibold ${index === activeIndex ? "bg-[var(--color-primary-muted)]" : ""}`}
+            >
+              {step.done ? (
+                <Check size={16} aria-hidden />
+              ) : (
+                <span aria-hidden>{index + 1}</span>
+              )}
+              {index === 1 ? (zh ? "获取连接" : "Get connected") : step.title}
+              {step.done ? (
+                <XdsBadge tone="success">{zh ? "已完成" : "Done"}</XdsBadge>
+              ) : null}
+              <ChevronRight size={16} className="ml-auto" aria-hidden />
+            </summary>
+            <div className="space-y-2 px-3 pb-3 pt-2">
+              {index === 1 ? (
+                connectionContent
+              ) : (
+                <p className="xds-t-caption">{step.desc}</p>
+              )}
+              {index === 0 ? (
+                <XdsButton onClick={onSetupMfa}>
+                  {zh ? "管理 MFA" : "Manage MFA"}
+                </XdsButton>
+              ) : null}
+              {index === 2 ? (
+                <>
+                  <p className="xds-t-caption">
+                    {state.credentialsReady
+                      ? zh
+                        ? "节点配置已下发"
+                        : "Node configuration delivered"
+                      : zh
+                        ? "等待节点配置"
+                        : "Waiting for configuration"}
+                  </p>
+                  <p className="xds-t-caption">
+                    {step3Done
+                      ? zh
+                        ? "已收到连接用量"
+                        : "Connection usage received"
+                      : zh
+                        ? "等待客户端连接用量"
+                        : "Waiting for client usage"}
+                  </p>
+                  <XdsButton onClick={onRefresh}>
+                    {zh ? "刷新状态" : "Refresh"}
+                  </XdsButton>
+                </>
+              ) : null}
+            </div>
+          </details>
+        ))}
+        <BoundaryLink className="xds-btn xds-btn-ghost" href="/docs">
+          {zh ? "安装与使用帮助" : "Setup help"}
+        </BoundaryLink>
+      </section>
+    );
+  }
 
   return (
     <section className="xds-onboard">
@@ -347,6 +432,8 @@ export function VlessConnectionCard({
   zh,
   embedded = false,
   accessPaused = false,
+  mobile = false,
+  onRefresh,
 }: {
   /** 代理 UUID —— VLESS 访问凭据，与账户身份 uuid 是两个字段（见 #220） */
   proxyUuid: string | null;
@@ -354,6 +441,8 @@ export function VlessConnectionCard({
   zh: boolean;
   embedded?: boolean;
   accessPaused?: boolean;
+  mobile?: boolean;
+  onRefresh?: () => void;
 }) {
   const [selectedRegionCode, setSelectedRegionCode] = useState<string | null>(
     null,
@@ -444,6 +533,39 @@ export function VlessConnectionCard({
     URL.revokeObjectURL(url);
   }, [uri]);
 
+  const qrContent = (
+    <div className={qr && uri ? "xds-qr xds-qr-ready" : "xds-qr"}>
+      {qr && uri ? (
+        <Image
+          src={qr}
+          alt={zh ? "VLESS 订阅二维码" : "VLESS subscription QR code"}
+          width={102}
+          height={102}
+          unoptimized
+          style={{ width: "100%", height: "auto" }}
+        />
+      ) : (
+        <div
+          style={{
+            display: "grid",
+            placeItems: "center",
+            height: "100%",
+            fontSize: "var(--fs-micro)",
+            color: "var(--text-tertiary)",
+          }}
+        >
+          {accessPaused
+            ? zh
+              ? "连接已暂停"
+              : "Connection paused"
+            : zh
+              ? "二维码待生成"
+              : "QR code pending"}
+        </div>
+      )}
+    </div>
+  );
+
   const cardBody = (
     <XdsCardBody className="xds-vless-body">
       {regionOptions.length > 1 ? (
@@ -500,36 +622,7 @@ export function VlessConnectionCard({
           <code>{node.address}</code>
         </div>
       ) : null}
-      <div className={qr && uri ? "xds-qr xds-qr-ready" : "xds-qr"}>
-        {qr && uri ? (
-          <Image
-            src={qr}
-            alt={zh ? "VLESS 订阅二维码" : "VLESS subscription QR code"}
-            width={102}
-            height={102}
-            unoptimized
-            style={{ width: "100%", height: "auto" }}
-          />
-        ) : (
-          <div
-            style={{
-              display: "grid",
-              placeItems: "center",
-              height: "100%",
-              fontSize: "var(--fs-micro)",
-              color: "var(--text-tertiary)",
-            }}
-          >
-            {accessPaused
-              ? zh
-                ? "连接已暂停"
-                : "Connection paused"
-              : zh
-                ? "二维码待生成"
-                : "QR code pending"}
-          </div>
-        )}
-      </div>
+      {!mobile ? qrContent : null}
 
       <div style={{ minWidth: 0 }}>
         {!uri ? (
@@ -554,31 +647,57 @@ export function VlessConnectionCard({
                   : "No regional entry is currently open. The QR code and subscription link will appear when a region opens."}
           </p>
         ) : null}
-        <div className="xds-row" style={{ gap: 8, flexWrap: "wrap" }}>
-          <XdsButton
-            variant="primary"
-            size="sm"
-            onClick={handleCopy}
-            disabled={!uri}
+        {mobile && !uri ? (
+          <XdsButton variant="primary" onClick={onRefresh}>
+            {zh ? "刷新状态" : "Refresh"}
+          </XdsButton>
+        ) : (
+          <div
+            className={mobile ? "grid gap-2" : "xds-row"}
+            style={{ gap: 8, flexWrap: "wrap" }}
           >
-            {copied ? (
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            <XdsButton
+              variant="primary"
+              size="sm"
+              onClick={handleCopy}
+              disabled={!uri}
+            >
+              {copied ? (
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {copied
+                ? zh
+                  ? "已复制"
+                  : "Copied"
+                : zh
+                  ? "复制订阅链接"
+                  : "Copy subscription link"}
+            </XdsButton>
+            {mobile ? (
+              <a
+                className="xds-btn xds-btn-secondary flex min-h-12 justify-center"
+                href={XCONNECT_DOWNLOAD}
+              >
+                {zh ? "下载客户端" : "Download client"}
+              </a>
             ) : (
-              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              <XdsButton size="sm" onClick={handleDownload} disabled={!uri}>
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                {zh ? "下载订阅链接" : "Download subscription"}
+              </XdsButton>
             )}
-            {copied
-              ? zh
-                ? "已复制"
-                : "Copied"
-              : zh
-                ? "复制订阅链接"
-                : "Copy subscription link"}
-          </XdsButton>
-          <XdsButton size="sm" onClick={handleDownload} disabled={!uri}>
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            {zh ? "下载订阅链接" : "Download subscription"}
-          </XdsButton>
-        </div>
+          </div>
+        )}
+        {mobile && uri ? (
+          <details className="mt-3">
+            <summary className="min-h-11 cursor-pointer py-2">
+              {zh ? "在另一台设备上扫码" : "Scan on another device"}
+            </summary>
+            {qrContent}
+          </details>
+        ) : null}
       </div>
     </XdsCardBody>
   );

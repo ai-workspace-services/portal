@@ -3,6 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
+import { useLanguage } from "@i18n/LanguageProvider";
+import { XCONNECT_ORIGIN } from "@/lib/xconnect-site";
+import { useXConnectMobile } from "@/lib/use-xconnect-mobile";
+
 import Header from "./components/Header";
 import Sidebar from "./components/Sidebar";
 import { getExtensionRegistry } from "@extensions/loader";
@@ -26,6 +30,7 @@ export default function PanelLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const { language } = useLanguage();
   const [open, setOpen] = useState(false);
   // Keep the console dense by default. The sidebar expands on hover and can
   // be pinned open through the header control for longer navigation sessions.
@@ -34,6 +39,8 @@ export default function PanelLayout({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
+  const mobile =
+    useXConnectMobile() && ["/panel", "/panel/subscription"].includes(pathname);
   const user = useUserStore((state) => state.user);
   const isLoading = useUserStore((state) => state.isLoading);
   const sessionError = useUserStore((state) => state.sessionError);
@@ -84,6 +91,32 @@ export default function PanelLayout({
       }
     }
   }, [isLoading, pathname, routeGuards, router, sessionError, user]);
+
+  if (mobile) {
+    return (
+      <main
+        className={`min-h-dvh bg-[var(--color-surface)] px-5 pt-4 text-[var(--color-text)] ${pathname === "/panel/subscription" ? "pb-28" : "pb-6"}`}
+      >
+        <nav className="mb-5 flex min-h-11 items-center justify-between">
+          <a
+            className="font-bold text-[var(--color-heading)]"
+            href={XCONNECT_ORIGIN}
+          >
+            XConnect
+          </a>
+          {pathname === "/panel/subscription" ? (
+            <a
+              className="flex min-h-11 items-center text-[var(--color-primary)]"
+              href={`${XCONNECT_ORIGIN}/panel`}
+            >
+              {language === "zh" ? "用户中心" : "Account"}
+            </a>
+          ) : null}
+        </nav>
+        {children}
+      </main>
+    );
+  }
 
   return (
     <div className="relative flex min-h-screen w-full min-w-0 bg-gradient-to-br from-[var(--gradient-app-from)] via-[var(--gradient-app-via)] to-[var(--gradient-app-to)] text-[var(--color-text)]">
