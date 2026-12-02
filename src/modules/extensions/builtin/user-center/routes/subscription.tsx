@@ -112,7 +112,12 @@ function statusTone(
   const s = status.toLowerCase();
   if (s === "active" || s === "paid" || s === "succeeded") return "success";
   if (s === "cancelled" || s === "canceled" || s === "failed") return "danger";
-  if (s === "pending" || s === "processing" || s === "past_due")
+  if (
+    s === "canceling" ||
+    s === "pending" ||
+    s === "processing" ||
+    s === "past_due"
+  )
     return "warning";
   return "neutral";
 }
@@ -152,6 +157,8 @@ export default function UserCenterSubscriptionRoute() {
     "overview",
   );
   const [submitting, setSubmitting] = useState<string | null>(null);
+  const [resumingId, setResumingId] = useState<string | null>(null);
+  const [refreshNonce, setRefreshNonce] = useState(0);
   const [portalLoading, setPortalLoading] = useState(false);
   const [refundSubmitting, setRefundSubmitting] = useState(false);
   const { data: refundReview, mutate: refreshRefundReview } = useSWR(
@@ -160,15 +167,10 @@ export default function UserCenterSubscriptionRoute() {
     { refreshInterval: 10000 },
   );
   const { mutate: refreshCachedData } = useSWRConfig();
-  const previousRefundStatus = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    const status = refundReview?.status;
-    if (!status || previousRefundStatus.current === status) return;
-    previousRefundStatus.current = status;
-    if (status !== "refunded" && status !== "partially_completed") return;
-    // Revalidate every mounted account view after confirmed refund settlement.
-    // Presentation remains unchanged; all consumers reload authoritative data.
-    void refreshCachedData((key) => {
+  const revalidateSubscriptionViews = useCallback(async () => {
+    await mutate();
+    setRefreshNonce((n) => n + 1);
+    await refreshCachedData((key) => {
       const name = Array.isArray(key) ? key[0] : key;
       return (
         typeof name === "string" &&
@@ -182,14 +184,60 @@ export default function UserCenterSubscriptionRoute() {
         ].includes(name)
       );
     }).catch(() => undefined);
-  }, [refundReview?.status, refreshCachedData]);
+  }, [mutate, refreshCachedData]);
+  const previousRefundStatus = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const status = refundReview?.status;
+    if (!status || previousRefundStatus.current === status) return;
+    previousRefundStatus.current = status;
+    if (status !== "refunded" && status !== "partially_completed") return;
+    // Revalidate every mounted account view after confirmed refund settlement.
+    // Presentation remains unchanged; all consumers reload authoritative data.
+    void revalidateSubscriptionViews();
+  }, [refundReview?.status, revalidateSubscriptionViews]);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const activeStripeRecord = useMemo(
+    () =>
+      records.find(
+        (record) =>
+          record.provider === "stripe" &&
+          (record.kind ?? "subscription") === "subscription" &&
+          ["active", "trialing"].includes(record.status.toLowerCase()),
+      ),
+    [records],
+  );
+  const cancelingStripeRecord = useMemo(
+    () =>
+      records.find(
+        (record) =>
+          record.provider === "stripe" &&
+          (record.kind ?? "subscription") === "subscription" &&
+          record.status.toLowerCase() === "canceling",
+      ),
+    [records],
+  );
+  const eligibleRefundRecords = useMemo(
+    () =>
+      records.filter(
+        (record) =>
+          record.provider === "stripe" &&
+          (record.kind ?? "subscription") === "subscription" &&
+          ["active", "canceling"].includes(record.status.toLowerCase()),
+      ),
+    [records],
+  );
+  const hasLiveStripeSubscription = Boolean(
+    activeStripeRecord || cancelingStripeRecord,
+  );
 
   const handleCancel = useCallback(
     async (externalId: string) => {
       if (!externalId) return;
       setSubmitting(externalId);
       setError(null);
+      setNotice(null);
       try {
         const response = await fetch("/api/auth/subscriptions/cancel", {
           method: "POST",
@@ -201,7 +249,12 @@ export default function UserCenterSubscriptionRoute() {
           setError((payload?.message as string) || copy.cancelError);
           return;
         }
-        await mutate();
+        await revalidateSubscriptionViews();
+        setNotice(
+          zh
+            ? "已安排在当前周期结束后取消订阅；到期前可随时点击「重启开启订阅」恢复自动续费。"
+            : "Cancellation scheduled at period end. You can resume automatic renewal anytime before the period ends.",
+        );
       } catch (err) {
         console.warn("Failed to cancel subscription", err);
         setError(copy.cancelRequestError);
@@ -209,7 +262,72 @@ export default function UserCenterSubscriptionRoute() {
         setSubmitting(null);
       }
     },
-    [copy.cancelError, copy.cancelRequestError, mutate],
+    [
+      copy.cancelError,
+      copy.cancelRequestError,
+      revalidateSubscriptionViews,
+      zh,
+    ],
+  );
+
+  const handleResume = useCallback(
+    async (externalId: string) => {
+      if (!externalId) return;
+      setResumingId(externalId);
+      setError(null);
+      setNotice(null);
+      try {
+        const response = await fetch("/api/auth/subscriptions/resume", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ externalId }),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          if (payload?.error === "subscription_already_ended") {
+            await revalidateSubscriptionViews();
+            setActiveTab("overview");
+            setNotice(
+              zh
+                ? "该订阅周期已结束，请在下方选择套餐重新开启订阅。"
+                : "This subscription has already ended. Choose a plan below to start a new subscription.",
+            );
+            return;
+          }
+          if (payload?.error === "refund_review_pending") {
+            setError(
+              zh
+                ? "当前存在待处理的退款审核，暂不可重启该订阅。"
+                : "Cannot resume this subscription while a refund review is pending.",
+            );
+            return;
+          }
+          setError(
+            (payload?.message as string) ||
+              (zh
+                ? "重启订阅失败，请稍后重试。"
+                : "Could not resume subscription. Please try again."),
+          );
+          return;
+        }
+        await revalidateSubscriptionViews();
+        setNotice(
+          zh
+            ? "已重启开启订阅，当前周期结束后将继续自动续费。"
+            : "Subscription resumed. Automatic renewal is active again.",
+        );
+      } catch (err) {
+        console.warn("Failed to resume subscription", err);
+        setError(
+          zh
+            ? "重启订阅请求失败，请检查网络后重试。"
+            : "Failed to send resume request. Please try again.",
+        );
+      } finally {
+        setResumingId(null);
+      }
+    },
+    [revalidateSubscriptionViews, zh],
   );
 
   const handleOpenPortal = useCallback(async () => {
@@ -226,13 +344,7 @@ export default function UserCenterSubscriptionRoute() {
   }, [copy.portalError]);
 
   const handleRefundRequest = useCallback(async () => {
-    const eligible = records.filter(
-      (record) =>
-        record.provider === "stripe" &&
-        record.kind === "subscription" &&
-        ["active", "canceling"].includes(record.status),
-    );
-    if (eligible.length !== 1) {
+    if (eligibleRefundRecords.length !== 1) {
       setError(
         zh
           ? "无法确定待审核订阅，请联系支持核查。"
@@ -243,19 +355,48 @@ export default function UserCenterSubscriptionRoute() {
     if (!window.confirm(billingPolicy[zh ? "zh" : "en"].refundSummary)) return;
     setRefundSubmitting(true);
     setError(null);
+    setNotice(null);
     try {
-      await requestRefundReview(eligible[0].externalId);
+      await requestRefundReview(eligibleRefundRecords[0].externalId);
       await refreshRefundReview();
-    } catch {
-      setError(
-        zh
-          ? "无法确认申请状态，请刷新核查，不要重复付款。"
-          : "Unable to confirm the request. Refresh to check its status; do not pay again.",
-      );
+      setRefreshNonce((n) => n + 1);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (
+        msg.includes("72-hour") ||
+        msg.includes("refund_window_expired")
+      ) {
+        setError(
+          zh
+            ? "首次订阅成功付款已超过 72 小时退款申请窗口，按退款规则暂不可申请退款。"
+            : "The first successful payment is outside the 72-hour refund application window.",
+        );
+      } else if (
+        msg.includes("subscription_operation_pending") ||
+        msg.includes("Wait for the current")
+      ) {
+        setError(
+          zh
+            ? "当前有正在进行的订阅操作，请稍候刷新后再申请退款。"
+            : "Wait for the current subscription operation to finish, then try again.",
+        );
+      } else if (msg.includes("mfa_required") || msg.includes("MFA")) {
+        setError(
+          zh
+            ? "申请退款前请先完成 MFA 绑定。"
+            : "MFA is required before requesting a refund.",
+        );
+      } else {
+        setError(
+          zh
+            ? "无法确认申请状态，请刷新核查，不要重复付款。"
+            : "Unable to confirm the request. Refresh to check its status; do not pay again.",
+        );
+      }
     } finally {
       setRefundSubmitting(false);
     }
-  }, [records, refreshRefundReview, zh]);
+  }, [eligibleRefundRecords, refreshRefundReview, zh]);
 
   const refundStatusText =
     refundReview?.status && refundReview.status !== "none"
@@ -335,11 +476,20 @@ export default function UserCenterSubscriptionRoute() {
           </XdsAlert>
         ) : null}
 
+        {notice ? (
+          <XdsAlert tone="info" icon={<Info className="h-4 w-4" />}>
+            {notice}
+          </XdsAlert>
+        ) : null}
+
         {usageSummary || data ? (
           <SubscriptionStatusCard
             records={records}
             usageSummary={usageSummary}
             zh={zh}
+            onResume={(externalId) => void handleResume(externalId)}
+            resuming={Boolean(resumingId)}
+            mfaReady={mfaReady}
           />
         ) : null}
 
@@ -483,6 +633,16 @@ export default function UserCenterSubscriptionRoute() {
                       ? usageSummary.currentPlan.planId
                       : undefined
                   }
+                  cancelingExternalId={cancelingStripeRecord?.externalId}
+                  cancelingExpiresAt={
+                    typeof cancelingStripeRecord?.meta?.expiresAt === "string"
+                      ? cancelingStripeRecord.meta.expiresAt
+                      : undefined
+                  }
+                  onResumeSubscription={handleResume}
+                  resuming={Boolean(resumingId)}
+                  mfaReady={mfaReady}
+                  refreshNonce={refreshNonce}
                 />
                 {records.some(
                   (record) =>
@@ -642,10 +802,26 @@ export default function UserCenterSubscriptionRoute() {
                   </thead>
                   <tbody>
                     {records.map((record) => {
-                      const canCancel =
+                      const isStripeSubscription =
                         record.provider === "stripe" &&
-                        (record.kind ?? "subscription") === "subscription" &&
-                        record.status !== "cancelled";
+                        (record.kind ?? "subscription") === "subscription";
+                      const normalizedStatus = record.status.toLowerCase();
+                      const canCancel =
+                        isStripeSubscription &&
+                        (normalizedStatus === "active" ||
+                          normalizedStatus === "trialing");
+                      const canResume =
+                        isStripeSubscription &&
+                        normalizedStatus === "canceling";
+                      const canResubscribe =
+                        isStripeSubscription &&
+                        !hasLiveStripeSubscription &&
+                        [
+                          "cancelled",
+                          "canceled",
+                          "refunded",
+                          "expired",
+                        ].includes(normalizedStatus);
                       return (
                         <tr key={record.id}>
                           <td>
@@ -675,22 +851,53 @@ export default function UserCenterSubscriptionRoute() {
                             </XdsBadge>
                           </td>
                           <td style={{ textAlign: "right" }}>
-                            <XdsButton
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleCancel(record.externalId)}
-                              disabled={
-                                !canCancel ||
-                                !mfaReady ||
-                                submitting === record.externalId
-                              }
-                            >
-                              {!canCancel
-                                ? copy.historical
-                                : submitting === record.externalId
+                            {canResume ? (
+                              <XdsButton
+                                variant="primary"
+                                size="sm"
+                                onClick={() =>
+                                  void handleResume(record.externalId)
+                                }
+                                disabled={
+                                  !mfaReady || resumingId === record.externalId
+                                }
+                              >
+                                {resumingId === record.externalId
+                                  ? zh
+                                    ? "重启中…"
+                                    : "Resuming…"
+                                  : zh
+                                    ? "重启开启订阅"
+                                    : "Resume"}
+                              </XdsButton>
+                            ) : canCancel ? (
+                              <XdsButton
+                                variant="ghost"
+                                size="sm"
+                                onClick={() =>
+                                  void handleCancel(record.externalId)
+                                }
+                                disabled={
+                                  !mfaReady || submitting === record.externalId
+                                }
+                              >
+                                {submitting === record.externalId
                                   ? copy.processing
                                   : copy.stop}
-                            </XdsButton>
+                              </XdsButton>
+                            ) : canResubscribe ? (
+                              <XdsButton
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => setActiveTab("overview")}
+                              >
+                                {zh ? "重新订阅" : "Resubscribe"}
+                              </XdsButton>
+                            ) : (
+                              <XdsButton variant="ghost" size="sm" disabled>
+                                {copy.historical}
+                              </XdsButton>
+                            )}
                           </td>
                         </tr>
                       );
@@ -730,8 +937,8 @@ export default function UserCenterSubscriptionRoute() {
             description={
               <span style={{ color: "var(--danger)", opacity: 0.85 }}>
                 {zh
-                  ? "这些操作不可撤销，执行前需要完成 MFA 验证。"
-                  : "These actions cannot be undone and require MFA."}
+                  ? "变更订阅和申请退款前需要完成 MFA 验证。到期取消前可随时重启续费；退款按 72 小时规则审核执行。"
+                  : "MFA is required before changing a subscription or requesting a refund. Scheduled cancellations can be resumed before period end; refunds follow the 72-hour review policy."}
               </span>
             }
           />
@@ -757,7 +964,7 @@ export default function UserCenterSubscriptionRoute() {
                   refundSubmitting ||
                   !refundReview ||
                   refundReview.status !== "none" ||
-                  records.length === 0
+                  eligibleRefundRecords.length !== 1
                 }
                 style={{ flex: "none" }}
               >
@@ -771,22 +978,61 @@ export default function UserCenterSubscriptionRoute() {
             <div className="xds-sec-row">
               <div style={{ maxWidth: "64ch" }}>
                 <div className="xds-t-body-sm" style={{ fontWeight: 500 }}>
-                  {zh ? "取消订阅" : "Cancel subscription"}
+                  {cancelingStripeRecord
+                    ? zh
+                      ? "重启开启订阅"
+                      : "Resume subscription"
+                    : zh
+                      ? "取消订阅"
+                      : "Cancel subscription"}
                 </div>
                 <p className="xds-t-caption" style={{ marginTop: 3 }}>
-                  {zh
-                    ? "当前周期结束前服务保持可用，之后进入暂停流量模式（控制台仍可正常登录），充值激活订阅即可重新开启流量。"
-                    : "Service stays available until the period ends, then enters paused traffic mode (console login stays active) until a paid subscription reactivates access."}
+                  {cancelingStripeRecord
+                    ? zh
+                      ? "当前订阅已安排在周期结束后取消。点击右侧按钮可立即恢复自动续费，不会重复扣费。"
+                      : "Your subscription is scheduled to cancel at period end. Resume automatic renewal now without being charged again."
+                    : zh
+                      ? "当前周期结束前服务保持可用，到期前可随时重启开启订阅；周期结束后进入暂停流量模式（控制台仍可正常登录），重新选择套餐即可开启流量。"
+                      : "Service stays available until the period ends and can be resumed anytime before expiry; afterward traffic pauses (console login stays active) until a paid subscription reactivates access."}
                 </p>
               </div>
-              <XdsButton
-                variant="danger"
-                onClick={() => setActiveTab("records")}
-                disabled={!mfaReady || records.length === 0}
-                style={{ flex: "none" }}
-              >
-                {zh ? "去订阅记录取消" : "Cancel in records"}
-              </XdsButton>
+              {cancelingStripeRecord ? (
+                <XdsButton
+                  variant="primary"
+                  onClick={() =>
+                    void handleResume(cancelingStripeRecord.externalId)
+                  }
+                  disabled={
+                    !mfaReady || resumingId === cancelingStripeRecord.externalId
+                  }
+                  style={{ flex: "none" }}
+                >
+                  {resumingId === cancelingStripeRecord.externalId
+                    ? zh
+                      ? "重启中…"
+                      : "Resuming…"
+                    : zh
+                      ? "重启开启订阅"
+                      : "Resume subscription"}
+                </XdsButton>
+              ) : activeStripeRecord ? (
+                <XdsButton
+                  variant="danger"
+                  onClick={() => setActiveTab("records")}
+                  disabled={!mfaReady}
+                  style={{ flex: "none" }}
+                >
+                  {zh ? "去订阅记录取消" : "Cancel in records"}
+                </XdsButton>
+              ) : (
+                <XdsButton
+                  variant="secondary"
+                  onClick={() => setActiveTab("overview")}
+                  style={{ flex: "none" }}
+                >
+                  {zh ? "重新开启订阅" : "Start a subscription"}
+                </XdsButton>
+              )}
             </div>
           </XdsCardBody>
         </XdsCard>

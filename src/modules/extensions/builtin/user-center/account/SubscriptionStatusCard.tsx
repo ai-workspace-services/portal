@@ -9,6 +9,7 @@ import type {
 } from "../lib/fetchAccountUsage";
 import {
   XdsBadge,
+  XdsButton,
   XdsCard,
   XdsCardBody,
   XdsCardHead,
@@ -19,6 +20,9 @@ import billingPolicy from "@/data/content/billing-policy.json";
 
 export type SubscriptionStatusRecord = {
   id: string;
+  provider?: string;
+  kind?: string;
+  externalId?: string;
   status: string;
   planId?: string;
   createdAt?: string;
@@ -30,6 +34,9 @@ type SubscriptionStatusCardProps = {
   records: SubscriptionStatusRecord[];
   usageSummary?: AccountUsageSummary;
   zh: boolean;
+  onResume?: (externalId: string) => void;
+  resuming?: boolean;
+  mfaReady?: boolean;
 };
 
 function formatDate(value?: string | null): string {
@@ -46,11 +53,19 @@ function planQuotaLabel(plan?: AccountPlanSummary | null, zh = true): string {
 
 function isActiveRecord(record: SubscriptionStatusRecord): boolean {
   const status = record.status.toLowerCase();
-  if (status !== "active" && status !== "trialing") return false;
+  if (status !== "active" && status !== "trialing" && status !== "canceling")
+    return false;
   const expiresAt = record.meta?.expiresAt;
   if (typeof expiresAt !== "string") return true;
   const timestamp = new Date(expiresAt).getTime();
   return Number.isNaN(timestamp) || timestamp > Date.now();
+}
+
+function isCancelingStripeRecord(record: SubscriptionStatusRecord): boolean {
+  if (record.status.toLowerCase() !== "canceling") return false;
+  if (record.provider && record.provider !== "stripe") return false;
+  if (record.kind && record.kind !== "subscription") return false;
+  return isActiveRecord(record);
 }
 
 function activeRecordEnd(record?: SubscriptionStatusRecord): string | null {
@@ -63,8 +78,12 @@ export default function SubscriptionStatusCard({
   records,
   usageSummary,
   zh,
+  onResume,
+  resuming = false,
+  mfaReady = true,
 }: SubscriptionStatusCardProps) {
   const activeRecords = records.filter(isActiveRecord);
+  const cancelingRecord = records.find(isCancelingStripeRecord);
   const currentPlan =
     usageSummary?.currentPlan?.assigned === true
       ? usageSummary.currentPlan
@@ -77,9 +96,11 @@ export default function SubscriptionStatusCard({
   const statusTone =
     state === "paused" || state === "blocked" || usageSummary?.arrears
       ? "danger"
-      : activeRecords.length > 0 || assigned
-        ? "success"
-        : "neutral";
+      : cancelingRecord
+        ? "warning"
+        : activeRecords.length > 0 || assigned
+          ? "success"
+          : "neutral";
   const statusLabel =
     usageSummary?.networkAccessReason === "quota_exhausted"
       ? zh
@@ -101,13 +122,17 @@ export default function SubscriptionStatusCard({
               ? zh
                 ? "账务暂停"
                 : "Billing suspended"
-              : activeRecords.length > 0 || assigned
+              : cancelingRecord
                 ? zh
-                  ? "正常"
-                  : "Active"
-                : zh
-                  ? "待分配"
-                  : "Awaiting assignment";
+                  ? "已安排到期取消"
+                  : "Canceling at period end"
+                : activeRecords.length > 0 || assigned
+                  ? zh
+                    ? "正常"
+                    : "Active"
+                  : zh
+                    ? "待分配"
+                    : "Awaiting assignment";
 
   return (
     <XdsCard data-testid="subscription-status-card">
@@ -116,9 +141,13 @@ export default function SubscriptionStatusCard({
         description={billingPolicy[zh ? "zh" : "en"].subscriptionSummary}
         actions={
           <XdsBadge tone={statusTone}>
-            {activeRecords.length > 0
-              ? `${activeRecords.length} ${zh ? "项有效" : "active"}`
-              : statusLabel}
+            {cancelingRecord
+              ? zh
+                ? "已安排到期取消"
+                : "Canceling at period end"
+              : activeRecords.length > 0
+                ? `${activeRecords.length} ${zh ? "项有效" : "active"}`
+                : statusLabel}
           </XdsBadge>
         }
       />
@@ -201,27 +230,49 @@ export default function SubscriptionStatusCard({
               {statusLabel}
             </div>
             <p className="xds-t-caption" style={{ marginTop: 3 }}>
-              {usageSummary?.networkAccessReason === "trial_exhausted"
+              {cancelingRecord
                 ? zh
-                  ? "5 GB 一次性体验流量已用尽，节点流量已暂停（控制台登录正常）。订阅任意付费套餐后立即恢复访问。"
-                  : "Your one-time 5 GB trial allowance has been exhausted and traffic is paused (console sign-in remains active). Subscribe to a paid plan to restore access."
-                : usageSummary?.networkAccessReason === "subscription_required"
+                  ? `当前订阅已安排在 ${formatDate(activeRecordEnd(cancelingRecord) || subscriptionEnd)} 结束后取消，到期前服务仍正常可用；如需继续使用，可随时重启开启自动续费。`
+                  : `Your subscription is scheduled to cancel after ${formatDate(activeRecordEnd(cancelingRecord) || subscriptionEnd)}. Service remains active until then, and you can resume automatic renewal anytime before the period ends.`
+                : usageSummary?.networkAccessReason === "trial_exhausted"
                   ? zh
-                    ? "当前暂无有效付费订阅，节点流量已暂停（控制台登录正常）。选择套餐并完成订阅后自动开启流量。"
-                    : "No active paid subscription; network traffic is paused (console sign-in remains active). Subscribe to reactivate access."
-                  : usageSummary?.networkAccessReason === "quota_exhausted"
+                    ? "5 GB 一次性体验流量已用尽，节点流量已暂停（控制台登录正常）。订阅任意付费套餐后立即恢复访问。"
+                    : "Your one-time 5 GB trial allowance has been exhausted and traffic is paused (console sign-in remains active). Subscribe to a paid plan to restore access."
+                  : usageSummary?.networkAccessReason === "subscription_required"
                     ? zh
-                      ? "可通过升级套餐恢复；新套餐支付成功并生效后，按新额度恢复访问。配额续期或调整后也会自动恢复。"
-                      : "Upgrade your plan to restore access once payment is confirmed and the new quota takes effect. Access also resumes after quota renewal or adjustment."
-                    : assigned
-                      ? billingPolicy[zh ? "zh" : "en"].assignedPlanHelp
-                      : billingPolicy[zh ? "zh" : "en"].unassignedPlanHelp}
+                      ? "当前暂无有效付费订阅，节点流量已暂停（控制台登录正常）。选择套餐并完成订阅后自动开启流量。"
+                      : "No active paid subscription; network traffic is paused (console sign-in remains active). Subscribe to reactivate access."
+                    : usageSummary?.networkAccessReason === "quota_exhausted"
+                      ? zh
+                        ? "可通过升级套餐恢复；新套餐支付成功并生效后，按新额度恢复访问。配额续期或调整后也会自动恢复。"
+                        : "Upgrade your plan to restore access once payment is confirmed and the new quota takes effect. Access also resumes after quota renewal or adjustment."
+                      : assigned
+                        ? billingPolicy[zh ? "zh" : "en"].assignedPlanHelp
+                        : billingPolicy[zh ? "zh" : "en"].unassignedPlanHelp}
             </p>
           </div>
-          <ShieldCheck
-            className="h-4 w-4 text-[var(--text-tertiary)]"
-            aria-hidden="true"
-          />
+          {cancelingRecord?.externalId && onResume ? (
+            <XdsButton
+              variant="primary"
+              size="sm"
+              onClick={() => onResume(cancelingRecord.externalId!)}
+              disabled={!mfaReady || resuming}
+              style={{ flex: "none" }}
+            >
+              {resuming
+                ? zh
+                  ? "重启中…"
+                  : "Resuming…"
+                : zh
+                  ? "重启开启订阅"
+                  : "Resume subscription"}
+            </XdsButton>
+          ) : (
+            <ShieldCheck
+              className="h-4 w-4 text-[var(--text-tertiary)]"
+              aria-hidden="true"
+            />
+          )}
         </div>
       </XdsCardBody>
     </XdsCard>

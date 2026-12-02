@@ -233,4 +233,31 @@ describe("BillingOptionsPanel", () => {
       expect(button).toBeDisabled();
     }
   });
+
+  it("offers a resume action when cancellation is scheduled at period end", async () => {
+    const onResume = vi.fn().mockResolvedValue(undefined);
+    pending.mockResolvedValue({
+      pending: false,
+      planId: "PLUS-MONTHLY-2026",
+      subscriptionStatus: "canceling",
+      externalId: "sub_canceling_99",
+      pendingPlanId: "FREE",
+      effectiveAt: "2030-05-01T00:00:00.000Z",
+    });
+
+    render(
+      <BillingOptionsPanel
+        currentPlanId="PLUS-MONTHLY-2026"
+        onResumeSubscription={onResume}
+        mfaReady
+      />,
+    );
+
+    const resumeButton = await screen.findByRole("button", {
+      name: "重启开启订阅",
+    });
+    expect(resumeButton).not.toBeDisabled();
+    fireEvent.click(resumeButton);
+    await waitFor(() => expect(onResume).toHaveBeenCalledWith("sub_canceling_99"));
+  });
 });

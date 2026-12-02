@@ -170,6 +170,50 @@ export default function SubscriptionPanel({
     [copy.cancelError, copy.cancelRequestError, mutate, requiresMfa],
   );
 
+  const handleResume = useCallback(
+    async (externalId: string) => {
+      if (!externalId) return;
+      if (requiresMfa) {
+        setError("请先绑定 MFA，才能变更订阅。");
+        return;
+      }
+      setSubmitting(externalId);
+      setError(null);
+      try {
+        const response = await fetch("/api/auth/subscriptions/resume", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ externalId }),
+        });
+
+        if (!response.ok) {
+          const payload = await response.json().catch(() => ({}));
+          setError(
+            (payload?.message as string) ||
+              (language === "zh"
+                ? "重启订阅失败，请稍后重试。"
+                : "Could not resume subscription. Please try again."),
+          );
+          return;
+        }
+
+        await mutate();
+      } catch (err) {
+        console.warn("Failed to resume subscription", err);
+        setError(
+          language === "zh"
+            ? "重启订阅请求失败，请稍后重试。"
+            : "An error occurred while resuming the subscription.",
+        );
+      } finally {
+        setSubmitting(null);
+      }
+    },
+    [language, mutate, requiresMfa],
+  );
+
   return (
     <Card data-testid="subscription-panel">
       <div className="flex items-center justify-between gap-4">
@@ -450,9 +494,16 @@ export default function SubscriptionPanel({
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {records.map((record) => {
-              const canCancel =
+              const isStripeSubscription =
                 record.provider === "stripe" &&
                 (record.kind ?? "subscription") === "subscription";
+              const normalizedStatus = record.status.toLowerCase();
+              const canCancel =
+                isStripeSubscription &&
+                (normalizedStatus === "active" ||
+                  normalizedStatus === "trialing");
+              const canResume =
+                isStripeSubscription && normalizedStatus === "canceling";
 
               return (
                 <div
@@ -538,27 +589,46 @@ export default function SubscriptionPanel({
                     ) : null}
                   </dl>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleCancel(record.externalId)}
-                      disabled={
-                        !canCancel ||
-                        record.status === "cancelled" ||
-                        requiresMfa ||
-                        submitting === record.externalId
-                      }
-                      className="inline-flex items-center justify-center rounded-md border border-[color:var(--color-surface-border)] px-4 py-2 text-sm font-medium text-[color:var(--color-danger-foreground)] transition-colors hover:border-[color:var(--color-danger-border)] hover:text-[color:var(--color-danger-foreground)] disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {!canCancel
-                        ? copy.historical
-                        : record.status === "cancelled"
-                          ? copy.cancelledAction
-                          : requiresMfa
-                            ? "绑定 MFA 后可变更"
-                            : submitting === record.externalId
-                              ? copy.processing
-                              : copy.stop}
-                    </button>
+                    {canResume ? (
+                      <button
+                        type="button"
+                        onClick={() => handleResume(record.externalId)}
+                        disabled={requiresMfa || submitting === record.externalId}
+                        className="inline-flex items-center justify-center rounded-md bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--color-primary-strong)] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[var(--color-action)]"
+                      >
+                        {requiresMfa
+                          ? "绑定 MFA 后可变更"
+                          : submitting === record.externalId
+                            ? copy.processing
+                            : language === "zh"
+                              ? "重启开启订阅"
+                              : "Resume subscription"}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleCancel(record.externalId)}
+                        disabled={
+                          !canCancel ||
+                          requiresMfa ||
+                          submitting === record.externalId
+                        }
+                        className="inline-flex items-center justify-center rounded-md border border-[color:var(--color-surface-border)] px-4 py-2 text-sm font-medium text-[color:var(--color-danger-foreground)] transition-colors hover:border-[color:var(--color-danger-border)] hover:text-[color:var(--color-danger-foreground)] disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {!isStripeSubscription
+                          ? copy.historical
+                          : normalizedStatus === "cancelled" ||
+                              normalizedStatus === "canceled"
+                            ? copy.cancelledAction
+                            : !canCancel
+                              ? copy.historical
+                              : requiresMfa
+                                ? "绑定 MFA 后可变更"
+                                : submitting === record.externalId
+                                  ? copy.processing
+                                  : copy.stop}
+                      </button>
+                    )}
                   </div>
                 </div>
               );

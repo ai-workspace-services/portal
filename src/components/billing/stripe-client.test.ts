@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getRefundReview,
   requestRefundReview,
+  resumeStripeSubscription,
   retrySubscriptionPurchase,
   startStripeCheckout,
 } from "./stripe-client";
@@ -97,6 +98,24 @@ describe("subscription checkout boundary", () => {
     expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({
       previewToken: "signed",
       planId: payload.planId,
+    });
+  });
+  it("submits subscription externalId to /api/auth/subscriptions/resume", async () => {
+    const fetcher = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        subscription: { externalId: "sub_canceling", status: "active" },
+      }),
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const res = await resumeStripeSubscription("sub_canceling");
+    expect(res).toMatchObject({
+      subscription: { externalId: "sub_canceling", status: "active" },
+    });
+    expect(fetcher.mock.calls[0][0]).toBe("/api/auth/subscriptions/resume");
+    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({
+      externalId: "sub_canceling",
     });
   });
 });
