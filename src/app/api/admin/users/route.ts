@@ -61,7 +61,6 @@ export async function POST(request: NextRequest) {
   const access = await evaluateAccountAdminAccess(user, {
     roles: REQUIRED_ROLES,
     permissions: WRITE_PERMISSIONS,
-    rootOnly: true,
   })
   if (!access.allowed) {
     return NextResponse.json<ErrorPayload>({ error: access.reason ?? 'forbidden' }, { status: 403 })

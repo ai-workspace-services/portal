@@ -234,4 +234,64 @@ describe("UserCenterManagementRoute delete user flow", () => {
     );
     expect(alertSpy).not.toHaveBeenCalled();
   });
+
+  it("reactivates an archived user via POST /api/auth/admin/users/:userId/activate", async () => {
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+    const archivedUsers = [
+      {
+        ...sampleUsers[0],
+        active: false,
+        archivedAt: "2026-11-26T05:00:00Z",
+      },
+    ];
+    const fetchMock = vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/users") {
+        return new Response(JSON.stringify(archivedUsers), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (
+        url === "/api/auth/admin/users/user-free-1/activate" &&
+        init?.method === "POST"
+      ) {
+        return new Response(
+          JSON.stringify({
+            message: "user reactivated",
+            active: true,
+            reactivated: true,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ overview: {}, series: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <UserCenterManagementRoute />
+      </SWRConfig>,
+    );
+
+    const reactivateButton = await screen.findByRole("button", {
+      name: "重新启用",
+    });
+    fireEvent.click(reactivateButton);
+
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) =>
+            String(url) === "/api/auth/admin/users/user-free-1/activate" &&
+            init?.method === "POST",
+        ),
+      ).toBe(true);
+    });
+    expect(alertSpy).not.toHaveBeenCalled();
+  });
 });
