@@ -151,21 +151,19 @@ export default function XConnectProductView({
             </a>
           ) : null}
           <div className={styles.services}>
-            {c.services.names.map((name) => (
-              <span key={name}>
-                {serviceImages[name] ? (
+            {c.services.names
+              .filter((name) => serviceImages[name])
+              .map((name) => (
+                <span key={name}>
                   <Image
                     src={`/marketing/ai-logos/${serviceImages[name]}`}
                     alt=""
                     width={30}
                     height={30}
                   />
-                ) : name === "GitHub" ? (
-                  <Github size={30} aria-hidden />
-                ) : null}
-                {name}
-              </span>
-            ))}
+                  {name}
+                </span>
+              ))}
           </div>
           <p className={styles.serviceNote}>{c.services.title}</p>
         </section>
