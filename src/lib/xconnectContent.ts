@@ -1,5 +1,7 @@
 type Cta = { label: string; href: string };
 
+export const XCONNECT_SERVICE_NAMES = ["ChatGPT", "Gemini", "Grok AI"] as const;
+
 type XConnectTeamCopy = Record<
   | "title"
   | "description"
@@ -182,7 +184,6 @@ export function validateXConnectLocale(
   }
   for (const [section, name, count] of [
     ["hero", "headline", 2],
-    ["services", "names", 5],
     ["diagnostics", "title", 2],
     ["diagnostics", "features", 3],
   ] as const) {
@@ -191,6 +192,13 @@ export function validateXConnectLocale(
       fail(`${section}.${name}`);
     (list as unknown[]).forEach((item) => string(item, `${section}.${name}`));
   }
+  const serviceNames = record.services.names;
+  if (
+    !Array.isArray(serviceNames) ||
+    serviceNames.length !== XCONNECT_SERVICE_NAMES.length ||
+    serviceNames.some((name, index) => name !== XCONNECT_SERVICE_NAMES[index])
+  )
+    fail("services.names");
   const href = (v: unknown, field: string) => {
     string(v, field);
     if (!/^(\/(?!\/)|https:\/\/|#[a-zA-Z])/.test(v as string)) fail(field);
