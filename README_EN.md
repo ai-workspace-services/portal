@@ -27,31 +27,23 @@ configuration is delivered by GitOps.
 
 - **Clear boundaries**: one codebase is built into separate workers per boundary, and a guard script blocks cross-boundary navigation mistakes.
 - **No stored secrets**: Stripe secret keys and webhook secrets never enter Portal; server-side tokens are read from environment variables only.
-- **Content lives elsewhere**: site copy, product docs and blog posts are not added to Portal; the canonical source is `haitaopanhq/knowledge`.
+- **Content lives elsewhere**: site copy, product docs and blog posts are not added to Portal; the canonical source is [`ai-workspace-services/knowledge`](https://github.com/ai-workspace-services/knowledge).
 - **Traceable releases**: images are built by CI and the target host only pulls them; version data is kept aligned across `/api/ping` and `validate`.
 
 ---
 
-## 🏛️ Architecture
+## 🏛️ Architecture and Production Deployment
 
-```text
-Browser → Cloudflare / Caddy → frontend-router (dispatch by path prefix)
-                               ├→ public     /*                       marketing site, product pages, pricing
-                               ├→ content    /docs /blogs /download   docs, blog, downloads
-                               ├→ auth       /login /register ...     sign-in, sign-up, email verification
-                               ├→ console    /panel /dashboard ...    account, team, subscription, integrations
-                               └→ workspace  /ai-workspace /xworkmate /cloud_iac /support
-                                               │
-                                               ├→ /api/xworkmate, /api/ai-workspace/*  → XWorkmate Bridge, Accounts task sessions
-                                               └→ /api/auth, /api/account …            → Accounts
-```
+Production traffic enters through Traefik on the VPS. GitOps declares image versions, hostnames, and routing rules. Flux applies them.
 
-The same source is built once per boundary into independent workers (public / content / auth / console / workspace);
-local development and the all-in-one image use a single monolithic build. The path-prefix table comes from the GitOps
-EdgeRoutingConfig, and `config/cloudflare-boundaries.json` in this repository is only a local fixture.
+| Entry point | Current production route |
+|---|---|
+| [Console](https://console.svc.plus) | Traefik sends login, console, and API requests to the self-hosted `web-saas-console`. For configured public content paths, Fluxgate prefers Cloudflare Pages or Workers and falls back to VPS services as configured. |
+| [XConnect](https://xconnect.svc.plus) | VPS Traefik rewrites `/` internally to `/products/xconnect` and forwards `/panel`, `/panel/subscription`, and other same-origin requests to the self-hosted `web-saas-console`. |
 
-A page in another boundary is not part of the current build, so in-app links must use `BoundaryLink` (a plain
-`next/link` within a boundary, a full-page navigation across one). `yarn check:boundary-links` rejects violations.
+The standalone XConnect deployment is in progress. The `xconnect-console` Helm chart is published. The standalone instance will use the existing Accounts, Billing, and content APIs. Database access stays with the backend services. The rollout verifies the standalone VPS instance first, then enables Fluxgate for the public homepage and assets via Pages or Workers. Login and subscription stay on the VPS.
+
+Portal also supports separate Workers for the public, content, auth, console, and workspace boundaries. The frontend-router dispatches requests by path. GitOps provides the EdgeRoutingConfig, and `config/cloudflare-boundaries.json` is a local fixture. Use `BoundaryLink` for cross-boundary navigation. Run `yarn check:boundary-links` to check those links.
 
 ## 🧭 Key Routes
 
@@ -114,7 +106,7 @@ the target host.
 ## 🔧 Environment Variables
 
 Only the common ones are listed; the full list and defaults are in [`.env.example`](.env.example) and
-[`docs/getting-started/installation.md`](docs/getting-started/installation.md). Variables with the `NEXT_PUBLIC_` prefix
+[`docs/getting-started/installation.md`](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/getting-started/installation.md). Variables with the `NEXT_PUBLIC_` prefix
 are bundled into the browser and must hold public values only.
 
 | Variable | Purpose |
@@ -124,11 +116,11 @@ are bundled into the browser and must hold public values only.
 | `BRIDGE_AUTH_TOKEN` | Bridge bearer token, server-side only |
 | `AI_WORKSPACE_AUTH_TOKEN` | Server-side fallback token for the task-session proxy, server-side only; used when a request has no account session |
 | `DOCS_SERVICE_URL` | Content service for docs and blog |
-| `NEXT_PUBLIC_HOME_HERO_*` | Content JSON, image base URL and version for the home hero, see [home assets](docs/integrations/homepage-hero-assets.md) |
+| `NEXT_PUBLIC_HOME_HERO_*` | Content JSON, image base URL and version for the home hero, see [home assets](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/homepage-hero-assets.md) |
 | `NEXT_PUBLIC_STRIPE_PRICE_*` | Public Stripe `price_...` identifiers |
 
 The Stripe secret key and webhook secret never enter Portal: Portal only submits the plan the user picked to Accounts.
-See [Stripe setup](docs/integrations/stripe-billing.md) for integration steps.
+See [Stripe setup](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/stripe-billing.md) for integration steps.
 
 ## 📦 Build & Deploy
 
@@ -163,18 +155,17 @@ Tech stack: Next.js (App Router), TypeScript, Tailwind CSS, Radix UI, Zustand, C
 
 | Document | Contents |
 |---|---|
-| [docs/README.md](docs/README.md) | Docs entry point, including the bilingual canonical pages |
-| [Architecture overview](docs/architecture/overview.md) | Components, design decisions and roadmap |
-| [Installation & configuration](docs/getting-started/installation.md) | Environment variables and local integration |
-| [Deployment guide](docs/usage/deployment.md) | Single-node deployment and delivery model |
-| [OIDC sign-in](docs/integrations/oidc-auth.md) | Identity integration |
-| [Stripe setup](docs/integrations/stripe-billing.md) | Billing integration |
-| [Cloudflare Web Analytics](docs/integrations/cloudflare-web-analytics.md) | Traffic analytics |
-| [Vault & GitHub Actions](docs/operations/vault-github-actions.md) | Keyless CI secret access and role constraints, including 403 troubleshooting |
-| [Release process](docs/governance/release-process.md) | Versions and release notes |
-| [AGENTS.md](AGENTS.md) | Repository boundaries and change rules for people and AI agents |
+| [docs/README.md](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/README.md) | Docs entry point, including the bilingual canonical pages |
+| [Architecture overview](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/architecture/overview.md) | Components, design decisions and roadmap |
+| [Installation & configuration](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/getting-started/installation.md) | Environment variables and local integration |
+| [Deployment guide](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/usage/deployment.md) | Single-node deployment and delivery model |
+| [OIDC sign-in](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/oidc-auth.md) | Identity integration |
+| [Stripe setup](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/stripe-billing.md) | Billing integration |
+| [Cloudflare Web Analytics](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/cloudflare-web-analytics.md) | Traffic analytics |
+| [Vault & GitHub Actions](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/operations/vault-github-actions.md) | Keyless CI secret access and role constraints, including 403 troubleshooting |
+| [Release process](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/governance/release-process.md) | Versions and release notes |
 
-The canonical source for site copy, product docs and technical blog posts is `haitaopanhq/knowledge`, and Portal no
+The canonical source for site copy, product docs and technical blog posts is [`ai-workspace-services/knowledge`](https://github.com/ai-workspace-services/knowledge), and Portal no
 longer adds static copy; runtime configuration is managed in `ai-workspace-infra/gitops`.
 This project is licensed under [Apache-2.0](LICENSE).
 
