@@ -1,0 +1,371 @@
+"use client";
+
+import Link from "next/link";
+import { Apple, ArrowUpRight, Play, ShoppingBag } from "lucide-react";
+
+import CopyButton from "./CopyButton";
+
+import { useLanguage } from "@i18n/LanguageProvider";
+import type {
+  DownloadCatalogProduct,
+  DownloadPlatformId,
+} from "@lib/download/catalog";
+import {
+  resolvePackageDownloadUrl,
+  type MirrorConfig,
+  type MirrorRegion,
+  type StoreChannelConfig,
+} from "@lib/download/channels-types";
+
+type Props = {
+  product: DownloadCatalogProduct;
+  mirrors: Record<MirrorRegion, MirrorConfig>;
+  region: MirrorRegion;
+  track?: "stable" | "latest";
+};
+
+const STORE_BADGES = [
+  {
+    id: "app-store",
+    platform: "ios",
+    label: "App Store",
+    devices: "iPhone · iPad · Mac",
+    icon: Apple,
+  },
+  {
+    id: "google-play",
+    platform: "android",
+    label: "Google Play",
+    devices: "Android",
+    icon: Play,
+  },
+  {
+    id: "microsoft-store",
+    platform: "windows",
+    label: "Microsoft Store",
+    devices: "Windows",
+    icon: ShoppingBag,
+  },
+] as const;
+
+const PLATFORM_ORDER: DownloadPlatformId[] = [
+  "ios",
+  "macos",
+  "android",
+  "windows",
+  "linux",
+];
+
+function normalizeArchitecture(architecture: string) {
+  if (["amd64", "x86_64", "x64"].includes(architecture)) return "x64";
+  if (architecture === "aarch64" || architecture === "arm64-v8a")
+    return "arm64";
+  return architecture;
+}
+
+function canOpenStore(store?: StoreChannelConfig): store is StoreChannelConfig {
+  return Boolean(
+    store?.url && (store.status === "live" || store.status === "testflight"),
+  );
+}
+
+const linkClassName =
+  "inline-flex items-center gap-0.5 text-primary underline underline-offset-2 hover:text-primary-hover";
+const cellClassName =
+  "border border-[color:var(--color-surface-border)] px-3 py-3 sm:px-5 sm:py-4";
+
+export default function XConnectDownloads({
+  product,
+  mirrors,
+  region,
+  track,
+}: Props) {
+  const { language } = useLanguage();
+  const zh = language === "zh";
+  const matrix = product.releaseMatrix;
+  const entry =
+    matrix?.channels[track ?? matrix.defaultChannel] ??
+    matrix?.channels[matrix.defaultChannel] ??
+    matrix?.channels.stable ??
+    matrix?.channels.latest;
+  const storeBadges = STORE_BADGES.map((badge) => {
+    const store = product.stores?.[badge.platform]?.find(
+      (item) => item.id === badge.id,
+    );
+    const macStore =
+      badge.platform === "ios"
+        ? product.stores?.macos?.find((item) => item.id === "mac-app-store")
+        : undefined;
+    return {
+      ...badge,
+      links: [
+        ...(canOpenStore(store)
+          ? [
+              {
+                href: store.url,
+                devices:
+                  badge.platform === "ios" ? "iPhone · iPad" : badge.devices,
+              },
+            ]
+          : []),
+        ...(canOpenStore(macStore)
+          ? [{ href: macStore.url, devices: "Mac" }]
+          : []),
+      ],
+    };
+  });
+
+  const rows = PLATFORM_ORDER.flatMap((id) => {
+    const platform = product.platforms.find((item) => item.id === id);
+    if (!platform?.supported) return [];
+
+    const packagesByArchitecture = new Map<
+      string,
+      { label: string; href: string; fallbackLabel?: string; sha256?: string }[]
+    >();
+    for (const build of entry?.platforms ?? []) {
+      if (build.id !== id || build.supportStatus !== "supported") continue;
+      for (const pkg of build.packages) {
+        if (pkg.audience !== "end_user" && pkg.audience !== "sideload")
+          continue;
+        const arch = normalizeArchitecture(pkg.arch || build.arch || "");
+        const resolved = resolvePackageDownloadUrl(
+          pkg,
+          region,
+          mirrors,
+          entry?.mirrors,
+        );
+        if (!resolved.href) continue;
+        const links = packagesByArchitecture.get(arch) ?? [];
+        links.push({
+          label: pkg.format.toUpperCase(),
+          href: resolved.href,
+          sha256: pkg.sha256,
+          fallbackLabel: resolved.fallback
+            ? resolved.sourceRegion === "cn"
+              ? "CN"
+              : resolved.sourceRegion === "global"
+                ? "Global"
+                : "GitHub"
+            : undefined,
+        });
+        packagesByArchitecture.set(arch, links);
+      }
+    }
+
+    if (!entry && platform.asset) {
+      const format = platform.asset.name.match(/\.(tar\.gz|[^.]+)$/i)?.[1];
+      packagesByArchitecture.set("", [
+        {
+          label: format?.toUpperCase() ?? (zh ? "下载" : "Download"),
+          href: platform.asset.href,
+          sha256: platform.asset.sha256,
+        },
+      ]);
+    }
+
+    const architectures = packagesByArchitecture.size
+      ? [...packagesByArchitecture]
+      : ([["", []]] as const);
+    return architectures.map(([arch, links]) => ({
+      id: `${id}:${arch}`,
+      label:
+        id === "ios" ? "iPhone / iPad" : zh ? platform.labelZh : platform.label,
+      architecture: arch || "—",
+      links,
+    }));
+  });
+
+  return (
+    <section className="mx-auto max-w-5xl space-y-8 pb-8 pt-4 sm:space-y-10 sm:pt-8">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-2">
+          <h1 className="text-3xl font-semibold tracking-tight text-heading sm:text-4xl">
+            XConnect APP
+          </h1>
+          {entry && (
+            <p className="font-mono text-sm text-text-muted">
+              v{entry.version} · {entry.channel}
+            </p>
+          )}
+        </div>
+        <a
+          href={entry?.releaseUrl || product.releaseUrl}
+          className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white hover:bg-primary-hover"
+        >
+          Release <ArrowUpRight className="h-4 w-4" aria-hidden />
+        </a>
+      </header>
+
+      <section aria-labelledby="xconnect-stores" className="space-y-3">
+        <h2 id="xconnect-stores" className="text-lg font-semibold text-heading">
+          {zh ? "海外应用商店" : "International app stores"}
+        </h2>
+        <ul className="grid gap-3 sm:grid-cols-3">
+          {storeBadges.map(({ id, links, label, devices, icon: Icon }) => (
+            <li
+              key={id}
+              className={`flex min-h-24 items-start gap-3 rounded-lg border px-4 py-3 ${links.length ? "border-neutral-600 bg-neutral-950 text-white" : "border-dashed border-[color:var(--color-surface-border)] bg-surface-muted text-text-muted"}`}
+            >
+              <Icon className="mt-0.5 h-6 w-6 shrink-0" aria-hidden />
+              <div className="min-w-0 space-y-1">
+                <p className="font-semibold">{label}</p>
+                {links.length ? (
+                  <ul className="flex flex-wrap gap-x-3 gap-y-1">
+                    {links.map(({ href, devices: target }) => (
+                      <li key={target}>
+                        <a
+                          href={href}
+                          aria-label={`${label} · ${target}`}
+                          className="inline-flex items-center gap-1 text-xs text-white underline underline-offset-2"
+                        >
+                          {target}{" "}
+                          <ArrowUpRight className="h-3 w-3" aria-hidden />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs">
+                    {devices} · {zh ? "暂未上架" : "Coming soon"}
+                  </p>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="xconnect-direct" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2
+            id="xconnect-direct"
+            className="text-lg font-semibold text-heading"
+          >
+            {zh ? "下载安装包" : "Direct downloads"}
+          </h2>
+          <nav
+            aria-label={zh ? "下载镜像" : "Download mirrors"}
+            className="flex flex-wrap gap-2"
+          >
+            {(["cn", "global"] as const).map((mirrorRegion) => (
+              <Link
+                key={mirrorRegion}
+                href={{
+                  pathname: "/download",
+                  query: {
+                    product: "xconnect",
+                    region: mirrorRegion,
+                    ...(track && { track }),
+                  },
+                }}
+                scroll={false}
+                aria-current={region === mirrorRegion ? "true" : undefined}
+                className={`rounded-md border border-[color:var(--color-surface-border)] px-3 py-2 text-sm font-medium hover:text-primary ${region === mirrorRegion ? "bg-primary/10 text-primary" : "text-text-muted"}`}
+              >
+                {mirrorRegion === "cn"
+                  ? zh
+                    ? "CN · 中国大陆"
+                    : "CN · Mainland China"
+                  : zh
+                    ? "Global · 海外"
+                    : "Global · International"}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full table-fixed border-collapse text-left text-sm text-heading sm:text-base">
+            <caption className="sr-only">XConnect APP</caption>
+            <thead className="bg-surface-muted text-center">
+              <tr>
+                <th scope="col" className={`${cellClassName} w-[27%]`}>
+                  {zh ? "平台" : "Platform"}
+                </th>
+                <th scope="col" className={`${cellClassName} w-[26%]`}>
+                  {zh ? "架构" : "Architecture"}
+                </th>
+                <th scope="col" className={cellClassName}>
+                  {zh ? "下载" : "Downloads"}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="bg-surface">
+              {rows.map(({ id, label, architecture, links }) => (
+                <tr key={id}>
+                  <th
+                    scope="row"
+                    className={`${cellClassName} break-words font-medium`}
+                  >
+                    {label}
+                  </th>
+                  <td
+                    className={`${cellClassName} break-words text-text-muted`}
+                  >
+                    {architecture}
+                  </td>
+                  <td className={cellClassName}>
+                    <ul className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      {links.map(({ label, href, fallbackLabel }) => (
+                        <li key={href}>
+                          <a href={href} className={linkClassName}>
+                            {label}
+                            {fallbackLabel && ` · ${fallbackLabel}`}
+                            <ArrowUpRight
+                              className="h-3.5 w-3.5 shrink-0"
+                              aria-hidden
+                            />
+                          </a>
+                        </li>
+                      ))}
+                      {links.length === 0 && (
+                        <li>
+                          <a
+                            href={product.releaseUrl}
+                            className={linkClassName}
+                          >
+                            {zh ? "查看发布" : "View releases"}
+                          </a>
+                        </li>
+                      )}
+                    </ul>
+                    {links.some((link) => link.sha256) && (
+                      <details className="mt-2 text-xs text-text-muted">
+                        <summary className="cursor-pointer">SHA-256</summary>
+                        <ul className="mt-2 space-y-2">
+                          {links.map(
+                            ({ href, label, sha256 }) =>
+                              sha256 && (
+                                <li
+                                  key={href}
+                                  className="flex items-center justify-between gap-2"
+                                >
+                                  <span className="min-w-0 break-all font-mono">
+                                    {label} · {sha256}
+                                  </span>
+                                  <div className="shrink-0">
+                                    <CopyButton
+                                      text={sha256}
+                                      label={
+                                        zh
+                                          ? `复制 ${label} SHA-256`
+                                          : `Copy ${label} SHA-256`
+                                      }
+                                    />
+                                  </div>
+                                </li>
+                              ),
+                          )}
+                        </ul>
+                      </details>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  );
+}

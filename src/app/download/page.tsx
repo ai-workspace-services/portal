@@ -9,6 +9,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 import DownloadCatalog from "@/components/download/DownloadCatalog";
+import XConnectDownloads from "@/components/download/XConnectDownloads";
 import { PublicPageShell } from "@/components/public/PublicPageShell";
 import { getDownloadListings } from "@/lib/download/dl-index-data-artifacts";
 import { getOfflinePackageListings } from "@/lib/download/dl-index-data-offline-package";
@@ -26,24 +27,43 @@ import {
 import { getGithubReleaseListings } from "@/lib/download/github-releases";
 import { fetchProductReleaseMatrix } from "@/lib/download/release-matrix";
 import { isFeatureEnabled } from "@lib/featureToggles";
-import { prioritizeDownloadProduct } from "@/lib/download/product-entry";
+import { filterDownloadProducts } from "@/lib/download/product-entry";
 
-export const metadata: Metadata = {
+const catalogMetadata: Metadata = {
   title: "下载 XWorkmate 与 XConnect 官方客户端",
   description:
     "下载 XWorkmate、XConnect 与 AI Workspace 官方客户端及离线安装包，支持 macOS、Windows、Linux、iOS 与 Android，提供国内与全球镜像加速及 SHA-256 校验。",
   alternates: { canonical: "https://xworktech.com/download" },
 };
 
+type DownloadSearchParams = {
+  product?: string | string[];
+  region?: string | string[];
+  channel?: string | string[];
+  track?: string | string[];
+};
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<DownloadSearchParams>;
+}): Promise<Metadata> {
+  const { product } = await searchParams;
+  if (product === "xconnect" || product === "xconnect-app") {
+    return {
+      title: "XConnect APP",
+      alternates: {
+        canonical: "https://xconnect.svc.plus/download?product=xconnect",
+      },
+    };
+  }
+  return catalogMetadata;
+}
+
 export default async function DownloadHome({
   searchParams,
 }: {
-  searchParams: Promise<{
-    product?: string | string[];
-    region?: string | string[];
-    channel?: string | string[];
-    track?: string | string[];
-  }>;
+  searchParams: Promise<DownloadSearchParams>;
 }) {
   if (!isFeatureEnabled("appModules", "/download")) {
     notFound();
@@ -96,13 +116,9 @@ export default async function DownloadHome({
 
   const releaseMatrices = Object.fromEntries(matrixEntries);
 
-  const catalog = prioritizeDownloadProduct(
+  const catalog = filterDownloadProducts(
     buildDownloadCatalog(
-      [
-        ...githubReleaseListings,
-        ...allListings,
-        ...offlinePackageListings,
-      ],
+      [...githubReleaseListings, ...allListings, ...offlinePackageListings],
       {
         channelsConfig,
         releaseMatrices,
@@ -113,13 +129,22 @@ export default async function DownloadHome({
 
   return (
     <PublicPageShell>
-      <DownloadCatalog
-        catalog={catalog}
-        mirrors={channelsConfig.mirrors}
-        initialRegion={initialRegion}
-        initialChannel={initialChannel}
-        initialTrack={initialTrack}
-      />
+      {catalog.length === 1 && catalog[0].id === "xconnect-app" ? (
+        <XConnectDownloads
+          product={catalog[0]}
+          mirrors={channelsConfig.mirrors}
+          region={initialRegion}
+          track={initialTrack}
+        />
+      ) : (
+        <DownloadCatalog
+          catalog={catalog}
+          mirrors={channelsConfig.mirrors}
+          initialRegion={initialRegion}
+          initialChannel={initialChannel}
+          initialTrack={initialTrack}
+        />
+      )}
     </PublicPageShell>
   );
 }

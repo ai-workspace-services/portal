@@ -461,3 +461,12 @@ Illustrative device, diagnostic and guide assets are generated visualizations ra
 ## Release boundary
 
 This verifies source, tests, build and local rendering only. No production deployment or authenticated end-to-end connectivity claim is made.
+
+## XConnect APP download page
+
+Final result: passed for local implementation.
+
+- Compared the supplied reference with the 1476 × 1170 browser preview. Three store cards sit above the bordered three-column download table. Cards stack in the narrow preview.
+- Checked that `/download?product=xconnect` renders a single XConnect APP heading, five platform rows, and package links from the release matrix.
+- The fused layout adds release metadata, three inactive store slots while listings are pending, CN and Global mirror links, and expandable SHA-256 checksums. Checked desktop columns and narrow-screen stacking in the local browser.
+- The release matrix supplies architecture and file formats. The reference also shows OS requirements and formats that the current matrix does not supply. Store cards show the status from channel configuration.
