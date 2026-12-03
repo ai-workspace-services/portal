@@ -9,6 +9,7 @@ vi.mock("@i18n/LanguageProvider", () => ({
 import { buildDownloadCatalog } from "@lib/download/catalog";
 import { DEFAULT_DOWNLOAD_CHANNELS_CONFIG } from "@lib/download/channels-types";
 import DownloadCatalog from "./DownloadCatalog";
+import XConnectDownloads from "./XConnectDownloads";
 
 afterEach(() => {
   cleanup();
@@ -145,13 +146,14 @@ function buildSampleCatalog() {
               tag: "latest-43702841981-33947f3",
               version: "1.0.0",
               channel: "latest",
-              matrixPath: "/releases/xconnect/latest-43702841981-33947f3/matrix.json",
+              matrixPath:
+                "/releases/xconnect/latest-43702841981-33947f3/matrix.json",
             },
           ],
         },
       },
     },
-  }).filter((p) => p.id === "xconnect");
+  }).filter((p) => p.id === "xconnect-app");
 }
 
 describe("DownloadCatalog pure-presentation UI", () => {
@@ -196,13 +198,13 @@ describe("DownloadCatalog pure-presentation UI", () => {
 
     // Switch to App Store channel -> shows coming_soon slots without removing mirror fallback
     fireEvent.click(screen.getByRole("button", { name: /可使用应用商店/ }));
-    expect(screen.getAllByText(/暂未上架 · 敬请期待/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/暂未上架 · 敬请期待/).length).toBeGreaterThan(
+      0,
+    );
 
     // Switch to Stable track
     fireEvent.click(screen.getByRole("button", { name: "稳定版" }));
-    expect(
-      screen.getByRole("link", { name: /先用镜像直装/ }),
-    ).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /先用镜像直装/ })).toHaveAttribute(
       "href",
       "https://dl.svc.plus/releases/xconnect/v1.0.0/xconnect.dmg",
     );
@@ -211,5 +213,64 @@ describe("DownloadCatalog pure-presentation UI", () => {
     fireEvent.click(screen.getByRole("button", { name: "最新构建" }));
     expect(screen.getByText(/高级用户：下载侧载包/)).toBeInTheDocument();
     vi.restoreAllMocks();
+  });
+});
+
+describe("XConnect APP downloads", () => {
+  it("uses the requested mirror and track and only links configured stores", () => {
+    const [product] = buildSampleCatalog();
+    const { rerender } = render(
+      <XConnectDownloads
+        product={product}
+        mirrors={DEFAULT_DOWNLOAD_CHANNELS_CONFIG.mirrors}
+        region="global"
+        track="latest"
+      />,
+    );
+    expect(
+      screen.getByRole("table", { name: "XConnect APP" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /App Store/ })).toBeNull();
+    expect(screen.getAllByText(/暂未上架/)).toHaveLength(3);
+    expect(screen.getByLabelText("复制 IPA SHA-256")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "IPA" })).toHaveAttribute(
+      "href",
+      "https://dl.svc.plus/releases/xconnect/latest-43702841981-33947f3/xconnect.ipa",
+    );
+
+    expect(screen.getByRole("link", { name: /CN ·/ })).toHaveAttribute(
+      "href",
+      "/download?product=xconnect&region=cn&track=latest",
+    );
+    expect(screen.getByRole("link", { name: /Global ·/ })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+
+    const store = {
+      id: "app-store",
+      name: "App Store",
+      nameZh: "App Store",
+      url: "https://apps.apple.com/app/example",
+      status: "live" as const,
+      availableInCn: false,
+    };
+    rerender(
+      <XConnectDownloads
+        product={{ ...product, stores: { ios: [store] } }}
+        mirrors={DEFAULT_DOWNLOAD_CHANNELS_CONFIG.mirrors}
+        region="cn"
+        track="stable"
+      />,
+    );
+    expect(screen.getByRole("link", { name: /App Store/ })).toHaveAttribute(
+      "href",
+      store.url,
+    );
+    expect(screen.queryByRole("link", { name: "IPA" })).toBeNull();
+    expect(screen.getByRole("link", { name: "DMG" })).toHaveAttribute(
+      "href",
+      "https://cn-dl.svc.plus/releases/xconnect/v1.0.0/xconnect.dmg",
+    );
   });
 });

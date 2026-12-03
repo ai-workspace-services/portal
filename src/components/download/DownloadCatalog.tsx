@@ -149,14 +149,12 @@ function mirrorBadgeText(
 }
 
 function syncUrlQuery(params: {
-  productId: string;
   region: MirrorRegion;
   channel: DownloadChannelPreference;
   track?: "stable" | "latest";
 }) {
   if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
-  url.searchParams.set("product", params.productId);
   url.searchParams.set("region", params.region);
   url.searchParams.set("channel", params.channel);
   if (params.track) {
@@ -425,7 +423,6 @@ export default function DownloadCatalog({
       window.localStorage.setItem(STORAGE_REGION_KEY, nextRegion);
     }
     syncUrlQuery({
-      productId: activeProductId,
       region: nextRegion,
       channel,
       track: activeProduct?.releaseMatrix ? selectedTrack : undefined,
@@ -438,7 +435,6 @@ export default function DownloadCatalog({
       window.localStorage.setItem(STORAGE_CHANNEL_KEY, nextChannel);
     }
     syncUrlQuery({
-      productId: activeProductId,
       region,
       channel: nextChannel,
       track: activeProduct?.releaseMatrix ? selectedTrack : undefined,
@@ -448,7 +444,6 @@ export default function DownloadCatalog({
   const handleTrackChange = (nextTrack: "stable" | "latest") => {
     setSelectedTrack(nextTrack);
     syncUrlQuery({
-      productId: activeProductId,
       region,
       channel,
       track: nextTrack,

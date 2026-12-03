@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { prioritizeDownloadProduct } from "./product-entry";
+import { filterDownloadProducts } from "./product-entry";
 import type { DownloadCatalogProduct } from "./catalog";
 
 const catalog = [
@@ -9,23 +9,23 @@ const catalog = [
   { id: "open-platform-solutions" },
 ] as DownloadCatalogProduct[];
 describe("product download entry", () => {
-  it("selects XConnect-APP via direct id or legacy alias while preserving order", () => {
+  it("shows only the requested product for an ID or alias", () => {
     expect(
-      prioritizeDownloadProduct(catalog, "xconnect-app").map((entry) => entry.id),
-    ).toEqual(["xconnect-app", "xconnect-one", "xworkmate-app", "open-platform-solutions"]);
+      filterDownloadProducts(catalog, "xconnect-app").map((entry) => entry.id),
+    ).toEqual(["xconnect-app"]);
     expect(
-      prioritizeDownloadProduct(catalog, "xconnect").map((entry) => entry.id),
-    ).toEqual(["xconnect-app", "xconnect-one", "xworkmate-app", "open-platform-solutions"]);
+      filterDownloadProducts(catalog, "xconnect").map((entry) => entry.id),
+    ).toEqual(["xconnect-app"]);
     expect(
-      prioritizeDownloadProduct(catalog, "xworkmate").map((entry) => entry.id),
-    ).toEqual(["xworkmate-app", "xconnect-app", "xconnect-one", "open-platform-solutions"]);
+      filterDownloadProducts(catalog, "xworkmate").map((entry) => entry.id),
+    ).toEqual(["xworkmate-app"]);
     expect(
-      prioritizeDownloadProduct(catalog, "xconnect-one").map((entry) => entry.id),
-    ).toEqual(["xconnect-one", "xconnect-app", "xworkmate-app", "open-platform-solutions"]);
+      filterDownloadProducts(catalog, "xconnect-one").map((entry) => entry.id),
+    ).toEqual(["xconnect-one"]);
   });
   it("keeps defaults for missing, invalid or repeated query values", () => {
     for (const value of [undefined, "unknown", ["xconnect", "xworkmate"]]) {
-      expect(prioritizeDownloadProduct(catalog, value)).toBe(catalog);
+      expect(filterDownloadProducts(catalog, value)).toBe(catalog);
     }
   });
 });
