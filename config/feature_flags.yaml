@@ -25,6 +25,62 @@ runtime:
     - "Environment policy: UAT opens all channels (stable, beta, develop); PROD opens only stable."
     - "Homepage marketing (cmsExperience) is completely independent and unaffected."
 
+# Image-level build profiles are explicit allowlists. They affect only the
+# generated build directory and container artifact; source modules remain in
+# the repository and the default Portal build remains the generic profile.
+build_profiles:
+  xconnect:
+    name: xconnect-console
+    pages:
+      - products/xconnect/page.tsx
+      - (auth)/login/page.tsx
+      - (auth)/register/page.tsx
+      - (auth)/account-recovery/page.tsx
+      - (auth)/email-verification/page.tsx
+      - panel/page.tsx
+      - panel/subscription/page.tsx
+    route_handlers:
+      - api/ping/route.ts
+      - api/account/[...segments]/route.ts
+      - api/billing/plans/route.ts
+      - api/auth/login/route.ts
+      - api/auth/register/route.ts
+      - api/auth/register/send/route.ts
+      - api/auth/register/verify/route.ts
+      - api/auth/registration-policy/route.ts
+      - api/auth/verify-email/route.ts
+      - api/auth/verify-email/send/route.ts
+      - api/auth/session/route.ts
+      - api/auth/token/exchange/route.ts
+      - api/auth/mfa/disable/route.ts
+      - api/auth/mfa/recovery-codes/route.ts
+      - api/auth/mfa/recovery/[action]/route.ts
+      - api/auth/mfa/setup/route.ts
+      - api/auth/mfa/status/route.ts
+      - api/auth/mfa/verify/route.ts
+      - api/auth/password/forgot/route.ts
+      - api/auth/password/forgot/send-code/route.ts
+      - api/auth/password/forgot/confirm-code/route.ts
+      - api/auth/password/set/route.ts
+      - api/auth/password/reset/mfa/route.ts
+      - api/auth/subscriptions/route.ts
+      - api/auth/subscriptions/cancel/route.ts
+      - api/auth/subscriptions/refund/route.ts
+      - api/auth/subscriptions/resume/route.ts
+      - api/auth/stripe/checkout/route.ts
+      - api/auth/stripe/portal/route.ts
+      - api/auth/stripe/subscription/pending/route.ts
+      - api/auth/stripe/subscription/preview/route.ts
+      - api/auth/stripe/subscription/renewal/preview/route.ts
+      - api/auth/stripe/subscription/renewal/route.ts
+      - api/auth/stripe/subscription/retry/route.ts
+      - api/xconnect-zero/[...segments]/route.ts
+    public_assets:
+      - favicon.ico
+      - favicon.svg
+      - icons/cloudnative_32.png
+      - marketing/xconnect
+
 environments:
   uat:
     policy: all_open

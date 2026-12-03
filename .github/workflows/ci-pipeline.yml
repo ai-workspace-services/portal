@@ -32,6 +32,12 @@ on:
         default: uat
         type: choice
         options: [sit, uat, prod]
+      portal_build_profile:
+        description: Portal image profile (xconnect publishes an isolated xconnect-* tag)
+        required: true
+        default: generic
+        type: choice
+        options: [generic, xconnect]
       feature_sit:
         description: Build an isolated Feature SIT image
         type: boolean
@@ -100,10 +106,25 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
         run: bash scripts/github-actions/resolve-workflow-inputs.sh
 
+      - name: Validate Portal profile inputs
+        env:
+          FEATURE_SIT: ${{ inputs.feature_sit || false }}
+          PORTAL_BUILD_PROFILE: ${{ inputs.portal_build_profile || 'generic' }}
+        run: |
+          case "$PORTAL_BUILD_PROFILE" in
+            generic|xconnect) ;;
+            *) echo "Unsupported portal_build_profile=$PORTAL_BUILD_PROFILE" >&2; exit 1 ;;
+          esac
+          if [[ "$FEATURE_SIT" == true && "$PORTAL_BUILD_PROFILE" != generic ]]; then
+            echo "Feature SIT supports only the generic Portal profile" >&2
+            exit 1
+          fi
+
       - name: Compute Image Metadata
         id: metadata
         env:
           FEATURE_SIT: ${{ inputs.feature_sit || false }}
+          PORTAL_BUILD_PROFILE: ${{ inputs.portal_build_profile || 'generic' }}
         run: |
           bash scripts/github-actions/compute-frontend-release-metadata.sh
 
@@ -112,6 +133,7 @@ jobs:
         env:
           REF: ${{ github.ref }}
           FEATURE_SIT: ${{ inputs.feature_sit || false }}
+          PORTAL_BUILD_PROFILE: ${{ inputs.portal_build_profile || 'generic' }}
         run: bash scripts/github-actions/resolve-push-latest.sh
 
   build:
@@ -120,6 +142,12 @@ jobs:
     needs: prep
     env:
       NEXT_PUBLIC_RUNTIME_ENVIRONMENT: ${{ needs.prep.outputs.deployment_environment }}
+      PORTAL_BUILD_PROFILE: ${{ inputs.portal_build_profile || 'generic' }}
+      CANONICAL_DOMAIN: ${{ inputs.portal_build_profile == 'xconnect' && 'xconnect.svc.plus' || 'console.svc.plus' }}
+      NEXT_PUBLIC_APP_BASE_URL: ${{ inputs.portal_build_profile == 'xconnect' && 'https://xconnect.svc.plus' || 'https://console.svc.plus' }}
+      NEXT_PUBLIC_SITE_URL: ${{ inputs.portal_build_profile == 'xconnect' && 'https://xconnect.svc.plus' || 'https://console.svc.plus' }}
+      NEXT_PUBLIC_LOGIN_URL: ${{ inputs.portal_build_profile == 'xconnect' && 'https://xconnect.svc.plus/login' || 'https://console.svc.plus/login' }}
+      NEXT_PUBLIC_DOCS_BASE_URL: https://console.svc.plus/docs
       # Generic Git backend CMS configuration. These are repository variables,
       # not GitHub API integrations: any Git URL reachable by the runner works.
       WEBSITE_CONTENT_REPOSITORY: ${{ vars.WEBSITE_CONTENT_REPOSITORY || 'https://github.com/haitaopanhq/knowledge.git' }}
@@ -169,6 +197,7 @@ jobs:
           CONTENT_RESOLVED_SHA_FILE: ${{ runner.temp }}/website-content-sha
           IMAGE_METADATA_FILE: ${{ runner.temp }}/console-image-metadata.json
           BUILD_PROVENANCE_FILE: ${{ runner.temp }}/console-build-provenance.json
+          PORTAL_BUILD_PROFILE: ${{ inputs.portal_build_profile || 'generic' }}
         run: python3 scripts/github-actions/write-build-provenance.py
 
       - name: Retain immutable build provenance

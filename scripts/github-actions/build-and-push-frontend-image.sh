@@ -16,6 +16,16 @@ require_env() {
 require_env IMAGE_REF
 require_env CANONICAL_DOMAIN
 
+PORTAL_BUILD_PROFILE="${PORTAL_BUILD_PROFILE:-generic}"
+case "${PORTAL_BUILD_PROFILE}" in
+  generic) dockerfile="${REPO_ROOT}/Dockerfile" ;;
+  xconnect) dockerfile="${REPO_ROOT}/Dockerfile.frontend-server" ;;
+  *)
+    echo "Unsupported PORTAL_BUILD_PROFILE=${PORTAL_BUILD_PROFILE}; use generic or xconnect" >&2
+    exit 1
+    ;;
+esac
+
 sync_website_content() {
   if [[ -z "${WEBSITE_CONTENT_REPOSITORY:-}" ]]; then
     if [[ "${REQUIRE_EXTERNAL_WEBSITE_CONTENT:-false}" == "true" ]]; then
@@ -60,7 +70,7 @@ if [[ -n "${IMAGE_METADATA_FILE:-}" ]]; then
 fi
 docker buildx build \
   --platform "${DOCKER_PLATFORM:-linux/amd64}" \
-  --file "${REPO_ROOT}/Dockerfile" \
+  --file "${dockerfile}" \
   "${tag_args[@]}" \
   "${build_args[@]}" \
   "${metadata_args[@]}" \

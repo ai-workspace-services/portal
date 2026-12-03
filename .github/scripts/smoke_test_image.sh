@@ -70,4 +70,25 @@ else
   echo "/api/ping 响应: ${body}"
 fi
 
+if [ "$TARGET" = "xconnect-console-profile" ]; then
+  homepage="$(curl --fail --silent "${base}/")"
+  [[ "$homepage" == *XConnect* ]] || fail "/ 首页未返回 XConnect 产品页"
+
+  for route in /login /register; do
+    code="$(curl --silent --output /dev/null --write-out '%{http_code}' "${base}${route}")"
+    [ "$code" = "200" ] || fail "${route} 返回 ${code}，预期 200"
+  done
+
+  for route in /panel /panel/subscription; do
+    code="$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie 'xc_session=smoke-test' "${base}${route}")"
+    [ "$code" = "200" ] || fail "${route} 返回 ${code}，预期携带会话 cookie 后为 200"
+  done
+
+  hidden_page_code="$(curl --silent --output /dev/null --write-out '%{http_code}' --cookie 'xc_session=smoke-test' "${base}/panel/management")"
+  [ "$hidden_page_code" = "404" ] || fail "/panel/management 应已从 profile 构建裁剪，实际 ${hidden_page_code}"
+
+  hidden_api_code="$(curl --silent --output /dev/null --write-out '%{http_code}' "${base}/api/operations/releases")"
+  [ "$hidden_api_code" = "404" ] || fail "/api/operations/releases 应已从 profile 构建裁剪，实际 ${hidden_api_code}"
+fi
+
 echo "${TARGET} 冒烟测试通过"

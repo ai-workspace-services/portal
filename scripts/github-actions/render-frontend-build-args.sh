@@ -25,8 +25,8 @@ emit_lines() {
     release_image_tag="$(printf '%s' "${release_image_ref}" | sed -E 's#^.*:([^:@]+)$#\1#')"
     release_version="${release_image_tag}"
 
-    if [[ "${release_image_tag}" =~ ^sha-([0-9a-f]{7,40})$ ]]; then
-      release_commit="${BASH_REMATCH[1]}"
+    if [[ "${release_image_tag}" =~ ^(xconnect-)?sha-([0-9a-f]{7,40})$ ]]; then
+      release_commit="${BASH_REMATCH[2]}"
     elif [[ "${release_image_tag}" =~ ^[0-9a-f]{7,40}$ ]]; then
       release_commit="${release_image_tag}"
     fi
@@ -35,6 +35,7 @@ emit_lines() {
   printf 'NODE_BUILDER_IMAGE=%s\n' "${NODE_BUILDER_IMAGE:-node:22-bookworm}"
   printf 'NODE_RUNTIME_IMAGE=%s\n' "${NODE_RUNTIME_IMAGE:-node:22-slim}"
   printf 'CONTENTLAYER_BUILD=%s\n' "${CONTENTLAYER_BUILD:-true}"
+  printf 'PORTAL_BUILD_PROFILE=%s\n' "${PORTAL_BUILD_PROFILE:-generic}"
   printf 'NEXT_PUBLIC_APP_BASE_URL=%s\n' "${NEXT_PUBLIC_APP_BASE_URL:-https://${canonical_domain}}"
   printf 'NEXT_PUBLIC_SITE_URL=%s\n' "${NEXT_PUBLIC_SITE_URL:-https://${canonical_domain}}"
   printf 'NEXT_PUBLIC_LOGIN_URL=%s\n' "${NEXT_PUBLIC_LOGIN_URL:-https://${canonical_domain}/login}"
