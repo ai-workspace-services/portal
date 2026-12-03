@@ -45,6 +45,12 @@
   align-items: center;
   gap: 24px;
 }
+.signIn {
+  color: #0058bd;
+  font-size: var(--fs-body-sm);
+  white-space: nowrap;
+  text-decoration: none;
+}
 .header .primary {
   min-height: 40px;
   padding: 8px 24px;
