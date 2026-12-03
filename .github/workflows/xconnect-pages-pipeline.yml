@@ -1,0 +1,240 @@
+name: XConnect Product Pages Publisher
+run-name: XConnect Pages / ${{ inputs.release_tag }}
+
+# Production publishing is manual, release-tag-only and uses the `prod`
+# environment claim required by the dedicated Vault role. Cloudflare Pages remains an upstream behind VPS
+# Traefik; this workflow does not attach the public XConnect hostname.
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Immutable stable Portal release tag selected as the workflow ref
+        required: true
+        type: string
+      expected_sha:
+        description: Expected full Portal commit SHA for the release tag
+        required: true
+        type: string
+      website_content_sha:
+        description: Full immutable Knowledge commit SHA used to build the public page
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portal-xconnect-pages-prod
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.repository == 'ai-workspace-services/portal' &&
+      github.ref_type == 'tag' &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      github.ref_protected == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+      WEBSITE_CONTENT_SHA: ${{ inputs.website_content_sha }}
+      WEBSITE_CONTENT_REPOSITORY: https://github.com/ai-workspace-services/knowledge.git
+      WEBSITE_CONTENT_SUBDIR: content/website
+      SKIP_CONTENTLAYER: 'true'
+      CONTENT_LANGUAGE_MODE: static
+      NEXT_PUBLIC_APP_BASE_URL: https://xconnect.svc.plus
+      NEXT_PUBLIC_LOGIN_URL: https://xconnect.svc.plus/login
+      NEXT_PUBLIC_SITE_URL: https://xconnect.svc.plus
+      NEXT_PUBLIC_RUNTIME_ENVIRONMENT: prod
+      PORTAL_DEPLOYMENT_ENV: prod
+      CANONICAL_DOMAIN: xconnect.svc.plus
+      ACCOUNT_SERVICE_URL: https://accounts.svc.plus
+      REQUIRE_EXTERNAL_WEBSITE_CONTENT: 'true'
+      CI: 'true'
+    steps:
+      - name: Check out the selected immutable release
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify protected release and pinned content source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_REF: ${{ github.ref }}
+          REF_PROTECTED: ${{ github.ref_protected }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
+          WORKFLOW_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_REPOSITORY" == 'ai-workspace-services/portal' ]]
+          [[ "$REF_PROTECTED" == 'true' ]]
+          [[ "$WORKFLOW_REF" == "refs/tags/${RELEASE_TAG}" ]]
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$WEBSITE_CONTENT_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$EXPECTED_SHA" == "$WORKFLOW_SHA" ]]
+          [[ "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
+
+          compare_status=$(gh api "repos/ai-workspace-services/portal/compare/${EXPECTED_SHA}...main" --jq .status)
+          [[ "$compare_status" == 'ahead' || "$compare_status" == 'identical' ]]
+          [[ "$(gh api "repos/ai-workspace-services/portal/commits/${RELEASE_TAG}" --jq .sha)" == "$EXPECTED_SHA" ]]
+          [[ "$(gh api "repos/ai-workspace-services/knowledge/commits/${WEBSITE_CONTENT_SHA}" --jq .sha)" == "$WEBSITE_CONTENT_SHA" ]]
+          printf 'WEBSITE_CONTENT_REF=%s\n' "$WEBSITE_CONTENT_SHA" >> "$GITHUB_ENV"
+          echo "Verified Portal release ${RELEASE_TAG} and pinned website content revision."
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install locked dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Build isolated XConnect Pages artifact
+        run: yarn build:xconnect:pages
+
+      - name: Verify the Pages artifact boundary
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+
+          const root = 'static-dashboard/xconnect-out';
+          const files = [];
+          const walk = directory => {
+            for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+              const absolute = path.join(directory, entry.name);
+              const relative = path.relative(root, absolute).split(path.sep).join('/');
+              if (entry.isSymbolicLink()) throw new Error('Pages artifact contains a symlink');
+              if (entry.isDirectory()) walk(absolute);
+              else if (entry.isFile()) files.push(relative);
+            }
+          };
+          if (!fs.existsSync(root)) throw new Error('XConnect Pages artifact is missing');
+          walk(root);
+          for (const required of ['products/xconnect.html', 'products/xconnect/index.html']) {
+            if (!files.includes(required)) throw new Error(`Pages artifact is missing ${required}`);
+          }
+          if (!files.some(file => file.startsWith('_next/static/') && /\.(?:js|css)$/.test(file))) {
+            throw new Error('Pages artifact is missing XConnect client assets');
+          }
+          if (files.some(file => /^(?:panel|login|api|register|dashboard)(?:\/|$)/.test(file))) {
+            throw new Error('Pages artifact includes a Portal account route');
+          }
+          const digest = crypto.createHash('sha256');
+          for (const file of files.sort()) {
+            digest.update(file);
+            digest.update(fs.readFileSync(path.join(root, file)));
+          }
+          console.log(`Verified ${files.length} XConnect-only Pages files (sha256 ${digest.digest('hex')}).`);
+          NODE
+
+      - name: Upload the isolated static artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xconnect-pages-${{ inputs.release_tag }}
+          path: static-dashboard/xconnect-out
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: >-
+      github.repository == 'ai-workspace-services/portal' &&
+      github.ref_type == 'tag' &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      github.ref_protected == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: prod
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+      PAGES_PROJECT: xconnect-product-pages
+    steps:
+      - name: Check out the selected release for locked Wrangler dependencies
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install locked dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Download the verified static artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xconnect-pages-${{ inputs.release_tag }}
+          path: static-dashboard/xconnect-out
+
+      - name: Read XConnect Pages publishing credentials through Vault OIDC
+        id: vault
+        uses: hashicorp/vault-action@v4
+        with:
+          url: https://vault.svc.plus
+          method: jwt
+          role: github-actions-console-xconnect-pages-prod
+          jwtGithubAudience: vault
+          exportEnv: false
+          exportToken: false
+          secrets: |
+            kv/data/prod/serverless/cloudflare CLOUDFLARE_ACCOUNT_ID | CLOUDFLARE_ACCOUNT_ID ;
+            kv/data/prod/serverless/cloudflare CLOUDFLARE_API_TOKEN | CLOUDFLARE_API_TOKEN
+
+      - name: Verify the existing Pages project contract
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.vault.outputs.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ steps.vault.outputs.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node --input-type=module <<'NODE'
+          const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+          const token = process.env.CLOUDFLARE_API_TOKEN;
+          if (!account || !token) throw new Error('Cloudflare publishing identity is incomplete');
+          const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/pages/projects/${process.env.PAGES_PROJECT}`;
+          const response = await fetch(url, {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: AbortSignal.timeout(30000),
+          });
+          if (!response.ok) throw new Error(`Cloudflare Pages project preflight failed (${response.status})`);
+          const body = await response.json();
+          const project = body?.result;
+          if (!body?.success || project?.name !== process.env.PAGES_PROJECT ||
+              project?.production_branch !== 'main' ||
+              (project?.domains ?? []).includes('xconnect.svc.plus')) {
+            throw new Error('Existing XConnect Pages project is missing or violates the production branch/domain contract');
+          }
+          console.log('Verified existing Pages project, production branch and VPS-owned public hostname boundary.');
+          NODE
+
+      - name: Publish static assets to the Pages production branch
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.vault.outputs.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ steps.vault.outputs.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          yarn exec wrangler pages deploy static-dashboard/xconnect-out \
+            --project-name "$PAGES_PROJECT" \
+            --branch main \
+            --commit-hash "$EXPECTED_SHA" \
+            --commit-message "XConnect Pages ${RELEASE_TAG}"
