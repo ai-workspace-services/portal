@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import Image from "next/image";
 import {
   Activity,
@@ -25,8 +25,11 @@ import styles from "./XConnectProductView.module.css";
 import ReferralPromoSection from "@/components/referrals/ReferralPromoSection";
 import type { ReferralContent } from "@/lib/referral-content";
 
-import { XCONNECT_ORIGIN } from "@/lib/xconnect-site";
+import { XCONNECT_HOST, XCONNECT_ORIGIN } from "@/lib/xconnect-site";
+import { useUserStore } from "@/lib/userStore";
 import { useXConnectMobile } from "@/lib/use-xconnect-mobile";
+
+const subscribeHost = () => () => {};
 
 const serviceImages: Record<string, string> = {
   ChatGPT: "openai.svg",
@@ -48,6 +51,12 @@ export default function XConnectProductView({
   const locale = language === "zh" ? "zh" : "en";
   const catalog = useBillingCatalog();
   const mobile = useXConnectMobile();
+  const isXConnectSite = useSyncExternalStore(
+    subscribeHost,
+    () => window.location.hostname === XCONNECT_HOST,
+    () => false,
+  );
+  const user = useUserStore((state) => state.user);
   const dynamicPlans = useMemo(
     () => buildXConnectPlanComparison(catalog, locale),
     [catalog, locale],
@@ -76,16 +85,25 @@ export default function XConnectProductView({
         </nav>
         <div className={styles.headerActions}>
           <LanguageToggle size="md" />
-          <BoundaryLink
-            href={
-              mobile && c.navigation.cta.href === "/register"
-                ? `${XCONNECT_ORIGIN}/register`
-                : c.navigation.cta.href
-            }
-            className={styles.primary}
-          >
-            {c.navigation.cta.label}
-          </BoundaryLink>
+          {isXConnectSite && user ? (
+            <BoundaryLink href="/panel" className={styles.primary}>
+              {language === "zh" ? "用户中心" : "My account"}
+            </BoundaryLink>
+          ) : (
+            <>
+              {isXConnectSite && (
+                <BoundaryLink href="/login" className={styles.signIn}>
+                  {c.wizard.steps[2].title}
+                </BoundaryLink>
+              )}
+              <BoundaryLink
+                href={isXConnectSite ? "/register" : c.navigation.cta.href}
+                className={styles.primary}
+              >
+                {c.navigation.cta.label}
+              </BoundaryLink>
+            </>
+          )}
         </div>
       </header>
       <main className={styles.main}>
