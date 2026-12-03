@@ -3,6 +3,7 @@ set -euo pipefail
 
 IMAGE_TAG_INPUT="${1-}"
 IMAGE_TAG="${IMAGE_TAG_INPUT}"
+PORTAL_BUILD_PROFILE="${PORTAL_BUILD_PROFILE:-generic}"
 if [[ -z "${IMAGE_TAG}" ]]; then
   if [[ "${FEATURE_SIT:-false}" == true ]]; then
     IMAGE_TAG="sit-build-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
@@ -12,6 +13,15 @@ if [[ -z "${IMAGE_TAG}" ]]; then
     IMAGE_TAG="sha-${GITHUB_SHA:?GITHUB_SHA is required}"
   fi
 fi
+
+case "${PORTAL_BUILD_PROFILE}" in
+  generic) IMAGE_TAG="${IMAGE_TAG}" ;;
+  xconnect) IMAGE_TAG="xconnect-${IMAGE_TAG}" ;;
+  *)
+    echo "Unsupported PORTAL_BUILD_PROFILE=${PORTAL_BUILD_PROFILE}; use generic or xconnect" >&2
+    exit 1
+    ;;
+esac
 
 GHCR_NAMESPACE="${GITHUB_REPOSITORY_OWNER,,}"
 GHCR_REGISTRY="${GHCR_REGISTRY:-ghcr.io}"
@@ -27,5 +37,5 @@ fi
   printf 'k3s_pod_tag=%s-k3s\n' "${IMAGE_TAG}"
   printf 'cf_edge_tag=%s-cf-edge\n' "${IMAGE_TAG}"
   printf 'image_ref=%s/%s/console:%s\n' "${GHCR_REGISTRY}" "${GHCR_NAMESPACE}" "${IMAGE_TAG}"
-  printf 'image_latest_ref=%s/%s/console:latest\n' "${GHCR_REGISTRY}" "${GHCR_NAMESPACE}"
+  printf 'image_latest_ref=%s/%s/console:%s\n' "${GHCR_REGISTRY}" "${GHCR_NAMESPACE}" "$([[ "${PORTAL_BUILD_PROFILE}" == xconnect ]] && printf 'xconnect-latest' || printf 'latest')"
 } >> "${GITHUB_OUTPUT}"

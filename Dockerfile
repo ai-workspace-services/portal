@@ -4,6 +4,7 @@
 # =======================================================
 ARG NODE_BUILDER_IMAGE=node:24-bookworm
 ARG NODE_RUNTIME_IMAGE=node:24-slim
+ARG PORTAL_BUILD_PROFILE=generic
 ARG CONTENTLAYER_BUILD=true
 ARG NEXT_PUBLIC_APP_BASE_URL=
 ARG NEXT_PUBLIC_SITE_URL=
@@ -43,6 +44,7 @@ ARG NEXT_PUBLIC_RELEASE_IMAGE
 ARG NEXT_PUBLIC_RELEASE_TAG
 ARG NEXT_PUBLIC_RELEASE_COMMIT
 ARG NEXT_PUBLIC_RELEASE_VERSION
+ARG PORTAL_BUILD_PROFILE
 
 ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_PRIVATE_TURBOPACK=1 \
@@ -74,7 +76,8 @@ RUN apt-get update \
 
 COPY . .
 RUN find . -name "package-lock.json" -delete
-RUN yarn install --immutable && \
+RUN if [ "$PORTAL_BUILD_PROFILE" != "generic" ]; then echo "Dockerfile builds only the generic Portal image" >&2; exit 2; fi && \
+    yarn install --immutable && \
     yarn build:static-dashboard && \
     yarn build:frontend-server:node
 

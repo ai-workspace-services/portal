@@ -4,6 +4,7 @@
 # =======================================================
 ARG NODE_BUILDER_IMAGE=node:24-bookworm
 ARG NODE_RUNTIME_IMAGE=node:24-slim
+ARG PORTAL_BUILD_PROFILE=generic
 ARG CONTENTLAYER_BUILD=true
 ARG NEXT_PUBLIC_APP_BASE_URL=
 ARG NEXT_PUBLIC_SITE_URL=
@@ -43,6 +44,7 @@ ARG NEXT_PUBLIC_RELEASE_IMAGE
 ARG NEXT_PUBLIC_RELEASE_TAG
 ARG NEXT_PUBLIC_RELEASE_COMMIT
 ARG NEXT_PUBLIC_RELEASE_VERSION
+ARG PORTAL_BUILD_PROFILE
 
 ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_PRIVATE_TURBOPACK=1 \
@@ -75,12 +77,38 @@ RUN apt-get update \
 COPY . .
 RUN find . -name "package-lock.json" -delete
 RUN yarn install --immutable && \
-    yarn build:frontend-server:node
+    if [ "$PORTAL_BUILD_PROFILE" = "xconnect" ]; then \
+      node scripts/build-xconnect-console.mjs --profile "$PORTAL_BUILD_PROFILE" && \
+      mkdir -p .release && \
+      cp -a .xconnect-console-build/.next/standalone .release/standalone && \
+      cp -a .xconnect-console-build/.next/static .release/static && \
+      cp -a .xconnect-console-build/public .release/public && \
+      mkdir -p .next/server && \
+      cp -a .xconnect-console-build/.next/server/chunks .next/server/chunks && \
+      cp -a .xconnect-console-build/.next/server/instrumentation.js .next/server/instrumentation.js && \
+      if [ -d .xconnect-console-build/.next/node_modules ]; then cp -a .xconnect-console-build/.next/node_modules .next/node_modules; else mkdir -p .next/node_modules; fi && \
+      mkdir -p .release/standalone/.xconnect-console-build/.next/server .release/standalone/.xconnect-console-build/public .release/static .release/public && \
+      cp -a .xconnect-console-build/.next/server/chunks .release/standalone/.xconnect-console-build/.next/server/chunks && \
+      cp -a .xconnect-console-build/.next/server/instrumentation.js .release/standalone/.xconnect-console-build/.next/server/instrumentation.js && \
+      cp -a .xconnect-console-build/.next/static .release/standalone/.xconnect-console-build/.next/static && \
+      cp -a .xconnect-console-build/public/. .release/standalone/.xconnect-console-build/public/ && \
+      if [ -d .xconnect-console-build/.next/node_modules ]; then cp -a .xconnect-console-build/.next/node_modules .release/standalone/.xconnect-console-build/.next/node_modules; fi; \
+    elif [ "$PORTAL_BUILD_PROFILE" = "generic" ]; then \
+      yarn build:frontend-server:node && \
+      mkdir -p .release && \
+      cp -a .next/standalone .release/standalone && \
+      cp -a .next/static .release/static && \
+      cp -a public .release/public; \
+    else \
+      echo "Unsupported PORTAL_BUILD_PROFILE=$PORTAL_BUILD_PROFILE" >&2; exit 2; \
+    fi
 
 # -------------------------------------------------------
 # Stage 2 — Runtime (极致瘦身)
 # -------------------------------------------------------
 FROM ${NODE_RUNTIME_IMAGE} AS runner
+
+ARG PORTAL_BUILD_PROFILE
 
 WORKDIR /app/dashboard/
 
@@ -96,7 +124,9 @@ WORKDIR /app/dashboard/
 # (dev), 那是安全的方向 —— 猜错成 dev 只是连不上, 猜错成 prod 会把测试流量
 # 打进生产。
 ENV NODE_ENV=production \
-    PORT=3000
+    PORT=3000 \
+    PORTAL_BUILD_PROFILE=${PORTAL_BUILD_PROFILE} \
+    PORTAL_IMAGE_BUILD_PROFILE=${PORTAL_BUILD_PROFILE}
 
 # ---------------------------
 # 安装 tini（修复子进程 + 更快退出）
@@ -111,9 +141,9 @@ RUN apt-get update \
 # ---------------------------
 # 导入 standalone 的运行产物
 # ---------------------------
-COPY --from=builder /app/dashboard/.next/standalone ./
-COPY --from=builder /app/dashboard/.next/static ./static
-COPY --from=builder /app/dashboard/public ./public
+COPY --from=builder /app/dashboard/.release/standalone ./
+COPY --from=builder /app/dashboard/.release/static ./static
+COPY --from=builder /app/dashboard/.release/public ./public
 # Turbopack's compiled instrumentation entrypoint loads server chunks that are
 # not included by the standalone file trace. Keep the matching chunk set with
 # it or the runtime fails before serving any request.
@@ -141,6 +171,7 @@ COPY --from=builder /app/dashboard/node_modules/opentracing ./node_modules/opent
 # accepting requests and the Console HTTP/Undici spans reach VictoriaTraces.
 COPY --from=builder /app/dashboard/.next/server/instrumentation.js ./.next/server/instrumentation.js
 COPY scripts/ddtrace-preload.cjs ./scripts/ddtrace-preload.cjs
+COPY scripts/assert-build-profile.cjs ./scripts/assert-build-profile.cjs
 RUN if [ "$ENABLE_APM" != "true" ]; then \
       rm -rf ./node_modules/dd-trace ./node_modules/dc-polyfill ./node_modules/opentracing ./scripts/ddtrace-preload.cjs; \
     fi
@@ -159,4 +190,4 @@ EXPOSE 3000
 
 ENTRYPOINT ["/usr/bin/tini", "--"]
 
-CMD ["sh", "-c", "if [ -f ./scripts/ddtrace-preload.cjs ] && [ \"${APM_COMPILED:-true}\" = \"true\" ]; then exec node --require ./scripts/ddtrace-preload.cjs server.js; else exec node server.js; fi"]
+CMD ["sh", "-c", "node ./scripts/assert-build-profile.cjs && if [ \"${PORTAL_IMAGE_BUILD_PROFILE}\" = \"xconnect\" ]; then cd .xconnect-console-build && if [ -f ../scripts/ddtrace-preload.cjs ] && [ \"${APM_COMPILED:-true}\" = \"true\" ]; then exec node --require ../scripts/ddtrace-preload.cjs server.js; else exec node server.js; fi; elif [ -f ./scripts/ddtrace-preload.cjs ] && [ \"${APM_COMPILED:-true}\" = \"true\" ]; then exec node --require ./scripts/ddtrace-preload.cjs server.js; else exec node server.js; fi"]

@@ -74,6 +74,8 @@ jobs:
             command: yarn build:static-dashboard
           - target: frontend-server-node
             command: yarn build:frontend-server:node
+          - target: xconnect-console-profile
+            command: node scripts/build-xconnect-console.mjs --profile xconnect
           - target: frontend-ssr-public
             command: yarn build:ssr:public
           - target: frontend-ssr-content
@@ -118,6 +120,11 @@ jobs:
           - target: frontend-server
             file: Dockerfile.frontend-server
             port: 3000
+            profile: generic
+          - target: xconnect-console-profile
+            file: Dockerfile.frontend-server
+            port: 3000
+            profile: xconnect
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -133,6 +140,7 @@ jobs:
           load: true
           push: false
           tags: portal-${{ matrix.target }}:validation
+          build-args: PORTAL_BUILD_PROFILE=${{ matrix.profile || 'generic' }}
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
 
