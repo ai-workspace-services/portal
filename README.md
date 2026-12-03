@@ -22,6 +22,8 @@ Portal 是一个 Next.js 前端，把官网、文档、账户与控制台、AI W
 Portal 只负责 UI、交互、路由与服务端代理：账户、会话与订阅数据由 Accounts 提供，
 模型与工具由 XWorkmate Bridge 提供，网站文案与文档由内容服务提供，运行时配置由 GitOps 下发。
 
+[console.svc.plus](https://console.svc.plus) 是 Portal 主站，提供平台入口与管理功能。[xconnect.svc.plus](https://xconnect.svc.plus) 是 XConnect 服务专用站，提供产品介绍、客户端下载、用户中心和订阅。
+
 ### 工程准则
 
 - **边界清晰**：同一份源码按 boundary 构建成独立 worker，跨界跳转由守卫脚本拦截。
@@ -37,8 +39,8 @@ Portal 只负责 UI、交互、路由与服务端代理：账户、会话与订�
 
 | 入口 | 当前生产路径 |
 |---|---|
-| [Console](https://console.svc.plus) | Traefik 将登录、控制台与 API 请求送到自托管 `web-saas-console`。已配置的公开内容路径由 Fluxgate 优先分流到 Cloudflare Pages 或 Worker，并按路由配置回退到 VPS 服务。 |
-| [XConnect](https://xconnect.svc.plus) | VPS Traefik 将 `/` 内部改写为 `/products/xconnect`，并将 `/panel`、`/panel/subscription` 和同源请求送到自托管 `web-saas-console`。 |
+| [Portal 主站](https://console.svc.plus) | Traefik 将登录、控制台与 API 请求送到自托管 `web-saas-console`。已配置的公开内容路径由 Fluxgate 优先分流到 Cloudflare Pages 或 Worker，并按路由配置回退到 VPS 服务。 |
+| [XConnect 服务专用站](https://xconnect.svc.plus) | VPS Traefik 将 `/` 内部改写为 `/products/xconnect`，并将 `/panel`、`/panel/subscription` 和同源请求送到自托管 `web-saas-console`。 |
 
 XConnect 独立实例正在交付。Helm Chart `xconnect-console` 已发布，独立实例将通过现有 Accounts、Billing 和内容服务 API 工作，数据库仍由原后端访问。生产切换先验证 VPS 独立实例，再为公开首页及静态资源启用 Fluxgate 到 Pages / Worker 的分流。登录和订阅继续从 VPS 提供。
 

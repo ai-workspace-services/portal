@@ -23,6 +23,8 @@ Portal owns only UI, interaction, routing and server-side proxies. Account, sess
 Accounts; models and tools come from the XWorkmate Bridge; site copy and docs come from the content service; runtime
 configuration is delivered by GitOps.
 
+[console.svc.plus](https://console.svc.plus) is the main Portal site for platform access and management. [xconnect.svc.plus](https://xconnect.svc.plus) is the dedicated XConnect service site for product information, client downloads, account access, and subscriptions.
+
 ### Engineering Principles
 
 - **Clear boundaries**: one codebase is built into separate workers per boundary, and a guard script blocks cross-boundary navigation mistakes.
@@ -38,8 +40,8 @@ Production traffic enters through Traefik on the VPS. GitOps declares image vers
 
 | Entry point | Current production route |
 |---|---|
-| [Console](https://console.svc.plus) | Traefik sends login, console, and API requests to the self-hosted `web-saas-console`. For configured public content paths, Fluxgate prefers Cloudflare Pages or Workers and falls back to VPS services as configured. |
-| [XConnect](https://xconnect.svc.plus) | VPS Traefik rewrites `/` internally to `/products/xconnect` and forwards `/panel`, `/panel/subscription`, and other same-origin requests to the self-hosted `web-saas-console`. |
+| [Main Portal site](https://console.svc.plus) | Traefik sends login, console, and API requests to the self-hosted `web-saas-console`. For configured public content paths, Fluxgate prefers Cloudflare Pages or Workers and falls back to VPS services as configured. |
+| [Dedicated XConnect service site](https://xconnect.svc.plus) | VPS Traefik rewrites `/` internally to `/products/xconnect` and forwards `/panel`, `/panel/subscription`, and other same-origin requests to the self-hosted `web-saas-console`. |
 
 The standalone XConnect deployment is in progress. The `xconnect-console` Helm chart is published. The standalone instance will use the existing Accounts, Billing, and content APIs. Database access stays with the backend services. The rollout verifies the standalone VPS instance first, then enables Fluxgate for the public homepage and assets via Pages or Workers. Login and subscription stay on the VPS.
 
