@@ -16,6 +16,9 @@ await mkdir(targetRoot, { recursive: true });
 // Keep only the XConnect page's route payload. Other exported Portal pages,
 // including panel/login/API documents, are deliberately absent from this site.
 await copyTree(routeRoot, path.join(targetRoot, routePath));
+await mkdir(path.join(targetRoot, "products"), { recursive: true });
+// Pages serves a flat HTML file at the extensionless URL used by the VPS.
+await copyFile(pagePath, path.join(targetRoot, `${routePath}.html`));
 await copyIfPresent(path.join(exportRoot, "_headers"), path.join(targetRoot, "_headers"));
 
 const html = await readFile(pagePath, "utf8");
@@ -125,7 +128,7 @@ async function copyTree(source, destination) {
     const to = path.join(destination, entry.name);
     if (entry.isDirectory()) {
       await copyTree(from, to);
-    } else if (entry.isFile()) {
+    } else if (entry.isFile() && from !== pagePath) {
       await copyFile(from, to);
     }
   }
