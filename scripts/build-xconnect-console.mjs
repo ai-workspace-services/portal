@@ -61,13 +61,17 @@ for (const sourcePath of selected) {
     await cp(path.join(sourceApp, "xds.css"), path.join(appRoot, "xds.css"));
     continue;
   }
-  await writeFile(target, `export { default } from ${JSON.stringify(relativeImport(target, source))};\nexport * from ${JSON.stringify(relativeImport(target, source))};\n`);
+  const importPath = JSON.stringify(relativeImport(target, source));
+  const exports = sourcePath.endsWith("/route.ts")
+    ? `export * from ${importPath};\n`
+    : `export { default } from ${importPath};\nexport * from ${importPath};\n`;
+  await writeFile(target, exports);
 }
 
 await writeFile(path.join(buildRoot, "middleware.ts"), [
   'import type { NextRequest } from "next/server";',
   'import { NextResponse } from "next/server";',
-  'import { SESSION_COOKIE_NAME } from "../../src/lib/authGateway";',
+  'import { SESSION_COOKIE_NAME } from "../src/lib/authGateway";',
   "",
   "export function middleware(request: NextRequest) {",
   '  if (request.nextUrl.pathname !== "/panel" && !request.nextUrl.pathname.startsWith("/panel/")) return undefined;',
