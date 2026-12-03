@@ -22,35 +22,29 @@ Portal 是一个 Next.js 前端，把官网、文档、账户与控制台、AI W
 Portal 只负责 UI、交互、路由与服务端代理：账户、会话与订阅数据由 Accounts 提供，
 模型与工具由 XWorkmate Bridge 提供，网站文案与文档由内容服务提供，运行时配置由 GitOps 下发。
 
+[console.svc.plus](https://console.svc.plus) 是 Portal 主站，提供平台入口与管理功能。[xconnect.svc.plus](https://xconnect.svc.plus) 是 XConnect 服务专用站，提供产品介绍、客户端下载、用户中心和订阅。
+
 ### 工程准则
 
 - **边界清晰**：同一份源码按 boundary 构建成独立 worker，跨界跳转由守卫脚本拦截。
 - **不存机密**：Stripe Secret Key、Webhook Secret 等不进入 Portal；服务端令牌只从环境变量读取。
-- **内容外置**：网站文案、产品文档与博客不再新增到 Portal，权威来源是 `haitaopanhq/knowledge`。
+- **内容外置**：网站文案、产品文档与博客不再新增到 Portal，权威来源是 [`ai-workspace-services/knowledge`](https://github.com/ai-workspace-services/knowledge)。
 - **可追溯发布**：镜像由 CI 构建，目标主机只拉取镜像；版本信息经 `/api/ping` 与 `validate` 对齐。
 
 ---
 
-## 🏛️ 架构 (Architecture)
+## 🏛️ 架构与生产部署
 
-```text
-浏览器 → Cloudflare / Caddy → frontend-router（按路径前缀分发）
-                              ├→ public     /*                       官网、产品页、价格
-                              ├→ content    /docs /blogs /download   文档、博客、下载
-                              ├→ auth       /login /register ...     登录、注册、邮箱验证
-                              ├→ console    /panel /dashboard ...    账户、团队、订阅、集成
-                              └→ workspace  /ai-workspace /xworkmate /cloud_iac /support
-                                              │
-                                              ├→ /api/xworkmate、/api/ai-workspace/*  → XWorkmate Bridge、Accounts 任务会话
-                                              └→ /api/auth、/api/account … → Accounts
-```
+生产环境由 VPS 上的 Traefik 接入，GitOps 声明镜像版本、域名和流量规则，由 Flux 部署。
 
-同一份源码按 boundary 构建成多个独立 worker（public / content / auth / console / workspace），
-本地开发与 all-in-one 镜像则是单体构建。路径前缀表来自 GitOps 的 EdgeRoutingConfig，
-本仓库的 `config/cloudflare-boundaries.json` 只是本地 fixture。
+| 入口 | 当前生产路径 |
+|---|---|
+| [Portal 主站](https://console.svc.plus) | Traefik 将登录、控制台与 API 请求送到自托管 `web-saas-console`。已配置的公开内容路径由 Fluxgate 优先分流到 Cloudflare Pages 或 Worker，并按路由配置回退到 VPS 服务。 |
+| [XConnect 服务专用站](https://xconnect.svc.plus) | VPS Traefik 将 `/` 内部改写为 `/products/xconnect`，并将 `/panel`、`/panel/subscription` 和同源请求送到自托管 `web-saas-console`。 |
 
-跨 boundary 的目标页不在当前构建里，站内跳转必须用 `BoundaryLink`（同界为 `next/link`，跨界自动退回整页跳转），
-`yarn check:boundary-links` 会拦截违规写法。
+XConnect 独立实例正在交付。Helm Chart `xconnect-console` 已发布，独立实例将通过现有 Accounts、Billing 和内容服务 API 工作，数据库仍由原后端访问。生产切换先验证 VPS 独立实例，再为公开首页及静态资源启用 Fluxgate 到 Pages / Worker 的分流。登录和订阅继续从 VPS 提供。
+
+Portal 还支持按 public、content、auth、console、workspace 五个边界构建独立 Worker，由 frontend-router 按路径分发。边界路由来自 GitOps 的 EdgeRoutingConfig，仓库内的 `config/cloudflare-boundaries.json` 用于本地验证。跨边界跳转使用 `BoundaryLink`，并由 `yarn check:boundary-links` 检查。
 
 ## 🧭 主要入口
 
@@ -108,7 +102,7 @@ yarn dev                 # 默认 http://localhost:3000
 ## 🔧 环境变量
 
 只列常用项，完整清单和默认值见 [`.env.example`](.env.example) 与
-[`docs/getting-started/installation.md`](docs/getting-started/installation.md)。
+[`docs/getting-started/installation.md`](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/getting-started/installation.md)。
 带 `NEXT_PUBLIC_` 前缀的变量会打进浏览器端，只能放公开值。
 
 | 变量 | 用途 |
@@ -118,11 +112,11 @@ yarn dev                 # 默认 http://localhost:3000
 | `BRIDGE_AUTH_TOKEN` | Bridge bearer token，仅服务端 |
 | `AI_WORKSPACE_AUTH_TOKEN` | 任务会话代理的服务端回退令牌，仅服务端；请求没有账号会话时使用 |
 | `DOCS_SERVICE_URL` | 文档与博客内容服务 |
-| `NEXT_PUBLIC_HOME_HERO_*` | 首页主视觉的内容 JSON、图片根地址与版本号，见 [首页资源](docs/integrations/homepage-hero-assets.md) |
+| `NEXT_PUBLIC_HOME_HERO_*` | 首页主视觉的内容 JSON、图片根地址与版本号，见 [首页资源](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/homepage-hero-assets.md) |
 | `NEXT_PUBLIC_STRIPE_PRICE_*` | 公开的 Stripe `price_...` 标识 |
 
 Stripe Secret Key 与 Webhook Secret 不进入 Portal：Portal 只把用户选中的套餐提交给 Accounts，
-联调见 [Stripe 配置](docs/integrations/stripe-billing.md)。
+联调见 [Stripe 配置](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/stripe-billing.md)。
 
 ## 📦 构建与部署
 
@@ -157,18 +151,17 @@ yarn check:type-scale           # 字号阶梯守卫，规范见 skills/ui-typog
 
 | 文档 | 内容 |
 |---|---|
-| [docs/README.md](docs/README.md) | 文档总入口，含中英文规范页 |
-| [架构概览](docs/architecture/overview.md) | 组件、设计决策与路线图 |
-| [安装与配置](docs/getting-started/installation.md) | 环境变量与本地联调 |
-| [部署指南](docs/usage/deployment.md) | 单节点部署与交付模型 |
-| [OIDC 登录](docs/integrations/oidc-auth.md) | 身份认证集成 |
-| [Stripe 配置](docs/integrations/stripe-billing.md) | 计费联调 |
-| [Cloudflare Web Analytics](docs/integrations/cloudflare-web-analytics.md) | 访问统计 |
-| [Vault 与 GitHub Actions](docs/operations/vault-github-actions.md) | CI 无密钥取密与角色约束，含 403 排障 |
-| [发布流程](docs/governance/release-process.md) | 版本与发布记录 |
-| [AGENTS.md](AGENTS.md) | 给人和 AI Agent 的仓库边界与改动规则 |
+| [docs/README.md](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/README.md) | 文档总入口，含中英文规范页 |
+| [架构概览](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/architecture/overview.md) | 组件、设计决策与路线图 |
+| [安装与配置](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/getting-started/installation.md) | 环境变量与本地联调 |
+| [部署指南](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/usage/deployment.md) | 单节点部署与交付模型 |
+| [OIDC 登录](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/integrations/oidc-auth.md) | 身份认证集成 |
+| [Stripe 配置](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/stripe-billing.md) | 计费联调 |
+| [Cloudflare Web Analytics](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/integrations/cloudflare-web-analytics.md) | 访问统计 |
+| [Vault 与 GitHub Actions](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/operations/vault-github-actions.md) | CI 无密钥取密与角色约束，含 403 排障 |
+| [发布流程](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/governance/release-process.md) | 版本与发布记录 |
 
-网站文案、产品文档与技术博客的权威来源是 `haitaopanhq/knowledge`，Portal 不再新增静态文案；
+网站文案、产品文档与技术博客的权威来源是 [`ai-workspace-services/knowledge`](https://github.com/ai-workspace-services/knowledge)，Portal 不再新增静态文案；
 运行时配置由 `ai-workspace-infra/gitops` 管理。
 本项目使用 [Apache-2.0](LICENSE) 许可证。
 
