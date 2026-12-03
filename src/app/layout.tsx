@@ -135,7 +135,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   description: DEFAULT_DESCRIPTION,
                   sameAs: [
                     'https://github.com/ai-workspace-lab',
-                    'https://x.com/Cloud_Neutral',
+                    'https://x.com/manbuzhe2026',
                     'https://www.linkedin.com/in/haitaopan/',
                   ],
                   contactPoint: {

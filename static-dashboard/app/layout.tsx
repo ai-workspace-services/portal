@@ -30,7 +30,7 @@ const jsonLd = {
       description,
       sameAs: [
         COMPANY_GITHUB_URL,
-        "https://x.com/Cloud_Neutral",
+        "https://x.com/manbuzhe2026",
         "https://www.linkedin.com/in/haitaopan/",
       ],
       contactPoint: {
