@@ -22,7 +22,7 @@ export default function Footer() {
       icon: Github,
       href: COMPANY_GITHUB_URL,
     },
-    { label: "X", icon: Twitter, href: "https://x.com/Cloud_Neutral" },
+    { label: "X", icon: Twitter, href: "https://x.com/manbuzhe2026" },
     {
       label: "Linkedin",
       icon: Linkedin,
