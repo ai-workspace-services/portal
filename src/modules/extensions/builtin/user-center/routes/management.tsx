@@ -40,6 +40,7 @@ import DeleteUserDialog, {
 import UserManagementWorkspace from "../management/components/UserManagementWorkspace";
 import MfaRecoveryReviews from "@/components/auth/MfaRecoveryReviews";
 import { resolveAccess } from "@lib/accessControl";
+import { XCONNECT_HOST } from "@/lib/xconnect-site";
 import type { HomepageVideoSettingsResponse } from "@/lib/home/homepageVideo";
 import { useUserStore } from "@lib/userStore";
 import { useLanguage } from "@i18n/LanguageProvider";
@@ -247,8 +248,9 @@ export default function UserCenterManagementRoute({
       revalidateOnFocus: false,
     },
   );
+  const isXConnectSite = typeof window !== "undefined" && window.location.hostname === XCONNECT_HOST;
   const homepageVideoSWR = useSWR<HomepageVideoSettingsResponse>(
-    loadUsers ? `${ADMIN_API_BASE}/homepage-video` : null,
+    loadUsers && !isXConnectSite ? `${ADMIN_API_BASE}/homepage-video` : null,
     jsonFetcher,
     {
       revalidateOnFocus: false,
@@ -824,7 +826,9 @@ export default function UserCenterManagementRoute({
     { id: "users" as const, label: "用户管理", Icon: UsersRound },
     { id: "permissions" as const, label: "角色与权限", Icon: ShieldCheck },
     { id: "groups" as const, label: "用户组", Icon: BarChart3 },
-    { id: "homepage" as const, label: "首页视频配置", Icon: Video },
+    ...(!isXConnectSite
+      ? [{ id: "homepage" as const, label: "首页视频配置", Icon: Video }]
+      : []),
     ...(user?.isRoot
       ? [{ id: "email" as const, label: emailCopy(language).tab, Icon: Mail }]
       : []),
@@ -996,7 +1000,7 @@ export default function UserCenterManagementRoute({
         </div>
       ) : null}
 
-      {activeTab === "homepage" ? (
+      {activeTab === "homepage" && !isXConnectSite ? (
         <div className="p-4 sm:p-5">
           <HomepageVideoSettingsPanel
             settings={homepageVideoSWR.data}
