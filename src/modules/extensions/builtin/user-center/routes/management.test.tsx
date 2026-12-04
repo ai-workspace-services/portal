@@ -107,12 +107,6 @@ describe("UserCenterManagementRoute delete user flow", () => {
           headers: { "Content-Type": "application/json" },
         });
       }
-      if (url === "/api/auth/admin/homepage-video") {
-        return new Response(JSON.stringify({}), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
       if (
         url.startsWith("/api/auth/admin/users/user-free-1?reason=") &&
         init?.method === "DELETE"

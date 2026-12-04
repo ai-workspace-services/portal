@@ -10,7 +10,6 @@ import {
   Server,
   ShieldCheck,
   UsersRound,
-  Video,
 } from "lucide-react";
 
 import Card from "../components/Card";
@@ -32,7 +31,6 @@ import UserGroupManagement, {
   type ManagedUser,
   type CreateManagedUserInput,
 } from "../management/components/UserGroupManagement";
-import HomepageVideoSettingsPanel from "../management/components/HomepageVideoSettingsPanel";
 import { EmailBlacklist } from "../management/components/EmailBlacklist";
 import DeleteUserDialog, {
   type DeleteUserTarget,
@@ -40,7 +38,6 @@ import DeleteUserDialog, {
 import UserManagementWorkspace from "../management/components/UserManagementWorkspace";
 import MfaRecoveryReviews from "@/components/auth/MfaRecoveryReviews";
 import { resolveAccess } from "@lib/accessControl";
-import type { HomepageVideoSettingsResponse } from "@/lib/home/homepageVideo";
 import { useUserStore } from "@lib/userStore";
 import { useLanguage } from "@i18n/LanguageProvider";
 import { translations } from "@i18n/translations";
@@ -94,7 +91,7 @@ async function jsonFetcher<T>(
   return (await response.json()) as T;
 }
 
-type ManagementTab = "users" | "permissions" | "groups" | "homepage" | "email";
+type ManagementTab = "users" | "permissions" | "groups" | "email";
 
 function createDeleteRequestId(): string {
   if (
@@ -194,13 +191,6 @@ export default function UserCenterManagementRoute({
   );
   const [deleteDialog, setDeleteDialog] = useState<DeleteUserTarget>();
   const [isBlacklistOpen, setIsBlacklistOpen] = useState(false);
-  const [homepageVideoSaving, setHomepageVideoSaving] = useState(false);
-  const [homepageVideoStatus, setHomepageVideoStatus] = useState<
-    string | undefined
-  >();
-  const [homepageVideoError, setHomepageVideoError] = useState<
-    string | undefined
-  >();
   const [managementTab, setManagementTab] = useState<ManagementTab>("users");
   const activeTab = managementTab;
 
@@ -247,14 +237,6 @@ export default function UserCenterManagementRoute({
       revalidateOnFocus: false,
     },
   );
-  const homepageVideoSWR = useSWR<HomepageVideoSettingsResponse>(
-    loadUsers ? `${ADMIN_API_BASE}/homepage-video` : null,
-    jsonFetcher,
-    {
-      revalidateOnFocus: false,
-    },
-  );
-
   useEffect(() => {
     if (settingsSWR.data?.matrix) {
       setMatrixDraft(settingsSWR.data.matrix);
@@ -716,51 +698,6 @@ export default function UserCenterManagementRoute({
     [canCreateCustomUser, usersSWR],
   );
 
-  const handleSaveHomepageVideo = useCallback(
-    async (payload: HomepageVideoSettingsResponse) => {
-      setHomepageVideoSaving(true);
-      setHomepageVideoStatus(undefined);
-      setHomepageVideoError(undefined);
-
-      try {
-        const response = await fetch(`${ADMIN_API_BASE}/homepage-video`, {
-          method: "PUT",
-          credentials: "include",
-          headers: {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(payload),
-        });
-
-        const responsePayload = (await response.json().catch(() => ({}))) as
-          | HomepageVideoSettingsResponse
-          | ApiError;
-
-        if (!response.ok) {
-          throw new Error(
-            (responsePayload as ApiError).error ??
-              (responsePayload as ApiError).message ??
-              "保存失败",
-          );
-        }
-
-        homepageVideoSWR.mutate(
-          responsePayload as HomepageVideoSettingsResponse,
-          { revalidate: false },
-        );
-        setHomepageVideoStatus("首页视频配置已保存");
-      } catch (error) {
-        setHomepageVideoError(
-          error instanceof Error ? error.message : "保存失败",
-        );
-      } finally {
-        setHomepageVideoSaving(false);
-      }
-    },
-    [homepageVideoSWR],
-  );
-
   const handleExportUsersCsv = useCallback(() => {
     const rows = usersSWR.data ?? [];
     const header = [
@@ -824,7 +761,6 @@ export default function UserCenterManagementRoute({
     { id: "users" as const, label: "用户管理", Icon: UsersRound },
     { id: "permissions" as const, label: "角色与权限", Icon: ShieldCheck },
     { id: "groups" as const, label: "用户组", Icon: BarChart3 },
-    { id: "homepage" as const, label: "首页视频配置", Icon: Video },
     ...(user?.isRoot
       ? [{ id: "email" as const, label: emailCopy(language).tab, Icon: Mail }]
       : []),
@@ -992,20 +928,6 @@ export default function UserCenterManagementRoute({
                 : undefined
             }
             pendingGroupUserIds={pendingGroupUpdates}
-          />
-        </div>
-      ) : null}
-
-      {activeTab === "homepage" ? (
-        <div className="p-4 sm:p-5">
-          <HomepageVideoSettingsPanel
-            settings={homepageVideoSWR.data}
-            isLoading={homepageVideoSWR.isLoading}
-            isSaving={homepageVideoSaving}
-            canEdit={canEditPermissions}
-            statusMessage={homepageVideoStatus}
-            errorMessage={homepageVideoError}
-            onSave={handleSaveHomepageVideo}
           />
         </div>
       ) : null}
