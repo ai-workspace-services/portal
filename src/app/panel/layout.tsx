@@ -4,8 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { useLanguage } from "@i18n/LanguageProvider";
+import { LogOut } from "lucide-react";
 import { XCONNECT_ORIGIN } from "@/lib/xconnect-site";
 import { useXConnectMobile } from "@/lib/use-xconnect-mobile";
+import { hasPublicUserEmail } from "@/lib/publicUserIdentity";
 
 import Header from "./components/Header";
 import Sidebar from "./components/Sidebar";
@@ -42,8 +44,16 @@ export default function PanelLayout({
   const mobile =
     useXConnectMobile() && ["/panel", "/panel/subscription"].includes(pathname);
   const user = useUserStore((state) => state.user);
+  const logout = useUserStore((state) => state.logout);
   const isLoading = useUserStore((state) => state.isLoading);
   const sessionError = useUserStore((state) => state.sessionError);
+  const accountLabel = user?.name ?? user?.username ?? user?.email;
+  const showEmail = hasPublicUserEmail({ email: user?.email, role: user?.role });
+
+  const handleLogout = async () => {
+    await logout();
+    window.location.assign(`${XCONNECT_ORIGIN}/login`);
+  };
 
   const routeGuards = useMemo<RouteGuard[]>(() => {
     return registry.routes
@@ -104,14 +114,33 @@ export default function PanelLayout({
           >
             XConnect
           </a>
-          {pathname === "/panel/subscription" ? (
-            <a
-              className="flex min-h-11 items-center text-[var(--color-primary)]"
-              href={`${XCONNECT_ORIGIN}/panel`}
+          <div className="flex min-w-0 items-center gap-2">
+            {pathname === "/panel/subscription" ? (
+              <a
+                className="flex min-h-11 items-center text-[var(--color-primary)]"
+                href={`${XCONNECT_ORIGIN}/panel`}
+              >
+                {language === "zh" ? "用户中心" : "Account"}
+              </a>
+            ) : null}
+            {accountLabel ? (
+              <span
+                className="max-w-28 truncate text-sm text-[var(--color-text-subtle)]"
+                title={showEmail ? user?.email : accountLabel}
+              >
+                {accountLabel}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm text-[var(--color-text-subtle)] hover:bg-[var(--color-surface-muted)]"
+              aria-label={language === "zh" ? "退出登录" : "Sign out"}
             >
-              {language === "zh" ? "用户中心" : "Account"}
-            </a>
-          ) : null}
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span>{language === "zh" ? "退出" : "Sign out"}</span>
+            </button>
+          </div>
         </nav>
         {children}
       </main>
