@@ -158,18 +158,6 @@ export default function XConnectDownloads({
       }
     }
 
-    if (!entry && platform.asset &&
-        (id !== "linux" || /\.(?:deb|rpm|tar\.gz)$/i.test(platform.asset.name))) {
-      const format = platform.asset.name.match(/\.(tar\.gz|[^.]+)$/i)?.[1];
-      packagesByArchitecture.set("", [
-        {
-          label: format?.toUpperCase() ?? (zh ? "下载" : "Download"),
-          href: platform.asset.href,
-          sha256: platform.asset.sha256,
-        },
-      ]);
-    }
-
     const architectures = packagesByArchitecture.size
       ? [...packagesByArchitecture]
       : ([["", []]] as const);

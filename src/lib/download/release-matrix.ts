@@ -267,6 +267,7 @@ export async function fetchProductReleaseMatrix(
     const distribution = productId === "xconnect"
       ? await distributionMatrixUrl(productId, region, mirror.baseUrl, fetchImpl)
       : undefined;
+    if (productId === "xconnect" && !distribution) continue;
     const url = distribution?.url ?? configuredUrl;
     try {
       const response = await fetchImpl(url, {
