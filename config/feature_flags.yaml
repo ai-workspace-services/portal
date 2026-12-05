@@ -35,6 +35,7 @@ build_profiles:
       - products/xconnect/page.tsx
       - (auth)/login/page.tsx
       - (auth)/register/page.tsx
+      - (auth)/register/complete/page.tsx
       - (auth)/account-recovery/page.tsx
       - (auth)/email-verification/page.tsx
       - panel/page.tsx
@@ -382,6 +383,9 @@ pages:
     - path: /register
       component: src/app/(auth)/register/page.tsx
       status: gated_by_globalNavigation
+    - path: /register/complete
+      component: src/app/(auth)/register/complete/page.tsx
+      status: enabled
     - path: /email-verification
       component: src/app/(auth)/email-verification/page.tsx
       status: gated_by_globalNavigation

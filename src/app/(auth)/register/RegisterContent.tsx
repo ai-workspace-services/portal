@@ -14,7 +14,11 @@ import {
   useState,
   useId,
 } from "react";
-import { buildAuthHref, safeAuthDestination } from "@/lib/auth-navigation";
+import {
+  buildAuthHref,
+  safeAuthDestination,
+  XCONNECT_APP_REGISTRATION_COMPLETE,
+} from "@/lib/auth-navigation";
 import { useReferralAttribution } from "@/state/referral-attribution";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -98,6 +102,7 @@ export default function RegisterContent({
       ),
     [searchParams],
   );
+  const fromXConnectApp = returnTo === XCONNECT_APP_REGISTRATION_COMPLETE;
 
   const isSocialAuthVisible = false;
   const githubAuthUrl = `${accountServiceBaseUrl}/api/auth/oauth/login/github`;
@@ -539,6 +544,11 @@ export default function RegisterContent({
 
       useReferralAttribution.getState().clear();
 
+      if (fromXConnectApp) {
+        router.push(XCONNECT_APP_REGISTRATION_COMPLETE);
+        return;
+      }
+
       // 2. Login
       const loginResponse = await fetch("/api/auth/login", {
         method: "POST",
@@ -680,13 +690,14 @@ export default function RegisterContent({
       alert={alert}
       socialHeading={t.social.title}
       socialButtons={socialButtons}
+      xconnectAppFlow={fromXConnectApp}
       aboveForm={aboveForm}
       switchAction={{
         text: t.loginPrompt.text,
         linkLabel: t.loginPrompt.link,
         href: buildAuthHref("/login", returnTo, referralCode),
       }}
-      bottomNote={t.bottomNote}
+      bottomNote={fromXConnectApp ? undefined : t.bottomNote}
     >
       <form
         ref={formRef}
