@@ -216,7 +216,7 @@ async function distributionMatrixUrl(
   region: MirrorRegion,
   mirrorBase: string,
   fetchImpl: typeof fetch,
-): Promise<string | undefined> {
+): Promise<{ url: string; latestTag?: string } | undefined> {
   try {
     const response = await fetchImpl(DISTRIBUTION_INDEX[region], {
       signal: AbortSignal.timeout(MATRIX_FETCH_TIMEOUT_MS),
@@ -232,7 +232,9 @@ async function distributionMatrixUrl(
     const base = new URL(mirrorBase);
     if (url.protocol !== "https:" || url.origin !== base.origin || url.username || url.password)
       return undefined;
-    return url.toString();
+    const latestTag = isPlainRecord(product.latest) && typeof product.latest.tag === "string"
+      ? product.latest.tag : undefined;
+    return { url: url.toString(), latestTag };
   } catch {
     return undefined;
   }
@@ -258,9 +260,10 @@ export async function fetchProductReleaseMatrix(
     if (!mirror?.enabled || !mirror.baseUrl) continue;
 
     const configuredUrl = `${mirror.baseUrl.replace(/\/+$/, "")}${normalizedPath}`;
-    const url = productId === "xconnect"
-      ? (await distributionMatrixUrl(productId, region, mirror.baseUrl, fetchImpl)) ?? configuredUrl
-      : configuredUrl;
+    const distribution = productId === "xconnect"
+      ? await distributionMatrixUrl(productId, region, mirror.baseUrl, fetchImpl)
+      : undefined;
+    const url = distribution?.url ?? configuredUrl;
     try {
       const response = await fetchImpl(url, {
         signal: AbortSignal.timeout(MATRIX_FETCH_TIMEOUT_MS),
@@ -271,6 +274,21 @@ export async function fetchProductReleaseMatrix(
       const json = (await response.json()) as unknown;
       const matrix = parseReleaseMatrixDocument(json);
       if (matrix && matrix.product === productId) {
+        const managedTag = distribution?.latestTag;
+        if (managedTag && matrix.channels.latest?.tag !== managedTag) {
+          const managed = matrix.history.find((item) => item.tag === managedTag);
+          if (!managed || !managed.matrixPath.startsWith(`/releases/${productId}/`)) continue;
+          const managedUrl = new URL(managed.matrixPath, mirror.baseUrl);
+          if (managedUrl.origin !== new URL(mirror.baseUrl).origin) continue;
+          const managedResponse = await fetchImpl(managedUrl.toString(), {
+            signal: AbortSignal.timeout(MATRIX_FETCH_TIMEOUT_MS),
+            next: { revalidate: MATRIX_REVALIDATE_SECONDS },
+          });
+          if (!managedResponse.ok) continue;
+          const entry = parseEntry(await managedResponse.json());
+          if (!entry || entry.tag !== managedTag) continue;
+          matrix.channels.latest = entry;
+        }
         return { matrix, fetchedFrom: region };
       }
     } catch {

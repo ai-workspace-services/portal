@@ -114,6 +114,18 @@ describe("release-matrix loader", () => {
     expect(result?.matrix.product).toBe("xconnect");
   });
 
+  it("shows the release promoted by distribution while the mirror points to a newer build", async () => {
+    const published = { ...SAMPLE_MATRIX.channels.latest, tag: "build-promoted" };
+    const matrix = { ...SAMPLE_MATRIX, history: [{ tag: "build-promoted", version: "1.0.0", channel: "latest", matrixPath: "/releases/xconnect/build-promoted/matrix.json" }] };
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ products: { xconnect: { latest: { tag: "build-promoted" }, releaseMatrixUrl: "https://dl.svc.plus/releases/xconnect/release-matrix.json" } } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(matrix), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(published), { status: 200 }));
+    const result = await fetchProductReleaseMatrix("xconnect", DEFAULT_DOWNLOAD_CHANNELS_CONFIG, "global", fetchMock);
+    expect(result?.matrix.channels.latest?.tag).toBe("build-promoted");
+    expect(fetchMock).toHaveBeenNthCalledWith(3, "https://dl.svc.plus/releases/xconnect/build-promoted/matrix.json", expect.any(Object));
+  });
+
   it("returns undefined when all mirrors fail", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
