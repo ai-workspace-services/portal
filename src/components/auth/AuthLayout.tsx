@@ -161,14 +161,25 @@ export function AuthLayout({
       >
         <div className="w-full max-w-[32rem]">
           <div className="mb-6 flex items-center justify-between gap-4">
-            <BoundaryLink href="/" className="space-y-1">
-              <p className="text-eyebrow font-semibold uppercase tracking-[0.24em] text-text-subtle">
-                XWork Tech Toolkit
-              </p>
-              <p className="text-2xl font-semibold tracking-[-0.04em] text-slate-900">
-                Svc.Plus
-              </p>
-            </BoundaryLink>
+            {xconnectAppFlow ? (
+              <div className="space-y-1">
+                <p className="text-eyebrow font-semibold uppercase tracking-[0.24em] text-text-subtle">
+                  XWork Tech Toolkit
+                </p>
+                <p className="text-2xl font-semibold tracking-[-0.04em] text-slate-900">
+                  Svc.Plus
+                </p>
+              </div>
+            ) : (
+              <BoundaryLink href="/" className="space-y-1">
+                <p className="text-eyebrow font-semibold uppercase tracking-[0.24em] text-text-subtle">
+                  XWork Tech Toolkit
+                </p>
+                <p className="text-2xl font-semibold tracking-[-0.04em] text-slate-900">
+                  Svc.Plus
+                </p>
+              </BoundaryLink>
+            )}
             <span className="rounded-[12px] border border-slate-900/8 bg-white/88 px-3 py-1.5 text-xs font-semibold text-slate-600">
               {modeLabel}
             </span>
@@ -264,7 +275,7 @@ export function AuthLayout({
             </div>
           </div>
 
-          {bottomNote ? (
+          {!xconnectAppFlow && bottomNote ? (
             <p className="mt-6 text-center text-xs text-text-subtle">
               {bottomNote}
             </p>

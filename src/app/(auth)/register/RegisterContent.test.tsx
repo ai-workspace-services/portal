@@ -24,15 +24,18 @@ vi.mock("@components/auth/AuthLayout", () => ({
     children,
     alert,
     description,
+    bottomNote,
   }: {
     children: ReactNode;
     alert?: { message: string };
     description?: string;
+    bottomNote?: string;
   }) => (
     <div>
       {description && <p>{description}</p>}
       {alert && <div role="alert">{alert.message}</div>}
       {children}
+      {bottomNote && <p>{bottomNote}</p>}
     </div>
   ),
   AUTH_CHECKBOX_CLASS: "",
@@ -81,6 +84,8 @@ describe("open registration", () => {
     render(
       <RegisterContent accountServiceBaseUrl="https://accounts.example" />,
     );
+    expect(screen.queryByText(/Pay AS GO|pay as you go/i)).toBeNull();
+    expect(screen.queryByText(/登录桌面端与移动端工作区/)).toBeNull();
     const submit = await screen.findByRole("button", { name: "完成注册" });
     await waitFor(() => expect(submit).toBeEnabled());
     fillForm();
@@ -169,6 +174,7 @@ describe("open registration", () => {
     render(
       <RegisterContent accountServiceBaseUrl="https://accounts.example" />,
     );
+    expect(screen.queryByText(/Pay AS GO|pay as you go/i)).toBeNull();
     const submit = await screen.findByRole("button", { name: "完成注册" });
     await waitFor(() => expect(submit).toBeEnabled());
     fillForm();

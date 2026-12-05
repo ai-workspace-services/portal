@@ -697,7 +697,7 @@ export default function RegisterContent({
         linkLabel: t.loginPrompt.link,
         href: buildAuthHref("/login", returnTo, referralCode),
       }}
-      bottomNote={t.bottomNote}
+      bottomNote={fromXConnectApp ? undefined : t.bottomNote}
     >
       <form
         ref={formRef}
