@@ -71,7 +71,9 @@ describe("release-matrix loader", () => {
   it("fetches preferred mirror first and fails over to peer mirror", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
+      .mockRejectedValueOnce(new Error("catalog timeout"))
       .mockRejectedValueOnce(new Error("cn timeout"))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ products: { xconnect: { releaseMatrixUrl: "https://dl.svc.plus/releases/xconnect/release-matrix.json" } } }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(JSON.stringify(SAMPLE_MATRIX), {
           status: 200,
@@ -87,12 +89,12 @@ describe("release-matrix loader", () => {
     );
 
     expect(fetchMock).toHaveBeenNthCalledWith(
-      1,
+      2,
       "https://cn-dl.svc.plus/releases/xconnect/release-matrix.json",
       expect.any(Object),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
+      4,
       "https://dl.svc.plus/releases/xconnect/release-matrix.json",
       expect.any(Object),
     );
@@ -100,6 +102,16 @@ describe("release-matrix loader", () => {
     expect(result?.matrix.channels.latest?.tag).toBe(
       "latest-43702841981-33947f3",
     );
+  });
+
+  it("uses the distribution catalog and rejects matrix URLs outside the configured mirror", async () => {
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ products: { xconnect: { releaseMatrixUrl: "https://evil.example/matrix.json" } } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(SAMPLE_MATRIX), { status: 200 }));
+    const result = await fetchProductReleaseMatrix("xconnect", DEFAULT_DOWNLOAD_CHANNELS_CONFIG, "global", fetchMock);
+    expect(fetchMock).toHaveBeenNthCalledWith(1, "https://repo.svc.plus/repo-index.json", expect.any(Object));
+    expect(fetchMock).toHaveBeenNthCalledWith(2, "https://dl.svc.plus/releases/xconnect/release-matrix.json", expect.any(Object));
+    expect(result?.matrix.product).toBe("xconnect");
   });
 
   it("returns undefined when all mirrors fail", async () => {

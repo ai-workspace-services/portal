@@ -206,6 +206,38 @@ export function parseReleaseMatrixDocument(
   };
 }
 
+const DISTRIBUTION_INDEX: Record<MirrorRegion, string> = {
+  cn: "https://cn-repo.svc.plus/repo-index.json",
+  global: "https://repo.svc.plus/repo-index.json",
+};
+
+async function distributionMatrixUrl(
+  productId: string,
+  region: MirrorRegion,
+  mirrorBase: string,
+  fetchImpl: typeof fetch,
+): Promise<string | undefined> {
+  try {
+    const response = await fetchImpl(DISTRIBUTION_INDEX[region], {
+      signal: AbortSignal.timeout(MATRIX_FETCH_TIMEOUT_MS),
+      next: { revalidate: MATRIX_REVALIDATE_SECONDS },
+    });
+    if (!response.ok) return undefined;
+    const index: unknown = await response.json();
+    if (!isPlainRecord(index) || !isPlainRecord(index.products)) return undefined;
+    const product = index.products[productId];
+    if (!isPlainRecord(product) || typeof product.releaseMatrixUrl !== "string")
+      return undefined;
+    const url = new URL(product.releaseMatrixUrl);
+    const base = new URL(mirrorBase);
+    if (url.protocol !== "https:" || url.origin !== base.origin || url.username || url.password)
+      return undefined;
+    return url.toString();
+  } catch {
+    return undefined;
+  }
+}
+
 export async function fetchProductReleaseMatrix(
   productId: string,
   config: DownloadChannelsConfig,
@@ -225,7 +257,10 @@ export async function fetchProductReleaseMatrix(
     const mirror = config.mirrors[region];
     if (!mirror?.enabled || !mirror.baseUrl) continue;
 
-    const url = `${mirror.baseUrl.replace(/\/+$/, "")}${normalizedPath}`;
+    const configuredUrl = `${mirror.baseUrl.replace(/\/+$/, "")}${normalizedPath}`;
+    const url = productId === "xconnect"
+      ? (await distributionMatrixUrl(productId, region, mirror.baseUrl, fetchImpl)) ?? configuredUrl
+      : configuredUrl;
     try {
       const response = await fetchImpl(url, {
         signal: AbortSignal.timeout(MATRIX_FETCH_TIMEOUT_MS),
@@ -235,7 +270,7 @@ export async function fetchProductReleaseMatrix(
 
       const json = (await response.json()) as unknown;
       const matrix = parseReleaseMatrixDocument(json);
-      if (matrix) {
+      if (matrix && matrix.product === productId) {
         return { matrix, fetchedFrom: region };
       }
     } catch {
