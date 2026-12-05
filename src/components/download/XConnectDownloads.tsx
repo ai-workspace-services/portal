@@ -136,6 +136,8 @@ export default function XConnectDownloads({
         if (pkg.audience !== "end_user" && pkg.audience !== "sideload")
           continue;
         const arch = normalizeArchitecture(pkg.arch || build.arch || "");
+        if (id === "linux" && arch === "x64" && !/\.(?:deb|rpm|tar\.gz)$/i.test(pkg.name))
+          continue;
         const resolved = resolvePackageDownloadUrl(
           pkg,
           region,
@@ -160,7 +162,8 @@ export default function XConnectDownloads({
       }
     }
 
-    if (!entry && platform.asset) {
+    if (!entry && platform.asset &&
+        (id !== "linux" || /\.(?:deb|rpm|tar\.gz)$/i.test(platform.asset.name))) {
       const format = platform.asset.name.match(/\.(tar\.gz|[^.]+)$/i)?.[1];
       packagesByArchitecture.set("", [
         {
