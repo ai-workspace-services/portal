@@ -88,6 +88,11 @@ export default function XConnectDownloads({
     matrix?.channels[matrix.defaultChannel] ??
     matrix?.channels.stable ??
     matrix?.channels.latest;
+  const selectedTrack = track && matrix?.channels[track]
+    ? track
+    : matrix?.channels[matrix.defaultChannel]
+      ? matrix.defaultChannel
+      : matrix?.channels.latest ? "latest" : "stable";
   const storeBadges = STORE_BADGES.map((badge) => {
     const store = product.stores?.[badge.platform]?.find(
       (item) => item.id === badge.id,
@@ -197,12 +202,32 @@ export default function XConnectDownloads({
           )}
         </div>
         <a
-          href={entry?.releaseUrl || product.releaseUrl}
+          href={product.releaseUrl}
           className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white hover:bg-primary-hover"
         >
-          Release <ArrowUpRight className="h-4 w-4" aria-hidden />
+          {zh ? "历史版本" : "Release history"} <ArrowUpRight className="h-4 w-4" aria-hidden />
         </a>
       </header>
+
+      {matrix && (
+        <nav aria-label={zh ? "版本选择" : "Release channel"} className="flex flex-wrap items-center gap-2 text-sm">
+          {(["latest", "stable"] as const).map((channel) => {
+            const version = matrix.channels[channel];
+            const label = channel === "latest" ? (zh ? "最新构建" : "Latest build") : (zh ? "稳定版" : "Stable");
+            return version ? (
+              <Link key={channel} href={{ pathname: "/download", query: { product: "xconnect", region, track: channel } }} scroll={false}
+                aria-current={channel === selectedTrack ? "page" : undefined}
+                className={`rounded-md border border-[color:var(--color-surface-border)] px-3 py-2 ${channel === selectedTrack ? "bg-primary/10 text-primary" : "text-text-muted"}`}>
+                {label} · v{version.version}
+              </Link>
+            ) : (
+              <span key={channel} className="rounded-md border border-[color:var(--color-surface-border)] px-3 py-2 text-text-muted" aria-disabled="true">
+                {label} · {zh ? "暂无" : "Unavailable"}
+              </span>
+            );
+          })}
+        </nav>
+      )}
 
       <section aria-labelledby="xconnect-stores" className="space-y-3">
         <h2 id="xconnect-stores" className="text-lg font-semibold text-heading">

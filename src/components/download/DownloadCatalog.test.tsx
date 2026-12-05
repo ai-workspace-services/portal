@@ -230,6 +230,9 @@ describe("XConnect APP downloads", () => {
     expect(
       screen.getByRole("table", { name: "XConnect APP" }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /最新构建 · v1.0.0/ })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: /稳定版 · v1.0.0/ })).toHaveAttribute("href", "/download?product=xconnect&region=global&track=stable");
+    expect(screen.getByRole("link", { name: /历史版本/ })).toHaveAttribute("href", "https://github.com/ai-workspace-xstream/xconnect-app/releases");
     expect(screen.queryByRole("link", { name: /App Store/ })).toBeNull();
     expect(screen.getAllByText(/暂未上架/)).toHaveLength(3);
     expect(screen.getByLabelText("复制 IPA SHA-256")).toBeInTheDocument();
