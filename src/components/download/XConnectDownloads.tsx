@@ -92,6 +92,10 @@ export default function XConnectDownloads({
     const store = product.stores?.[badge.platform]?.find(
       (item) => item.id === badge.id,
     );
+    const androidTesting =
+      badge.platform === "android"
+        ? product.stores?.android?.find((item) => item.id === "google-play-testing")
+        : undefined;
     const macStore =
       badge.platform === "ios"
         ? product.stores?.macos?.find((item) => item.id === "mac-app-store")
@@ -107,6 +111,9 @@ export default function XConnectDownloads({
                   badge.platform === "ios" ? "iPhone · iPad" : badge.devices,
               },
             ]
+          : []),
+        ...(canOpenStore(androidTesting)
+          ? [{ href: androidTesting.url, devices: zh ? "加入测试" : "Join testing" }]
           : []),
         ...(canOpenStore(macStore)
           ? [{ href: macStore.url, devices: "Mac" }]
@@ -201,38 +208,28 @@ export default function XConnectDownloads({
         <h2 id="xconnect-stores" className="text-lg font-semibold text-heading">
           {zh ? "海外应用商店" : "International app stores"}
         </h2>
-        <ul className="grid gap-3 sm:grid-cols-3">
-          {storeBadges.map(({ id, links, label, devices, icon: Icon }) => (
-            <li
-              key={id}
-              className={`flex min-h-24 items-start gap-3 rounded-lg border px-4 py-3 ${links.length ? "border-neutral-600 bg-neutral-950 text-white" : "border-dashed border-[color:var(--color-surface-border)] bg-surface-muted text-text-muted"}`}
-            >
-              <Icon className="mt-0.5 h-6 w-6 shrink-0" aria-hidden />
-              <div className="min-w-0 space-y-1">
-                <p className="font-semibold">{label}</p>
-                {links.length ? (
-                  <ul className="flex flex-wrap gap-x-3 gap-y-1">
-                    {links.map(({ href, devices: target }) => (
-                      <li key={target}>
-                        <a
-                          href={href}
-                          aria-label={`${label} · ${target}`}
-                          className="inline-flex items-center gap-1 text-xs text-white underline underline-offset-2"
-                        >
-                          {target}{" "}
-                          <ArrowUpRight className="h-3 w-3" aria-hidden />
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-xs">
-                    {devices} · {zh ? "暂未上架" : "Coming soon"}
-                  </p>
-                )}
-              </div>
-            </li>
-          ))}
+        <ul className="grid gap-6 sm:grid-cols-3">
+          {storeBadges.map(({ id, links, label, devices, icon: Icon }) => {
+            const primary = links[0];
+            const badge = (
+              <span className="inline-flex min-h-[76px] w-full max-w-[270px] items-center gap-3 rounded-xl border-2 border-neutral-400 bg-neutral-950 px-4 py-2 text-left text-white">
+                <Icon className="h-10 w-10 shrink-0" aria-hidden />
+                <span className="min-w-0 leading-tight">
+                  <span className="block text-xs">{id === "google-play" ? "GET IT ON" : id === "app-store" ? "Download on the" : "Download from the"}</span>
+                  <span className="block whitespace-nowrap text-2xl font-semibold tracking-tight">{label}</span>
+                </span>
+              </span>
+            );
+            return (
+              <li key={id} className="flex flex-col items-center gap-2 text-center">
+                {primary ? <a href={primary.href} aria-label={`${label} · ${primary.devices}`}>{badge}</a> : badge}
+                <p className="text-sm text-text-muted">{devices}{!primary && (zh ? " · 暂未上架" : " · Coming soon")}</p>
+                {links.slice(1).map((link) => (
+                  <a key={link.href} href={link.href} className={linkClassName}>{link.devices}<ArrowUpRight className="h-3.5 w-3.5" aria-hidden /></a>
+                ))}
+              </li>
+            );
+          })}
         </ul>
       </section>
 
