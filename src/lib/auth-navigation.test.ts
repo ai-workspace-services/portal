@@ -28,6 +28,7 @@ describe("referral authentication navigation", () => {
     "//attacker.example",
     "/\\attacker.example",
     "/\n/attacker.example",
+    "/path/..//attacker.example",
     "javascript:alert(1)",
   ])("rejects unsafe destination %j", (value) => {
     expect(safeAuthDestination(value)).toBeNull();
@@ -36,6 +37,15 @@ describe("referral authentication navigation", () => {
   it("keeps safe local queries and hashes", () => {
     expect(safeAuthDestination("/referrals?tab=cash#history")).toBe(
       "/referrals?tab=cash#history",
+    );
+  });
+  it("keeps the app completion destination across the manual sign-in link", () => {
+    const target = safeAuthDestination("/register/complete");
+    expect(buildAuthHref("/register", target)).toBe(
+      "/register?returnTo=%2Fregister%2Fcomplete",
+    );
+    expect(buildAuthHref("/login", target)).toBe(
+      "/login?redirect=%2Fregister%2Fcomplete",
     );
   });
 });

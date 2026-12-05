@@ -24,15 +24,18 @@ vi.mock("@components/auth/AuthLayout", () => ({
     children,
     alert,
     description,
+    bottomNote,
   }: {
     children: ReactNode;
     alert?: { message: string };
     description?: string;
+    bottomNote?: string;
   }) => (
     <div>
       {description && <p>{description}</p>}
       {alert && <div role="alert">{alert.message}</div>}
       {children}
+      {bottomNote && <p>{bottomNote}</p>}
     </div>
   ),
   AUTH_CHECKBOX_CLASS: "",
@@ -61,6 +64,40 @@ describe("open registration", () => {
     vi.restoreAllMocks();
     navigation.push.mockReset();
     navigation.refresh.mockReset();
+    navigation.params = new URLSearchParams();
+  });
+  it("returns app signups to the completion page without creating a web session", async () => {
+    navigation.params.set("returnTo", "/register/complete");
+    navigation.params.set("redirect", "/panel/subscription");
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(
+        async (input) =>
+          new Response(
+            JSON.stringify(
+              input === "/api/auth/registration-policy"
+                ? { mode: "email", emailVerificationRequired: false }
+                : { success: true },
+            ),
+          ),
+      );
+    render(
+      <RegisterContent accountServiceBaseUrl="https://accounts.example" />,
+    );
+    expect(screen.queryByText(/Pay AS GO|pay as you go/i)).toBeNull();
+    expect(screen.queryByText(/登录桌面端与移动端工作区/)).toBeNull();
+    const submit = await screen.findByRole("button", { name: "完成注册" });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fillForm();
+    fireEvent.click(submit);
+
+    await waitFor(() =>
+      expect(navigation.push).toHaveBeenCalledWith("/register/complete"),
+    );
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/api/auth/registration-policy",
+      "/api/auth/register",
+    ]);
   });
   it.each([
     { success: true },
@@ -137,6 +174,7 @@ describe("open registration", () => {
     render(
       <RegisterContent accountServiceBaseUrl="https://accounts.example" />,
     );
+    expect(screen.queryByText(/Pay AS GO|pay as you go/i)).toBeNull();
     const submit = await screen.findByRole("button", { name: "完成注册" });
     await waitFor(() => expect(submit).toBeEnabled());
     fillForm();

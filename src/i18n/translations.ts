@@ -913,7 +913,7 @@ export const translations: Record<'en' | 'zh', Translation> = {
             description: 'Let AI troubleshoot issues, automate ops, generate scripts, and surface optimizations—like gaining a reliable teammate.',
           },
         ],
-        bottomNote: 'Select only the capabilities you need—pay as you go.',
+        bottomNote: 'Use your account to sign in across desktop and mobile workspaces.',
         uuidNote:
           'Every account receives a globally unique UUID. After registration, sign in to the user center to view and copy it for future integrations.',
         form: {
@@ -1813,7 +1813,7 @@ export const translations: Record<'en' | 'zh', Translation> = {
             description: '未来的 AI 不只是聊天机器人，它能帮你查问题、做运维、生成脚本，甚至提出优化建议。随时随地，像多了一个可靠的伙伴。',
           },
         ],
-        bottomNote: '注册用户按需选择需要的功能，Pay AS GO。',
+        bottomNote: '注册后可使用同一账号登录桌面端与移动端工作区。',
         uuidNote: '注册完成后，系统会为你分配一个全局唯一的 UUID，可在用户中心查看并复制，用于后续服务对接。',
         form: {
           title: '创建账号',

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Apple, ArrowUpRight, Play, ShoppingBag } from "lucide-react";
+import { Apple, ArrowUpRight } from "lucide-react";
 
 import CopyButton from "./CopyButton";
 
@@ -30,21 +30,18 @@ const STORE_BADGES = [
     platform: "ios",
     label: "App Store",
     devices: "iPhone · iPad · Mac",
-    icon: Apple,
   },
   {
     id: "google-play",
     platform: "android",
     label: "Google Play",
     devices: "Android",
-    icon: Play,
   },
   {
     id: "microsoft-store",
     platform: "windows",
     label: "Microsoft Store",
     devices: "Windows",
-    icon: ShoppingBag,
   },
 ] as const;
 
@@ -83,11 +80,10 @@ export default function XConnectDownloads({
   const { language } = useLanguage();
   const zh = language === "zh";
   const matrix = product.releaseMatrix;
-  const entry =
-    matrix?.channels[track ?? matrix.defaultChannel] ??
-    matrix?.channels[matrix.defaultChannel] ??
-    matrix?.channels.stable ??
-    matrix?.channels.latest;
+  const selectedTrack = track && matrix?.channels[track]
+    ? track
+    : matrix?.channels.latest ? "latest" : "stable";
+  const entry = matrix?.channels[selectedTrack] ?? undefined;
   const storeBadges = STORE_BADGES.map((badge) => {
     const store = product.stores?.[badge.platform]?.find(
       (item) => item.id === badge.id,
@@ -162,18 +158,6 @@ export default function XConnectDownloads({
       }
     }
 
-    if (!entry && platform.asset &&
-        (id !== "linux" || /\.(?:deb|rpm|tar\.gz)$/i.test(platform.asset.name))) {
-      const format = platform.asset.name.match(/\.(tar\.gz|[^.]+)$/i)?.[1];
-      packagesByArchitecture.set("", [
-        {
-          label: format?.toUpperCase() ?? (zh ? "下载" : "Download"),
-          href: platform.asset.href,
-          sha256: platform.asset.sha256,
-        },
-      ]);
-    }
-
     const architectures = packagesByArchitecture.size
       ? [...packagesByArchitecture]
       : ([["", []]] as const);
@@ -200,23 +184,47 @@ export default function XConnectDownloads({
           )}
         </div>
         <a
-          href={entry?.releaseUrl || product.releaseUrl}
+          href={product.releaseUrl}
           className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white hover:bg-primary-hover"
         >
-          Release <ArrowUpRight className="h-4 w-4" aria-hidden />
+          {zh ? "历史版本" : "Release history"} <ArrowUpRight className="h-4 w-4" aria-hidden />
         </a>
       </header>
+
+      {matrix && (
+        <nav aria-label={zh ? "版本选择" : "Release channel"} className="flex flex-wrap items-center gap-2 text-sm">
+          {(["latest", "stable"] as const).map((channel) => {
+            const version = matrix.channels[channel];
+            const label = channel === "latest" ? (zh ? "最新构建" : "Latest build") : (zh ? "稳定版" : "Stable");
+            return version ? (
+              <Link key={channel} href={{ pathname: "/download", query: { product: "xconnect", region, track: channel } }} scroll={false}
+                aria-current={channel === selectedTrack ? "page" : undefined}
+                className={`rounded-md border border-[color:var(--color-surface-border)] px-3 py-2 ${channel === selectedTrack ? "bg-primary/10 text-primary" : "text-text-muted"}`}>
+                {label} · v{version.version}
+              </Link>
+            ) : (
+              <span key={channel} className="rounded-md border border-[color:var(--color-surface-border)] px-3 py-2 text-text-muted" aria-disabled="true">
+                {label} · {zh ? "暂无" : "Unavailable"}
+              </span>
+            );
+          })}
+        </nav>
+      )}
 
       <section aria-labelledby="xconnect-stores" className="space-y-3">
         <h2 id="xconnect-stores" className="text-lg font-semibold text-heading">
           {zh ? "海外应用商店" : "International app stores"}
         </h2>
         <ul className="grid gap-6 sm:grid-cols-3">
-          {storeBadges.map(({ id, links, label, devices, icon: Icon }) => {
+          {storeBadges.map(({ id, links, label, devices }) => {
             const primary = links[0];
             const badge = (
               <span className="inline-flex min-h-[76px] w-full max-w-[270px] items-center gap-3 rounded-xl border-2 border-neutral-400 bg-neutral-950 px-4 py-2 text-left text-white">
-                <Icon className="h-10 w-10 shrink-0" aria-hidden />
+                {id === "app-store" ? (
+                  <Apple className="h-10 w-10 shrink-0 fill-white stroke-white" aria-hidden />
+                ) : (
+                  <img src={`/images/store/${id}.svg`} className="h-10 w-10 shrink-0 object-contain" alt="" aria-hidden="true" />
+                )}
                 <span className="min-w-0 leading-tight">
                   <span className="block text-xs">{id === "google-play" ? "GET IT ON" : id === "app-store" ? "Download on the" : "Download from the"}</span>
                   <span className="block whitespace-nowrap text-2xl font-semibold tracking-tight">{label}</span>

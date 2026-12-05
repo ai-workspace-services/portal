@@ -9,7 +9,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { buildAuthHref, safeAuthDestination } from "@/lib/auth-navigation";
+import {
+  buildAuthHref,
+  safeAuthDestination,
+  XCONNECT_APP_REGISTRATION_COMPLETE,
+} from "@/lib/auth-navigation";
 import { useReferralAttribution } from "@/state/referral-attribution";
 import BoundaryLink from "@/components/common/BoundaryLink";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -74,6 +78,7 @@ export default function LoginContent({
   const redirectParam = safeAuthDestination(
     searchParams.get("redirect") ?? searchParams.get("returnTo"),
   );
+  const fromXConnectApp = redirectParam === XCONNECT_APP_REGISTRATION_COMPLETE;
 
   const normalize = useCallback(
     (value: string) =>
@@ -603,7 +608,8 @@ export default function LoginContent({
       description={t.form.subtitle}
       alert={alert}
       socialHeading={t.social.title}
-      socialButtons={socialButtons}
+      socialButtons={fromXConnectApp ? [] : socialButtons}
+      xconnectAppFlow={fromXConnectApp}
       switchAction={{
         text: t.registerPrompt.text,
         linkLabel: t.registerPrompt.link,
