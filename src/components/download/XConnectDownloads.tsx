@@ -83,16 +83,10 @@ export default function XConnectDownloads({
   const { language } = useLanguage();
   const zh = language === "zh";
   const matrix = product.releaseMatrix;
-  const entry =
-    matrix?.channels[track ?? matrix.defaultChannel] ??
-    matrix?.channels[matrix.defaultChannel] ??
-    matrix?.channels.stable ??
-    matrix?.channels.latest;
   const selectedTrack = track && matrix?.channels[track]
     ? track
-    : matrix?.channels[matrix.defaultChannel]
-      ? matrix.defaultChannel
-      : matrix?.channels.latest ? "latest" : "stable";
+    : matrix?.channels.latest ? "latest" : "stable";
+  const entry = matrix?.channels[selectedTrack] ?? undefined;
   const storeBadges = STORE_BADGES.map((badge) => {
     const store = product.stores?.[badge.platform]?.find(
       (item) => item.id === badge.id,
