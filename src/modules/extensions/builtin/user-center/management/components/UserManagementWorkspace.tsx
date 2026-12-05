@@ -118,6 +118,8 @@ export default function UserManagementWorkspace({
 }: UserManagementWorkspaceProps) {
   const data = useMemo(() => users ?? [], [users]);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedUserId, setSelectedUserId] = useState<string | undefined>(
@@ -147,6 +149,10 @@ export default function UserManagementWorkspace({
     });
   }, [data, query, roleFilter, statusFilter]);
 
+  const totalPages = Math.max(1, Math.ceil(visibleUsers.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageUsers = visibleUsers.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
   const selectedUser = isInspectorOpen
     ? (data.find((user) => user.id === selectedUserId) ?? visibleUsers[0])
     : undefined;
@@ -175,7 +181,7 @@ export default function UserManagementWorkspace({
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-subtle)]" />
               <input
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => { setQuery(event.target.value); setPage(1); }}
                 placeholder="搜索用户（邮箱 / 用户名 / UID）"
                 className="h-9 w-full rounded-md border border-[color:var(--color-surface-border)] bg-[var(--color-surface)] pl-9 pr-3 text-sm outline-none transition focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary-muted)]"
               />
@@ -183,7 +189,7 @@ export default function UserManagementWorkspace({
             <label className="relative">
               <select
                 value={roleFilter}
-                onChange={(event) => setRoleFilter(event.target.value)}
+                onChange={(event) => { setRoleFilter(event.target.value); setPage(1); }}
                 className="h-9 appearance-none rounded-md border border-[color:var(--color-surface-border)] bg-[var(--color-surface)] px-3 pr-8 text-sm outline-none focus:border-[var(--color-primary)]"
               >
                 <option value="all">所有角色</option>
@@ -197,7 +203,7 @@ export default function UserManagementWorkspace({
             <label className="relative">
               <select
                 value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
+                onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}
                 className="h-9 appearance-none rounded-md border border-[color:var(--color-surface-border)] bg-[var(--color-surface)] px-3 pr-8 text-sm outline-none focus:border-[var(--color-primary)]"
               >
                 <option value="all">所有状态</option>
@@ -210,6 +216,7 @@ export default function UserManagementWorkspace({
             <button
               type="button"
               onClick={() => {
+                setPage(1);
                 setQuery("");
                 setRoleFilter("all");
                 setStatusFilter("all");
@@ -266,7 +273,7 @@ export default function UserManagementWorkspace({
                       </td>
                     </tr>
                   ))
-                : visibleUsers.map((user) => {
+                : pageUsers.map((user) => {
                     const active = user.active !== false;
                     const isSelected = selectedUser?.id === user.id;
                     const role = user.role ?? "user";
@@ -379,26 +386,19 @@ export default function UserManagementWorkspace({
             </p>
           ) : null}
         </div>
-        <footer className="flex items-center justify-between border-t border-[color:var(--color-surface-border)] pt-3 text-sm text-[var(--color-text-muted)]">
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[color:var(--color-surface-border)] pt-3 text-sm text-[var(--color-text-muted)]">
           <span>共 {visibleUsers.length} 条</span>
-          <div className="flex items-center gap-3">
-            <button type="button" className="text-[var(--color-text-subtle)]">
-              ‹
-            </button>
-            <span className="rounded-md bg-[var(--color-primary)] px-2.5 py-1 text-white dark:bg-[var(--color-action)]">
-              1
-            </span>
-            <span>2</span>
-            <button type="button" className="text-[var(--color-text-subtle)]">
-              ›
-            </button>
-          </div>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 rounded-md border border-[color:var(--color-surface-border)] px-2.5 py-1.5"
-          >
-            10 条/页 <ChevronDown className="h-3.5 w-3.5" />
-          </button>
+          <nav aria-label="用户列表分页" className="flex items-center gap-3">
+            <button type="button" aria-label="上一页" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)} className="disabled:opacity-40">‹</button>
+            <span aria-current="page">{currentPage} / {totalPages}</span>
+            <button type="button" aria-label="下一页" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)} className="disabled:opacity-40">›</button>
+          </nav>
+          <label>
+            <span className="sr-only">每页条数</span>
+            <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }} className="rounded-md border border-[color:var(--color-surface-border)] bg-[var(--color-surface)] px-2.5 py-1.5">
+              {[10, 20, 50].map((size) => <option key={size} value={size}>{size} 条/页</option>)}
+            </select>
+          </label>
         </footer>
       </section>
 
