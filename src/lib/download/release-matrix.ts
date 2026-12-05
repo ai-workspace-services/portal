@@ -216,7 +216,7 @@ async function distributionMatrixUrl(
   region: MirrorRegion,
   mirrorBase: string,
   fetchImpl: typeof fetch,
-): Promise<{ url: string; latestTag?: string } | undefined> {
+): Promise<{ url: string; latestTag?: string; stableTag?: string | null } | undefined> {
   try {
     const response = await fetchImpl(DISTRIBUTION_INDEX[region], {
       signal: AbortSignal.timeout(MATRIX_FETCH_TIMEOUT_MS),
@@ -234,7 +234,11 @@ async function distributionMatrixUrl(
       return undefined;
     const latestTag = isPlainRecord(product.latest) && typeof product.latest.tag === "string"
       ? product.latest.tag : undefined;
-    return { url: url.toString(), latestTag };
+    const stableTag = product.stable === null
+      ? null
+      : isPlainRecord(product.stable) && typeof product.stable.tag === "string"
+        ? product.stable.tag : undefined;
+    return { url: url.toString(), latestTag, stableTag };
   } catch {
     return undefined;
   }
@@ -288,6 +292,22 @@ export async function fetchProductReleaseMatrix(
           const entry = parseEntry(await managedResponse.json());
           if (!entry || entry.tag !== managedTag) continue;
           matrix.channels.latest = entry;
+        }
+        const stableTag = distribution?.stableTag;
+        if (stableTag === null) matrix.channels.stable = null;
+        if (stableTag && matrix.channels.stable?.tag !== stableTag) {
+          const managed = matrix.history.find((item) => item.tag === stableTag);
+          if (!managed || !managed.matrixPath.startsWith(`/releases/${productId}/`)) continue;
+          const managedUrl = new URL(managed.matrixPath, mirror.baseUrl);
+          if (managedUrl.origin !== new URL(mirror.baseUrl).origin) continue;
+          const managedResponse = await fetchImpl(managedUrl.toString(), {
+            signal: AbortSignal.timeout(MATRIX_FETCH_TIMEOUT_MS),
+            next: { revalidate: MATRIX_REVALIDATE_SECONDS },
+          });
+          if (!managedResponse.ok) continue;
+          const entry = parseEntry(await managedResponse.json());
+          if (!entry || entry.tag !== stableTag) continue;
+          matrix.channels.stable = entry;
         }
         return { matrix, fetchedFrom: region };
       }

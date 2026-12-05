@@ -126,6 +126,15 @@ describe("release-matrix loader", () => {
     expect(fetchMock).toHaveBeenNthCalledWith(3, "https://dl.svc.plus/releases/xconnect/build-promoted/matrix.json", expect.any(Object));
   });
 
+  it("hides stable until distribution promotes one", async () => {
+    const matrix = { ...SAMPLE_MATRIX, channels: { ...SAMPLE_MATRIX.channels, stable: { ...SAMPLE_MATRIX.channels.latest, tag: "stable-not-promoted", channel: "stable" } } };
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ products: { xconnect: { stable: null, releaseMatrixUrl: "https://dl.svc.plus/releases/xconnect/release-matrix.json" } } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(matrix), { status: 200 }));
+    const result = await fetchProductReleaseMatrix("xconnect", DEFAULT_DOWNLOAD_CHANNELS_CONFIG, "global", fetchMock);
+    expect(result?.matrix.channels.stable).toBeNull();
+  });
+
   it("returns undefined when all mirrors fail", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
