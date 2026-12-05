@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Apple, ArrowUpRight, Play, ShoppingBag } from "lucide-react";
+import { Apple, ArrowUpRight } from "lucide-react";
 
 import CopyButton from "./CopyButton";
 
@@ -30,21 +30,18 @@ const STORE_BADGES = [
     platform: "ios",
     label: "App Store",
     devices: "iPhone · iPad · Mac",
-    icon: Apple,
   },
   {
     id: "google-play",
     platform: "android",
     label: "Google Play",
     devices: "Android",
-    icon: Play,
   },
   {
     id: "microsoft-store",
     platform: "windows",
     label: "Microsoft Store",
     devices: "Windows",
-    icon: ShoppingBag,
   },
 ] as const;
 
@@ -228,11 +225,15 @@ export default function XConnectDownloads({
           {zh ? "海外应用商店" : "International app stores"}
         </h2>
         <ul className="grid gap-6 sm:grid-cols-3">
-          {storeBadges.map(({ id, links, label, devices, icon: Icon }) => {
+          {storeBadges.map(({ id, links, label, devices }) => {
             const primary = links[0];
             const badge = (
               <span className="inline-flex min-h-[76px] w-full max-w-[270px] items-center gap-3 rounded-xl border-2 border-neutral-400 bg-neutral-950 px-4 py-2 text-left text-white">
-                <Icon className="h-10 w-10 shrink-0" aria-hidden />
+                {id === "app-store" ? (
+                  <Apple className="h-10 w-10 shrink-0 fill-white stroke-white" aria-hidden />
+                ) : (
+                  <img src={`/images/store/${id}.svg`} className="h-10 w-10 shrink-0 object-contain" alt="" aria-hidden="true" />
+                )}
                 <span className="min-w-0 leading-tight">
                   <span className="block text-xs">{id === "google-play" ? "GET IT ON" : id === "app-store" ? "Download on the" : "Download from the"}</span>
                   <span className="block whitespace-nowrap text-2xl font-semibold tracking-tight">{label}</span>
