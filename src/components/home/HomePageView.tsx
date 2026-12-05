@@ -8,7 +8,6 @@ import EditionsCarouselSection from "@/components/marketing/EditionsCarouselSect
 import WorkflowSection from "@/components/marketing/WorkflowSection";
 import ControlPlaneSection from "@/components/marketing/ControlPlaneSection";
 import ProofSection from "@/components/marketing/ProofSection";
-import PricingTeaser from "@/components/marketing/PricingTeaser";
 import FinalCta from "@/components/marketing/FinalCta";
 import ReferralPromoSection from "@/components/referrals/ReferralPromoSection";
 import referralContent from "@/data/content/referral.json";
@@ -30,7 +29,6 @@ export default function HomePageView() {
         <CoreCapabilitiesSection />
         <WorkflowSection />
         <ControlPlaneSection />
-        <PricingTeaser />
         <ReferralPromoSection content={referralCopy} />
         <FinalCta />
       </main>
