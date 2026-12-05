@@ -16,6 +16,10 @@ import {
 import { useLanguage } from "@i18n/LanguageProvider";
 import { translations } from "@i18n/translations";
 import { useUserStore } from "@lib/userStore";
+import {
+  safeAuthDestination,
+  XCONNECT_APP_REGISTRATION_COMPLETE,
+} from "@/lib/auth-navigation";
 
 import { codeRequiresMfa, resolveLoginErrorMessage } from "./loginErrors";
 
@@ -40,18 +44,13 @@ export function LoginForm() {
   );
 
   const targetUrl = useMemo(() => {
-    const redirectParam =
-      searchParams.get("redirect") ??
-      searchParams.get("returnTo") ??
-      searchParams.get("redirectTo");
-    if (
-      redirectParam &&
-      redirectParam.startsWith("/") &&
-      !redirectParam.startsWith("//")
-    ) {
-      return redirectParam;
-    }
-    return "/panel";
+    return (
+      safeAuthDestination(
+        searchParams.get("redirect") ??
+          searchParams.get("returnTo") ??
+          searchParams.get("redirectTo"),
+      ) ?? "/panel"
+    );
   }, [searchParams]);
 
   useEffect(() => {
@@ -242,7 +241,10 @@ export function LoginForm() {
         // Only the BFF hands back a challenge cookie and expects the enrolment
         // screen to take over. The account service just asks for the code, so
         // stay on the form and prompt for it.
-        if (payload.needMfa) {
+        if (
+          payload.needMfa &&
+          targetUrl !== XCONNECT_APP_REGISTRATION_COMPLETE
+        ) {
           // 跨 boundary（auth → console）只能整页跳转，router 的软导航到不了
           window.location.assign("/panel/account?setupMfa=1");
           return;

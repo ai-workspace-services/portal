@@ -1,5 +1,7 @@
 import { normalizeReferralCode } from "./referral-code";
 
+export const XCONNECT_APP_REGISTRATION_COMPLETE = "/register/complete";
+
 /** Accept only paths that remain on the current origin after URL parsing. */
 export function safeAuthDestination(
   value: string | null | undefined,
@@ -12,7 +14,8 @@ export function safeAuthDestination(
     return null;
   try {
     const url = new URL(value, "https://auth.invalid");
-    return url.origin === "https://auth.invalid"
+    return url.origin === "https://auth.invalid" &&
+      !url.pathname.startsWith("//")
       ? `${url.pathname}${url.search}${url.hash}`
       : null;
   } catch {

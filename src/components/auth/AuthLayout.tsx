@@ -1,7 +1,12 @@
 "use client";
 
 import clsx from "clsx";
+import Link from "next/link";
 import BoundaryLink from "@/components/common/BoundaryLink";
+import {
+  buildAuthHref,
+  XCONNECT_APP_REGISTRATION_COMPLETE,
+} from "@/lib/auth-navigation";
 import type { MouseEvent, ReactNode } from "react";
 
 type SwitchAction = {
@@ -32,6 +37,7 @@ type AuthLayoutProps = {
   children: ReactNode;
   footnote?: ReactNode;
   bottomNote?: string;
+  xconnectAppFlow?: boolean;
   switchAction: SwitchAction;
 };
 
@@ -59,14 +65,16 @@ export const AUTH_CODE_INPUT_CLASS =
 function AuthLayoutTab({
   href,
   active,
+  link: AuthLink,
   children,
 }: {
   href: string;
   active: boolean;
+  link: typeof Link | typeof BoundaryLink;
   children: ReactNode;
 }) {
   return (
-    <BoundaryLink
+    <AuthLink
       href={href}
       className={clsx(
         "flex min-h-10 items-center justify-center rounded-[12px] px-4 py-2 text-sm font-semibold transition",
@@ -77,7 +85,7 @@ function AuthLayoutTab({
       aria-current={active ? "page" : undefined}
     >
       {children}
-    </BoundaryLink>
+    </AuthLink>
   );
 }
 
@@ -127,9 +135,14 @@ export function AuthLayout({
   children,
   footnote,
   bottomNote,
+  xconnectAppFlow,
   switchAction,
 }: AuthLayoutProps) {
   const modeLabel = mode === "login" ? "Account access" : "Create account";
+  const AuthLink = xconnectAppFlow ? Link : BoundaryLink;
+  const appDestination = xconnectAppFlow
+    ? XCONNECT_APP_REGISTRATION_COMPLETE
+    : null;
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-background text-text transition-colors duration-150">
@@ -163,10 +176,18 @@ export function AuthLayout({
 
           <div className="overflow-hidden rounded-[1rem] border border-slate-900/8 bg-white/92 p-5 shadow-[var(--shadow-soft)] backdrop-blur sm:p-6">
             <div className="grid grid-cols-2 gap-2 rounded-[14px] bg-surface-muted/70 p-1">
-              <AuthLayoutTab href="/login" active={mode === "login"}>
+              <AuthLayoutTab
+                link={AuthLink}
+                href={buildAuthHref("/login", appDestination)}
+                active={mode === "login"}
+              >
                 Sign In
               </AuthLayoutTab>
-              <AuthLayoutTab href="/register" active={mode === "register"}>
+              <AuthLayoutTab
+                link={AuthLink}
+                href={buildAuthHref("/register", appDestination)}
+                active={mode === "register"}
+              >
                 Sign Up
               </AuthLayoutTab>
             </div>
@@ -227,12 +248,12 @@ export function AuthLayout({
 
               <p className="text-sm text-slate-600">
                 {switchAction.text}{" "}
-                <BoundaryLink
+                <AuthLink
                   href={switchAction.href}
                   className={AUTH_TEXT_LINK_CLASS}
                 >
                   {switchAction.linkLabel}
-                </BoundaryLink>
+                </AuthLink>
               </p>
 
               {footnote ? (
