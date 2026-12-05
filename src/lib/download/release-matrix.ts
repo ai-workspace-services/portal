@@ -224,9 +224,9 @@ async function distributionMatrixUrl(
     });
     if (!response.ok) return undefined;
     const index: unknown = await response.json();
-    if (!isPlainRecord(index) || !isPlainRecord(index.products)) return undefined;
+    if (!isPlainRecord(index) || index.schemaVersion !== 1 || !isPlainRecord(index.products)) return undefined;
     const product = index.products[productId];
-    if (!isPlainRecord(product) || typeof product.releaseMatrixUrl !== "string")
+    if (!isPlainRecord(product) || (typeof product.id === "string" && product.id !== productId) || typeof product.releaseMatrixUrl !== "string")
       return undefined;
     const url = new URL(product.releaseMatrixUrl);
     const base = new URL(mirrorBase);
