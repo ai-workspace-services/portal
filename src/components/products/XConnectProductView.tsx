@@ -110,14 +110,11 @@ export default function XConnectProductView({
                   <Download size={18} aria-hidden />
                   {c.hero.secondaryCta.label}
                 </a>
-                <BoundaryLink className={styles.secondary} href="/prices">
-                  {language === "zh" ? "查看套餐" : "View plans"}
-                </BoundaryLink>
                 <a
-                  className={styles.accountLink}
+                  className={styles.secondary}
                   href={`${XCONNECT_ORIGIN}/panel`}
                 >
-                  {language === "zh" ? "我的订阅" : "My subscription"}{" "}
+                  {language === "zh" ? "用户中心" : "My account"}
                   <ArrowRight size={16} aria-hidden />
                 </a>
               </>
@@ -289,9 +286,11 @@ export default function XConnectProductView({
               <BoundaryLink href={c.source.downloadCta.href}>
                 {c.source.downloadCta.label}
               </BoundaryLink>
-              <BoundaryLink href={c.source.pricingCta.href}>
-                {c.source.pricingCta.label}
-              </BoundaryLink>
+              {!mobile ? (
+                <BoundaryLink href={c.source.pricingCta.href}>
+                  {c.source.pricingCta.label}
+                </BoundaryLink>
+              ) : null}
             </div>
           </div>
         </section>
