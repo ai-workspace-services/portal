@@ -3,10 +3,8 @@
 /**
  * 导航条内的动态面包屑 —— 占用 logo 右侧那个位置。
  *
- * 首页只显示一个图标锚点（回首页），不重复渲染品牌文案——首页正文本身
- * 就在讲「Open Workspace for AI」，导航条里再放一遍是纯重复。进到任何
- * 子页后左区变成当前位置的层级；logo 本身就是「首页」，面包屑里不再
- * 重复一个首页节点，直接以分隔符起头。
+ * 首页导航显示统一的 XWork 四格图标与 xworktech.com 字标。进到任何
+ * 子页后左区仍保留品牌锁定组合并显示当前位置层级；面包屑里不重复首页节点。
  *
  * 层级复用 homeMarketingContent.nav：下拉分组名当二级，条目名当三级，
  * 导航内容改了面包屑自动跟着改，不需要维护第二份路由表。导航里没有的
@@ -134,6 +132,9 @@ export default function MarketingBreadcrumbs({
       >
         <span className="xds-logo-mark p-0.5 bg-transparent">
           <XWorkLogoMark className="w-full h-full" aria-hidden="true" />
+        </span>
+        <span className="xds-logo-wordmark" aria-hidden="true">
+          xworktech.com
         </span>
       </BoundaryLink>
     );
