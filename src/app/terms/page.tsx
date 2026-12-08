@@ -29,19 +29,20 @@ export default function TermsPage() {
                             <>
                                 <section>
                                     <h3 className="text-xl font-semibold text-heading mb-3">1. 接受条款 / Acceptance of Terms</h3>
-                                    <p>通过访问或使用 XWork Technologies LLC（“公司”，“我们”）提供的服务、软件及平台，即表示您同意接受本条款的约束。如果您代表某个实体使用服务，您声明您拥有约束该实体的合法权限。</p>
+                                    <p>通过访问或使用 XWork Technologies LLC（“公司”，“我们”）提供的服务、软件及平台（包括 XConnect 应用、XWorkmate、其他开源软件，以及我们运营的在线平台、托管服务和 API），即表示您同意接受本条款的约束。如果您代表某个实体使用服务，您声明您拥有约束该实体的合法权限。</p>
                                 </section>
 
                                 <section>
                                     <h3 className="text-xl font-semibold text-heading mb-3">2. 服务的使用 / Use of Services</h3>
                                     <p>我们授予您有限的、非排他性的、不可转让的许可，以便根据本条款访问和使用 SVC+ XWork Tech Platform、AI 原生工作区和开发者基础设施。服务仅限用于合法的商业或个人用途。</p>
+                                    <p>我们自行发布的开源软件默认采用 Apache 许可证 2.0（Apache-2.0），具体以各项目随附的许可证为准。第三方上游依赖及其组件遵循各自的开源许可证及相应的版权声明、归属和再分发要求。对于许可证授予的权利，以该许可证为准。本条款继续适用于您使用我们运营的账号、托管服务及在线功能。</p>
                                 </section>
 
                                 <section>
                                     <h3 className="text-xl font-semibold text-heading mb-3">3. 用户责任 / User Responsibilities</h3>
                                     <ul className="list-disc pl-5 space-y-2">
                                         <li>不得利用服务从事任何非法活动、侵犯他人权利或传输恶意代码。</li>
-                                        <li>不得对我们的软件产品进行逆向工程、反编译或提取源代码。</li>
+                                        <li>除适用法律或相应开源许可证允许外，不得对我们的专有软件进行逆向工程、反编译或提取源代码。</li>
                                         <li>您应对您在使用我们服务期间上传、传输或处理的所有数据及内容负责。</li>
                                     </ul>
                                 </section>
@@ -57,6 +58,7 @@ export default function TermsPage() {
                                         <li><strong>费用：</strong> 使用特定的高级功能或平台服务可能需要按订阅制付费。</li>
                                         <li><strong>支付：</strong> 订阅通常会在计费周期结束时自动续订，除非您在续订日期前取消。</li>
                                         <li><strong>退款：</strong> 除非法律强制要求，否则已支付的费用通常不可退还。</li>
+                                        <li>通过第三方应用商店购买时，续订、取消及退款按该购买渠道的适用规则办理，并受适用法律规定的消费者权利保护。</li>
                                     </ul>
                                 </section>
 
@@ -89,19 +91,20 @@ export default function TermsPage() {
                             <>
                                 <section>
                                     <h3 className="text-xl font-semibold text-heading mb-3">1. Acceptance of Terms</h3>
-                                    <p>By accessing or using the services, software, and platforms provided by XWork Technologies LLC (&quot;Company&quot;, &quot;we&quot;, &quot;us&quot;), you agree to be bound by these Terms of Service. If you are using the services on behalf of an entity, you represent that you have the legal authority to bind that entity to these terms.</p>
+                                    <p>By accessing or using the services, software, and platforms provided by XWork Technologies LLC (&quot;Company&quot;, &quot;we&quot;, &quot;us&quot;), including the XConnect app, XWorkmate, our other open-source software, and the online platforms, hosted services, and APIs we operate, you agree to be bound by these Terms of Service. If you are using the services on behalf of an entity, you represent that you have the legal authority to bind that entity to these terms.</p>
                                 </section>
 
                                 <section>
                                     <h3 className="text-xl font-semibold text-heading mb-3">2. Use of Services</h3>
                                     <p>We grant you a limited, non-exclusive, non-transferable license to access and use the SVC+ XWork Tech Platform, AI-native workspaces, and developer infrastructure in accordance with these Terms. Services are intended for lawful business or personal use only.</p>
+                                    <p>Our own open-source software is released under the Apache License, Version 2.0 (Apache-2.0) by default, subject to the license included with each project. Third-party upstream dependencies and their components remain subject to their respective open-source licenses and applicable copyright notice, attribution, and redistribution requirements. Those licenses control the rights they grant. These Terms continue to apply to your use of accounts, hosted services, and online features we operate.</p>
                                 </section>
 
                                 <section>
                                     <h3 className="text-xl font-semibold text-heading mb-3">3. User Responsibilities</h3>
                                     <ul className="list-disc pl-5 space-y-2">
                                         <li>You must not use the services for any illegal activities, to violate others&apos; rights, or to transmit malicious code.</li>
-                                        <li>You must not reverse engineer, decompile, or extract the source code of our software products.</li>
+                                        <li>You must not reverse engineer, decompile, or extract the source code of our proprietary software except as permitted by applicable law or an applicable open-source license.</li>
                                         <li>You are responsible for all data and content you upload, transmit, or process using our services.</li>
                                     </ul>
                                 </section>
@@ -117,6 +120,7 @@ export default function TermsPage() {
                                         <li><strong>Fees:</strong> Access to certain premium features or platform services requires payment on a subscription basis.</li>
                                         <li><strong>Payment:</strong> Subscriptions typically renew automatically at the end of the billing cycle unless you cancel before the renewal date.</li>
                                         <li><strong>Refunds:</strong> Except as required by law, paid fees are generally non-refundable.</li>
+                                        <li>For purchases through a third-party app store, renewals, cancellations, and refunds follow the applicable rules of that purchase channel, subject to consumer rights under applicable law.</li>
                                     </ul>
                                 </section>
 
