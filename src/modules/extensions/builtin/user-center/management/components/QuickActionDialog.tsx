@@ -18,7 +18,7 @@ export default function QuickActionDialog({
   const titleId = useId();
   const [reason, setReason] = useState("");
   const [days, setDays] = useState("0");
-  const trimmed = reason.trim();
+  const trimmed = reason.replace(/[\r\n\t]+/g, " ").trim();
   const reasonTooLong = new TextEncoder().encode(trimmed).length > 500;
   const badDays = renew && (!/^\d+$/.test(days) || !Number.isSafeInteger(Number(days)));
   const canSubmit = !busy && trimmed && !reasonTooLong && !badDays;

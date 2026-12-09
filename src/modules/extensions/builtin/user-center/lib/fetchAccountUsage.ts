@@ -46,7 +46,7 @@ export type AccountUsageSummary = {
   quotaExhausted?: boolean;
   isWhitelistFree?: boolean;
   isOneTimeTrial?: boolean;
-  networkAccessState?: "active" | "paused" | "blocked";
+  networkAccessState?: "active" | "paused" | "blocked" | "";
   networkAccessReason?:
     | "quota_exhausted"
     | "trial_exhausted"
