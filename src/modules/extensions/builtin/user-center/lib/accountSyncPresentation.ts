@@ -1,5 +1,24 @@
 import type { AccountPolicy, AccountUsageSummary } from "./fetchAccountUsage";
 
+export function networkAccessLabel(
+  state: AccountUsageSummary["networkAccessState"],
+  reason: AccountUsageSummary["networkAccessReason"],
+  zh: boolean,
+): string {
+  if (state === "active") return zh ? "可用" : "Available";
+  if (state !== "paused" && state !== "blocked") return zh ? "状态未知" : "Status unknown";
+  const reasons: Partial<Record<NonNullable<AccountUsageSummary["networkAccessReason"]>, [string, string]>> = {
+    quota_exhausted: ["配额用尽", "Quota exhausted"],
+    trial_exhausted: ["体验流量已用尽", "Trial quota exhausted"],
+    subscription_required: ["暂无有效订阅", "Subscription required"],
+    billing_suspended: ["账务停机", "Billing suspended"],
+    operator_paused: ["管理员暂停", "Operator paused"],
+    account_inactive: ["账号已停用", "Account inactive"],
+  };
+  const label = reason && reasons[reason]?.[zh ? 0 : 1];
+  return zh ? `已暂停 · ${label || "原因未知"}` : `Paused · ${label || "Reason unknown"}`;
+}
+
 export function accountSyncPresentation(
   usage: AccountUsageSummary | undefined,
   policy: AccountPolicy | null | undefined,
@@ -27,31 +46,9 @@ export function accountSyncPresentation(
     tone: "neutral" | "warning" | "danger" | "success",
   ) => ({ label, tone, delayLabel, groupsLabel });
   if (!usage) return result(zh ? "数据未就绪" : "Data unavailable", "neutral");
-  if (usage.networkAccessReason === "quota_exhausted")
-    return result(
-      zh ? "额度已用尽 · 已暂停" : "Quota exhausted · Paused",
-      "danger",
-    );
-  if (usage.networkAccessReason === "trial_exhausted")
-    return result(
-      zh ? "体验流量已用尽 · 已暂停" : "Trial quota exhausted · Paused",
-      "danger",
-    );
-  if (usage.networkAccessReason === "subscription_required")
-    return result(
-      zh ? "暂无有效订阅 · 已暂停" : "Subscription required · Paused",
-      "danger",
-    );
-  if (usage.networkAccessReason === "billing_suspended")
-    return result(zh ? "账务暂停" : "Billing suspended", "danger");
-  if (usage.networkAccessReason === "operator_paused")
-    return result(zh ? "管理员暂停" : "Operator paused", "danger");
+  if (usage.networkAccessState === "paused" || usage.networkAccessState === "blocked")
+    return result(networkAccessLabel(usage.networkAccessState, usage.networkAccessReason, zh), "danger");
   if (usage.arrears) return result(zh ? "欠费" : "Arrears", "danger");
-  if (
-    usage.networkAccessState === "paused" ||
-    usage.networkAccessState === "blocked"
-  )
-    return result(zh ? "访问已暂停" : "Access paused", "danger");
   if (policy === null)
     return result(zh ? "策略未生成" : "Policy not generated", "warning");
   if (!policy)

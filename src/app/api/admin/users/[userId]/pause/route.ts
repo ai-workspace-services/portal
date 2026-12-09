@@ -56,7 +56,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     headers: {
       Authorization: `Bearer ${session.token}`,
       Accept: 'application/json',
+      'Content-Type': request.headers.get('content-type') ?? 'application/json',
     },
+    body: await request.text(),
     cache: 'no-store',
   })
 

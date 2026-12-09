@@ -53,6 +53,8 @@ export type AccountUsageSummary = {
     | "subscription_required"
     | "billing_suspended"
     | "operator_paused"
+    | "account_inactive"
+    | "unknown"
     | "";
   arrears?: boolean;
   billingProfile?: AccountBillingProfile;

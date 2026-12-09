@@ -65,27 +65,27 @@ describe("authoritative collection and policy state", () => {
   it("retains quota suspension ahead of missing-policy status", () => {
     expect(
       accountSyncPresentation(
-        { ...usage, networkAccessReason: "quota_exhausted" },
+        { ...usage, networkAccessState: "paused", networkAccessReason: "quota_exhausted" },
         null,
         true,
         now,
       ),
-    ).toMatchObject({ label: "额度已用尽 · 已暂停", tone: "danger" });
+    ).toMatchObject({ label: "已暂停 · 配额用尽", tone: "danger" });
     expect(
       accountSyncPresentation(
-        { ...usage, networkAccessReason: "trial_exhausted" },
+        { ...usage, networkAccessState: "paused", networkAccessReason: "trial_exhausted" },
         policy,
         true,
         now,
       ),
-    ).toMatchObject({ label: "体验流量已用尽 · 已暂停", tone: "danger" });
+    ).toMatchObject({ label: "已暂停 · 体验流量已用尽", tone: "danger" });
     expect(
       accountSyncPresentation(
-        { ...usage, networkAccessReason: "subscription_required" },
+        { ...usage, networkAccessState: "paused", networkAccessReason: "subscription_required" },
         policy,
         false,
         now,
       ),
-    ).toMatchObject({ label: "Subscription required · Paused", tone: "danger" });
+    ).toMatchObject({ label: "Paused · Subscription required", tone: "danger" });
   });
 });
