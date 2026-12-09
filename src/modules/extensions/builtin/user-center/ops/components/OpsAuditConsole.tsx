@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import useSWR from "swr";
@@ -91,8 +92,9 @@ function toQuery(filters: Filters) {
 }
 
 export default function OpsAuditConsole() {
-  const [draft, setDraft] = useState<Filters>(initialFilters);
-  const [filters, setFilters] = useState<Filters>(initialFilters);
+  const target = useSearchParams()?.get("target") ?? "";
+  const [draft, setDraft] = useState<Filters>(() => ({ ...initialFilters, target }));
+  const [filters, setFilters] = useState<Filters>(() => ({ ...initialFilters, target }));
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const query = useMemo(() => toQuery(filters), [filters]);
   const auditSWR = useSWR<AuditResponse>(query, fetcher, {

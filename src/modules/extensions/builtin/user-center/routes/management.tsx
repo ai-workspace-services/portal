@@ -91,6 +91,29 @@ async function jsonFetcher<T>(
   return (await response.json()) as T;
 }
 
+function confirmUserOperation(target: string, action: string, impact: string) {
+  const reason = window.prompt(`${action}：${target}
+${impact}
+请输入操作原因（将写入审计日志）。`)?.trim();
+  if (!reason) return;
+  if (new TextEncoder().encode(reason).length > 500) {
+    window.alert("操作原因太长，请缩短后重试。");
+    return;
+  }
+  if (!window.confirm(`确认${action}？
+账号：${target}
+${impact}
+原因：${reason}`)) return;
+  return { "X-Operation-Reason": encodeURIComponent(reason) };
+}
+
+const accessOperations = {
+  activate: ["启用账号", "允许此账号登录并按已有权限访问服务。"],
+  deactivate: ["停用账号", "阻止此账号登录和访问业务。"],
+  pause: ["暂停流量", "停止此账号的节点访问。"],
+  resume: ["恢复流量", "恢复节点授权，仍受套餐、配额及其他访问规则约束。"],
+} as const;
+
 type ManagementTab = "users" | "permissions" | "groups" | "email";
 
 function createDeleteRequestId(): string {
@@ -193,6 +216,7 @@ export default function UserCenterManagementRoute({
   const [isBlacklistOpen, setIsBlacklistOpen] = useState(false);
   const [managementTab, setManagementTab] = useState<ManagementTab>("users");
   const activeTab = managementTab;
+  const [groupTargetId, setGroupTargetId] = useState<string>();
 
   useEffect(() => {
     if (showAgents) {
@@ -212,6 +236,7 @@ export default function UserCenterManagementRoute({
   }, []);
 
   function setActiveTab(tab: ManagementTab) {
+    setGroupTargetId(undefined);
     setManagementTab(tab);
   }
 
@@ -369,6 +394,12 @@ export default function UserCenterManagementRoute({
       if (!canEditRoles) {
         return;
       }
+      const target = usersSWR.data?.find((item) => item.id === userId);
+      if (!target) return;
+      const headers = confirmUserOperation(target.email, "更新用户组",
+        `当前：${target.groups?.join("、") || "无"}
+更新后：${groups.join("、") || "无"}`);
+      if (!headers) return;
       setGroupsUpdateMessage(undefined);
       markGroupsPending(userId, true);
       try {
@@ -376,6 +407,7 @@ export default function UserCenterManagementRoute({
           method: "PUT",
           credentials: "include",
           headers: {
+            ...headers,
             Accept: "application/json",
             "Content-Type": "application/json",
           },
@@ -553,11 +585,17 @@ export default function UserCenterManagementRoute({
       userId: string,
       action: "activate" | "deactivate" | "pause" | "resume",
     ) => {
-      if (!canEditRoles) return;
+      if (!canEditRoles || pendingAccessIds.has(userId)) return;
+      const target = usersSWR.data?.find((item) => item.id === userId);
+      if (!target) return;
+      const [label, impact] = accessOperations[action];
+      const headers = confirmUserOperation(target.email, label, impact);
+      if (!headers) return;
       setPendingAccessIds((previous) => new Set(previous).add(userId));
       try {
         await jsonFetcher(`${ADMIN_API_BASE}/users/${userId}/${action}`, {
           method: "POST",
+          headers,
         });
         await Promise.all([usersSWR.mutate(), metricsSWR.mutate()]);
       } catch (error) {
@@ -570,7 +608,7 @@ export default function UserCenterManagementRoute({
         });
       }
     },
-    [canEditRoles, metricsSWR, usersSWR],
+    [canEditRoles, metricsSWR, pendingAccessIds, usersSWR],
   );
   const handleActivateUser = (userId: string) =>
     handleAccessChange(userId, "activate");
@@ -662,20 +700,39 @@ export default function UserCenterManagementRoute({
 
   const handleRenewUuid = useCallback(
     async (userId: string) => {
+      if (!canEditRoles || pendingAccessIds.has(userId)) return;
+      const target = usersSWR.data?.find((item) => item.id === userId);
+      if (!target) return;
       const days = prompt("设置过期天数 (0 为永久):", "0");
       if (days === null) return;
+      const expiry = Number(days);
+      if (!/^\d+$/.test(days.trim()) || !Number.isSafeInteger(expiry)) {
+        alert("请输入有效的非负整数天数。");
+        return;
+      }
+      const headers = confirmUserOperation(target.email, "重置 UUID",
+        `现有节点凭证将失效。新凭证有效期：${expiry === 0 ? "永久" : `${expiry} 天`}。`);
+      if (!headers) return;
+      setPendingAccessIds((previous) => new Set(previous).add(userId));
       try {
         await jsonFetcher(`${ADMIN_API_BASE}/users/${userId}/renew-uuid`, {
           method: "POST",
-          body: JSON.stringify({ expires_in_days: parseInt(days) || 0 }),
+          headers,
+          body: JSON.stringify({ expires_in_days: expiry }),
         });
         alert("UUID 已重置");
         usersSWR.mutate();
       } catch (error) {
         alert(error instanceof Error ? error.message : "操作失败");
+      } finally {
+        setPendingAccessIds((previous) => {
+          const next = new Set(previous);
+          next.delete(userId);
+          return next;
+        });
       }
     },
-    [usersSWR],
+    [canEditRoles, pendingAccessIds, usersSWR],
   );
 
   const handleCreateCustomUser = useCallback(
@@ -857,6 +914,10 @@ export default function UserCenterManagementRoute({
             pendingGroupIds={pendingGroupUpdates}
             groupError={groupsUpdateMessage}
             onGroupsChange={handleGroupsChange}
+            onManageGroups={(userId) => {
+              setGroupTargetId(userId);
+              setManagementTab("groups");
+            }}
             onRoleChange={handleRoleChange}
             pendingAccessIds={pendingAccessIds}
             onActivateUser={handleActivateUser}
@@ -902,6 +963,7 @@ export default function UserCenterManagementRoute({
             <NetworkTeamsPanel users={usersSWR.data ?? []} />
           ) : null}
           <UserGroupManagement
+            initialUserId={groupTargetId}
             users={usersSWR.data}
             isLoading={usersLoading}
             onRoleChange={handleRoleChange}

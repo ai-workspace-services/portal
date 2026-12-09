@@ -40,6 +40,9 @@ async function proxy(request: NextRequest, context: RouteContext) {
   const requestId = request.headers.get("x-request-id");
   if (requestId) headers.set("X-Request-ID", requestId);
 
+  const reason = request.headers.get("x-operation-reason");
+  if (reason) headers.set("X-Operation-Reason", reason);
+
   try {
     const response = await fetch(
       `${getAccountServiceApiBaseUrl()}/admin/${segments.map(encodeURIComponent).join("/")}${request.nextUrl.search}`,

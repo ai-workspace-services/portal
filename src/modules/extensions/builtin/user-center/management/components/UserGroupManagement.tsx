@@ -90,6 +90,7 @@ export type AdminPlanGroupPreview = {
 type PlanGroupChangeScope = "single" | "batch";
 
 type Props = {
+  initialUserId?: string;
   users?: ManagedUser[];
   isLoading?: boolean;
   pendingUserIds?: Set<string>;
@@ -333,6 +334,7 @@ function Donut({ automatic, manual }: { automatic: number; manual: number }) {
 }
 
 export function UserGroupManagement({
+  initialUserId,
   users,
   isLoading = false,
   canEditRoles,
@@ -350,7 +352,7 @@ export function UserGroupManagement({
   const pending = pendingGroupUserIds ?? new Set<string>();
   const importInputRef = useRef<HTMLInputElement>(null);
   const [segmentId, setSegmentId] = useState<SegmentId>("subscribed");
-  const [selectedUserId, setSelectedUserId] = useState<string>();
+  const [selectedUserId, setSelectedUserId] = useState(initialUserId);
   const [query, setQuery] = useState("");
   const [quotaQuery, setQuotaQuery] = useState("");
   const [source, setSource] = useState<"all" | "manual" | "automatic">("all");
