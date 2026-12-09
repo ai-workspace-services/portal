@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
@@ -35,6 +35,7 @@ import { EmailBlacklist } from "../management/components/EmailBlacklist";
 import DeleteUserDialog, {
   type DeleteUserTarget,
 } from "../management/components/DeleteUserDialog";
+import QuickActionDialog from "../management/components/QuickActionDialog";
 import UserManagementWorkspace from "../management/components/UserManagementWorkspace";
 import MfaRecoveryReviews from "@/components/auth/MfaRecoveryReviews";
 import { resolveAccess } from "@lib/accessControl";
@@ -90,6 +91,21 @@ async function jsonFetcher<T>(
 
   return (await response.json()) as T;
 }
+
+type QuickAction = {
+  email: string;
+  title: string;
+  impact: string;
+  renew?: boolean;
+  submit: (reason: string, days: number, requestId: string) => Promise<void>;
+};
+
+const accessOperations = {
+  activate: ["启用账号", "允许此账号登录并按已有权限访问服务。"],
+  deactivate: ["停用账号", "阻止此账号登录和访问业务。"],
+  pause: ["暂停流量", "停止此账号的节点访问。"],
+  resume: ["恢复流量", "恢复节点授权，仍受套餐、配额及其他访问规则约束。"],
+} as const;
 
 type ManagementTab = "users" | "permissions" | "groups" | "email";
 
@@ -189,10 +205,41 @@ export default function UserCenterManagementRoute({
   const [pendingAccessIds, setPendingAccessIds] = useState<Set<string>>(
     new Set(),
   );
+  const [quickAction, setQuickAction] = useState<QuickAction>();
+  const [quickError, setQuickError] = useState<string>();
+  const [quickBusy, setQuickBusy] = useState(false);
+  const submittingQuickAction = useRef(false);
+  const quickRequestId = useRef("");
+  const canReadAudit = isEffectiveAdmin ||
+    accessDecision.userRole === "operator";
+
+  function openQuickAction(action: QuickAction) {
+    setQuickError(undefined);
+    quickRequestId.current = createDeleteRequestId();
+    setQuickAction(action);
+  }
+
+  async function submitQuickAction(reason: string, days: number) {
+    if (!quickAction || submittingQuickAction.current) return;
+    submittingQuickAction.current = true;
+    setQuickBusy(true);
+    setQuickError(undefined);
+    try {
+      await quickAction.submit(reason, days, quickRequestId.current);
+      setQuickAction(undefined);
+    } catch (error) {
+      setQuickError(error instanceof Error ? error.message : "操作失败");
+    } finally {
+      submittingQuickAction.current = false;
+      setQuickBusy(false);
+    }
+  }
+
   const [deleteDialog, setDeleteDialog] = useState<DeleteUserTarget>();
   const [isBlacklistOpen, setIsBlacklistOpen] = useState(false);
   const [managementTab, setManagementTab] = useState<ManagementTab>("users");
   const activeTab = managementTab;
+  const [groupTargetId, setGroupTargetId] = useState<string>();
 
   useEffect(() => {
     if (showAgents) {
@@ -212,6 +259,7 @@ export default function UserCenterManagementRoute({
   }, []);
 
   function setActiveTab(tab: ManagementTab) {
+    setGroupTargetId(undefined);
     setManagementTab(tab);
   }
 
@@ -364,34 +412,28 @@ export default function UserCenterManagementRoute({
     });
   }, []);
 
-  const handleGroupsChange = useCallback(
-    async (userId: string, groups: string[]) => {
-      if (!canEditRoles) {
-        return;
-      }
-      setGroupsUpdateMessage(undefined);
-      markGroupsPending(userId, true);
-      try {
-        await jsonFetcher(`${ADMIN_API_BASE}/users/${userId}/groups`, {
-          method: "PUT",
-          credentials: "include",
-          headers: {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ groups }),
-        });
-        usersSWR.mutate();
-      } catch (error) {
-        setGroupsUpdateMessage(
-          error instanceof Error ? error.message : "更新失败",
-        );
-      } finally {
-        markGroupsPending(userId, false);
-      }
-    },
-    [canEditRoles, markGroupsPending, usersSWR],
-  );
+  const handleGroupsChange = (userId: string, groups: string[]) => {
+    if (!canEditRoles || pendingGroupUpdates.has(userId)) return;
+    const target = usersSWR.data?.find((item) => item.id === userId);
+    if (!target) return;
+    openQuickAction({
+      email: target.email,
+      title: "更新用户组",
+      impact: `当前：${target.groups?.join("、") || "无"}。更新后：${groups.join("、") || "无"}。`,
+      submit: async (reason) => {
+        markGroupsPending(userId, true);
+        try {
+          await jsonFetcher(`${ADMIN_API_BASE}/users/${encodeURIComponent(userId)}/groups`, {
+            method: "PUT",
+            body: JSON.stringify({ groups, reason }),
+          });
+          void usersSWR.mutate();
+        } finally {
+          markGroupsPending(userId, false);
+        }
+      },
+    });
+  };
 
   const handlePlanGroupPreview = useCallback(
     async (
@@ -548,30 +590,28 @@ export default function UserCenterManagementRoute({
     [canEditRoles, markRolePending, usersSWR],
   );
 
-  const handleAccessChange = useCallback(
-    async (
-      userId: string,
-      action: "activate" | "deactivate" | "pause" | "resume",
-    ) => {
-      if (!canEditRoles) return;
-      setPendingAccessIds((previous) => new Set(previous).add(userId));
-      try {
-        await jsonFetcher(`${ADMIN_API_BASE}/users/${userId}/${action}`, {
+  const handleAccessChange = (
+    userId: string,
+    action: "activate" | "deactivate" | "pause" | "resume",
+  ) => {
+    if (!canEditRoles || pendingAccessIds.has(userId)) return;
+    const target = usersSWR.data?.find((item) => item.id === userId);
+    if (!target) return;
+    const [title, impact] = accessOperations[action];
+    openQuickAction({
+      email: target.email,
+      title,
+      impact,
+      submit: async (reason) => {
+        await jsonFetcher(`${ADMIN_API_BASE}/users/${encodeURIComponent(userId)}/${action}`, {
           method: "POST",
+          body: JSON.stringify({ reason }),
         });
-        await Promise.all([usersSWR.mutate(), metricsSWR.mutate()]);
-      } catch (error) {
-        alert(error instanceof Error ? error.message : "操作失败");
-      } finally {
-        setPendingAccessIds((previous) => {
-          const next = new Set(previous);
-          next.delete(userId);
-          return next;
-        });
-      }
-    },
-    [canEditRoles, metricsSWR, usersSWR],
-  );
+        void usersSWR.mutate();
+        void metricsSWR.mutate();
+      },
+    });
+  };
   const handleActivateUser = (userId: string) =>
     handleAccessChange(userId, "activate");
   const handleDeactivateUser = (userId: string) =>
@@ -660,23 +700,24 @@ export default function UserCenterManagementRoute({
     }
   }, [deleteDialog, metricsSWR, usersSWR]);
 
-  const handleRenewUuid = useCallback(
-    async (userId: string) => {
-      const days = prompt("设置过期天数 (0 为永久):", "0");
-      if (days === null) return;
-      try {
-        await jsonFetcher(`${ADMIN_API_BASE}/users/${userId}/renew-uuid`, {
+  const handleRenewUuid = (userId: string) => {
+    if (!canEditRoles || pendingAccessIds.has(userId)) return;
+    const target = usersSWR.data?.find((item) => item.id === userId);
+    if (!target) return;
+    openQuickAction({
+      email: target.email,
+      title: "重置 UUID",
+      impact: "现有节点凭证将失效，用户需要重新同步连接配置。",
+      renew: true,
+      submit: async (reason, days, requestId) => {
+        await jsonFetcher(`${ADMIN_API_BASE}/users/${encodeURIComponent(userId)}/renew-uuid`, {
           method: "POST",
-          body: JSON.stringify({ expires_in_days: parseInt(days) || 0 }),
+          body: JSON.stringify({ expires_in_days: days, reason, requestId }),
         });
-        alert("UUID 已重置");
-        usersSWR.mutate();
-      } catch (error) {
-        alert(error instanceof Error ? error.message : "操作失败");
-      }
-    },
-    [usersSWR],
-  );
+        void usersSWR.mutate();
+      },
+    });
+  };
 
   const handleCreateCustomUser = useCallback(
     async (input: CreateManagedUserInput) => {
@@ -857,6 +898,11 @@ export default function UserCenterManagementRoute({
             pendingGroupIds={pendingGroupUpdates}
             groupError={groupsUpdateMessage}
             onGroupsChange={handleGroupsChange}
+            canReadAudit={canReadAudit}
+            onManageGroups={(userId) => {
+              setGroupTargetId(userId);
+              setManagementTab("groups");
+            }}
             onRoleChange={handleRoleChange}
             pendingAccessIds={pendingAccessIds}
             onActivateUser={handleActivateUser}
@@ -902,6 +948,7 @@ export default function UserCenterManagementRoute({
             <NetworkTeamsPanel users={usersSWR.data ?? []} />
           ) : null}
           <UserGroupManagement
+            initialUserId={groupTargetId}
             users={usersSWR.data}
             isLoading={usersLoading}
             onRoleChange={handleRoleChange}
@@ -942,6 +989,19 @@ export default function UserCenterManagementRoute({
         isOpen={isBlacklistOpen}
         onClose={() => setIsBlacklistOpen(false)}
       />
+
+      {quickAction ? (
+        <QuickActionDialog
+          email={quickAction.email}
+          title={quickAction.title}
+          impact={quickAction.impact}
+          renew={quickAction.renew}
+          busy={quickBusy}
+          error={quickError}
+          onCancel={() => { if (!submittingQuickAction.current) setQuickAction(undefined); }}
+          onConfirm={submitQuickAction}
+        />
+      ) : null}
 
       <DeleteUserDialog
         target={deleteDialog}

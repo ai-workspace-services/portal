@@ -7,6 +7,7 @@ import type {
   AccountPlanSummary,
   AccountUsageSummary,
 } from "../lib/fetchAccountUsage";
+import { networkAccessLabel } from "../lib/accountSyncPresentation";
 import {
   XdsBadge,
   XdsButton,
@@ -122,7 +123,9 @@ export default function SubscriptionStatusCard({
               ? zh
                 ? "账务暂停"
                 : "Billing suspended"
-              : cancelingRecord
+              : state === "paused" || state === "blocked"
+                ? networkAccessLabel(state, usageSummary?.networkAccessReason, zh)
+                : cancelingRecord
                 ? zh
                   ? "已安排到期取消"
                   : "Canceling at period end"

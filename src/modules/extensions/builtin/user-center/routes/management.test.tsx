@@ -276,13 +276,19 @@ describe("UserCenterManagementRoute delete user flow", () => {
       name: "重新启用",
     });
     fireEvent.click(reactivateButton);
+    expect(screen.getByRole("button", { name: "确认提交" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("操作原因（必填，写入审计日志）"), {
+      target: { value: "恢复账号 50%" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "确认提交" }));
 
     await waitFor(() => {
       expect(
         fetchMock.mock.calls.some(
           ([url, init]) =>
             String(url) === "/api/auth/admin/users/user-free-1/activate" &&
-            init?.method === "POST",
+            init?.method === "POST" &&
+            init.body === JSON.stringify({ reason: "恢复账号 50%" }),
         ),
       ).toBe(true);
     });

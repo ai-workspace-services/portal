@@ -90,6 +90,7 @@ export type AdminPlanGroupPreview = {
 type PlanGroupChangeScope = "single" | "batch";
 
 type Props = {
+  initialUserId?: string;
   users?: ManagedUser[];
   isLoading?: boolean;
   pendingUserIds?: Set<string>;
@@ -333,6 +334,7 @@ function Donut({ automatic, manual }: { automatic: number; manual: number }) {
 }
 
 export function UserGroupManagement({
+  initialUserId,
   users,
   isLoading = false,
   canEditRoles,
@@ -349,8 +351,8 @@ export function UserGroupManagement({
   const data = useMemo(() => users ?? [], [users]);
   const pending = pendingGroupUserIds ?? new Set<string>();
   const importInputRef = useRef<HTMLInputElement>(null);
-  const [segmentId, setSegmentId] = useState<SegmentId>("subscribed");
-  const [selectedUserId, setSelectedUserId] = useState<string>();
+  const [segmentId, setSegmentId] = useState<SegmentId | "all">(initialUserId ? "all" : "subscribed");
+  const [selectedUserId, setSelectedUserId] = useState(initialUserId);
   const [query, setQuery] = useState("");
   const [quotaQuery, setQuotaQuery] = useState("");
   const [source, setSource] = useState<"all" | "manual" | "automatic">("all");
@@ -377,8 +379,8 @@ export function UserGroupManagement({
 
   const segment = SEGMENTS.find((item) => item.id === segmentId) ?? SEGMENTS[0];
   const members = useMemo(
-    () => data.filter((user) => hasSegment(user, segment)),
-    [data, segment],
+    () => segmentId === "all" ? data : data.filter((user) => hasSegment(user, segment)),
+    [data, segment, segmentId],
   );
   const visibleUsers = useMemo(
     () =>
@@ -412,7 +414,15 @@ export function UserGroupManagement({
     [data, quotaQuery],
   );
   const selectedUser =
-    data.find((user) => user.id === selectedUserId) ?? visibleUsers[0];
+    visibleUsers.find((user) => user.id === selectedUserId) ?? visibleUsers[0];
+  useEffect(() => {
+    if (initialUserId) {
+      setSegmentId("all");
+      setSelectedUserId(initialUserId);
+      setQuery("");
+      setSource("all");
+    }
+  }, [initialUserId]);
   const automatic = members.filter(
     (user) =>
       !(user.groups ?? []).some((group) => group.startsWith("segment:")),
@@ -1008,6 +1018,11 @@ export function UserGroupManagement({
               </button>
             </div>
             <nav aria-label="用户组标签" className="space-y-1">
+              <button type="button" onClick={() => setSegmentId("all")}
+                aria-pressed={segmentId === "all"}
+                className="rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--color-surface-muted)]">
+                全部用户
+              </button>
               {SEGMENTS.map((item) => (
                 <button
                   key={item.id}

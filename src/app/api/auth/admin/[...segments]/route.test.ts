@@ -12,7 +12,7 @@ vi.mock("@server/account/adminAccess", () => ({
 vi.mock("@server/serviceConfig", () => ({
   getAccountServiceApiBaseUrl: () => "https://accounts.test/api/auth",
 }));
-import { DELETE, GET, PUT } from "./route";
+import { DELETE, GET, POST, PUT } from "./route";
 
 describe("Selfhost auth admin boundary", () => {
   const fetchMock = vi.fn();
@@ -118,6 +118,19 @@ describe("Selfhost auth admin boundary", () => {
     expect(fetchMock.mock.calls[0][1].redirect).toBe("manual");
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: "root_required" });
+  });
+  it("forwards quick-action reasons in the JSON body", async () => {
+    const body = JSON.stringify({ reason: "恢复 50% 流量" });
+    fetchMock.mockResolvedValue(new Response('{"message":"ok"}'));
+    const response = await POST(
+      new NextRequest("https://console.test/api/auth/admin/users/target/resume", {
+        method: "POST", body, headers: { "Content-Type": "application/json" },
+      }),
+      { params: Promise.resolve({ segments: ["users", "target", "resume"] }) },
+    );
+    expect(response.status).toBe(200);
+    expect(fetchMock.mock.calls[0][1].body).toBe(body);
+    expect(fetchMock.mock.calls[0][1].headers.get("content-type")).toBe("application/json");
   });
   it("rejects path traversal before contacting Accounts", async () => {
     const response = await GET(
