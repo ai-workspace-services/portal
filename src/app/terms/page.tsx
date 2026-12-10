@@ -4,6 +4,7 @@ import React from "react";
 import MarketingNav from "@/components/marketing/MarketingNav";
 import Footer from "../../components/Footer";
 import { useLanguage } from "../../i18n/LanguageProvider";
+import { DEVICE_SUPPORT_NOTICE } from "@/modules/compliance/deviceSupport";
 
 export default function TermsPage() {
     const { language } = useLanguage();
@@ -87,6 +88,14 @@ export default function TermsPage() {
                                     <h3 className="text-xl font-semibold text-heading mb-3">10. 联系信息 / Contact Information</h3>
                                     <p>如有关于本服务条款的任何疑问，请联系我们：<a href="mailto:haitaopan@xworktech.com" className="text-primary hover:underline">haitaopan@xworktech.com</a></p>
                                 </section>
+
+                                <section>
+                                    <h3 className="text-xl font-semibold text-heading mb-3">11. {DEVICE_SUPPORT_NOTICE.zh.title}</h3>
+                                    <ul className="list-disc pl-5 space-y-2">
+                                        <li>{DEVICE_SUPPORT_NOTICE.zh.supported}</li>
+                                        <li>{DEVICE_SUPPORT_NOTICE.zh.unsupported}</li>
+                                    </ul>
+                                </section>
                             </>
                         ) : (
                             <>
@@ -149,6 +158,14 @@ export default function TermsPage() {
                                 <section>
                                     <h3 className="text-xl font-semibold text-heading mb-3">10. Contact Information</h3>
                                     <p>If you have any questions about these Terms of Service, please contact us at: <a href="mailto:haitaopan@xworktech.com" className="text-primary hover:underline">haitaopan@xworktech.com</a></p>
+                                </section>
+
+                                <section>
+                                    <h3 className="text-xl font-semibold text-heading mb-3">11. {DEVICE_SUPPORT_NOTICE.en.title}</h3>
+                                    <ul className="list-disc pl-5 space-y-2">
+                                        <li>{DEVICE_SUPPORT_NOTICE.en.supported}</li>
+                                        <li>{DEVICE_SUPPORT_NOTICE.en.unsupported}</li>
+                                    </ul>
                                 </section>
                             </>
                         )}

@@ -35,6 +35,7 @@ import BoundaryLink from "@/components/common/BoundaryLink";
 import MarketingNav from "@/components/marketing/MarketingNav";
 import { getContentLanguage } from "@server/contentLanguage";
 import XdsSiteFooter from "@/components/xds/XdsSiteFooter";
+import DeviceSupportNotice from "@/modules/compliance/DeviceSupportNotice";
 import {
   getDocCollections,
   getDocPage,
@@ -656,6 +657,9 @@ export default async function SupportPage() {
                 </BoundaryLink>
               </div>
             ))}
+          </div>
+          <div className="xds-mt-24">
+            <DeviceSupportNotice lang={isChinese ? "zh" : "en"} />
           </div>
         </div>
       </section>
