@@ -40,6 +40,7 @@ import { getSubscriptionPurchase } from "@/components/billing/stripe-client";
 import { useXConnectMobile } from "@/lib/use-xconnect-mobile";
 import { XCONNECT_DOWNLOAD, XCONNECT_ORIGIN } from "@/lib/xconnect-site";
 import { formatBytes } from "@lib/format";
+import { isUserCenterFeatureEnabled } from "@lib/featureToggles";
 import { useUserStore } from "@lib/userStore";
 import { useLanguage } from "@i18n/LanguageProvider";
 import { translations } from "@i18n/translations";
@@ -109,6 +110,10 @@ export default function UserCenterAccountRoute() {
 
   const user = useUserStore((state) => state.user);
   const isReadOnlyRole = Boolean(user?.isReadOnly);
+  const showCloudHubTopology = isUserCenterFeatureEnabled(
+    "open_platform",
+    "cloud_hub_topology",
+  );
   const canAccessOperations = resolveAccess(
     user,
     platformOperationsAccessRule,
@@ -518,62 +523,64 @@ export default function UserCenterAccountRoute() {
           </XdsCard>
         </section>
 
-        {/* ── Cloud hub 全球算力网格 ── */}
-        <section className="xds-grid" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
-          <XdsCard className="overflow-hidden border border-slate-200/80 dark:border-slate-800 bg-gradient-to-r from-blue-50/40 via-white to-indigo-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-slate-850">
-            <XdsCardHead
-              title={
-                <div className="flex items-center gap-2">
-                  <Globe className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                  <span>{cloudHubCopy[language].computeTopology}</span>
-                  <XdsBadge tone="success">{zh ? "48+ PoPs 已联通" : "48+ PoPs Connected"}</XdsBadge>
+        {/* ── Cloud hub 全球算力网格（默认关闭特性） ── */}
+        {showCloudHubTopology ? (
+          <section className="xds-grid" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
+            <XdsCard className="overflow-hidden border border-slate-200/80 dark:border-slate-800 bg-gradient-to-r from-blue-50/40 via-white to-indigo-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-slate-850">
+              <XdsCardHead
+                title={
+                  <div className="flex items-center gap-2">
+                    <Globe className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                    <span>{cloudHubCopy[language].computeTopology}</span>
+                    <XdsBadge tone="success">{zh ? "48+ PoPs 已联通" : "48+ PoPs Connected"}</XdsBadge>
+                  </div>
+                }
+                actions={
+                  <div className="flex items-center gap-2">
+                    <BoundaryLink
+                      href="/panel/cloud-hub"
+                      className="xds-btn xds-btn-primary xds-btn-sm inline-flex items-center gap-1.5"
+                    >
+                      <Network className="h-3.5 w-3.5" />
+                      <span>{zh ? "控制台拓扑" : "Console Topology"}</span>
+                    </BoundaryLink>
+                    <BoundaryLink
+                      href="/products/cloud-hub"
+                      className="xds-btn xds-btn-secondary xds-btn-sm inline-flex items-center gap-1.5"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>{zh ? "产品全景页" : "Product Showcase"}</span>
+                    </BoundaryLink>
+                  </div>
+                }
+              />
+              <XdsCardBody>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-850/70 p-3.5">
+                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{zh ? "核心 PoP 节点" : "Core PoPs"}</div>
+                    <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">48+ 节点</div>
+                    <div className="mt-0.5 text-xs text-slate-500">亚太 (18) · 欧洲 (15) · 美洲 (15)</div>
+                  </div>
+                  <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-850/70 p-3.5">
+                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{zh ? "算力规格池" : "Compute Pool"}</div>
+                    <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">512+ vCPU</div>
+                    <div className="mt-0.5 text-xs text-slate-500">AMD EPYC · Ampere ARM64</div>
+                  </div>
+                  <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-850/70 p-3.5">
+                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{zh ? "AI 加速卡" : "AI Acceleration"}</div>
+                    <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">H100 / Ada / A100</div>
+                    <div className="mt-0.5 text-xs text-slate-500">Tensor Core · vLLM / Ollama</div>
+                  </div>
+                  <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-850/70 p-3.5">
+                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{zh ? "多云 VPS 矩阵" : "VPS Matrix"}</div>
+                    <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">5 大主流厂商</div>
+                    <div className="mt-0.5 text-xs text-slate-500">Vultr · Linode · Hetzner · Contabo · UCloud</div>
+                  </div>
                 </div>
-              }
-              actions={
-                <div className="flex items-center gap-2">
-                  <BoundaryLink
-                    href="/panel/cloud-hub"
-                    className="xds-btn xds-btn-primary xds-btn-sm inline-flex items-center gap-1.5"
-                  >
-                    <Network className="h-3.5 w-3.5" />
-                    <span>{zh ? "控制台拓扑" : "Console Topology"}</span>
-                  </BoundaryLink>
-                  <BoundaryLink
-                    href="/products/cloud-hub"
-                    className="xds-btn xds-btn-secondary xds-btn-sm inline-flex items-center gap-1.5"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    <span>{zh ? "产品全景页" : "Product Showcase"}</span>
-                  </BoundaryLink>
-                </div>
-              }
-            />
-            <XdsCardBody>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-850/70 p-3.5">
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{zh ? "核心 PoP 节点" : "Core PoPs"}</div>
-                  <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">48+ 节点</div>
-                  <div className="mt-0.5 text-xs text-slate-500">亚太 (18) · 欧洲 (15) · 美洲 (15)</div>
-                </div>
-                <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-850/70 p-3.5">
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{zh ? "算力规格池" : "Compute Pool"}</div>
-                  <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">512+ vCPU</div>
-                  <div className="mt-0.5 text-xs text-slate-500">AMD EPYC · Ampere ARM64</div>
-                </div>
-                <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-850/70 p-3.5">
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{zh ? "AI 加速卡" : "AI Acceleration"}</div>
-                  <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">H100 / Ada / A100</div>
-                  <div className="mt-0.5 text-xs text-slate-500">Tensor Core · vLLM / Ollama</div>
-                </div>
-                <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-850/70 p-3.5">
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{zh ? "多云 VPS 矩阵" : "VPS Matrix"}</div>
-                  <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">5 大主流厂商</div>
-                  <div className="mt-0.5 text-xs text-slate-500">Vultr · Linode · Hetzner · Contabo · UCloud</div>
-                </div>
-              </div>
-            </XdsCardBody>
-          </XdsCard>
-        </section>
+              </XdsCardBody>
+            </XdsCard>
+          </section>
+        ) : null}
 
         {isReadOnlyRole ? (
           <VlessConnectionCard proxyUuid={proxyUuid} nodes={nodeList} zh={zh} />
