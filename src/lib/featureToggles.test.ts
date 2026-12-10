@@ -47,4 +47,9 @@ describe('featureToggles - Environment and Channel Policy', () => {
     expect(isUserCenterFeatureEnabled('xconnect', 'api', 'uat')).toBe(true)
     expect(isUserCenterFeatureEnabled('xconnect', 'api', 'prod')).toBe(true)
   })
+
+  it('userCenter cloud_hub_topology is disabled by default in both UAT and PROD', () => {
+    expect(isUserCenterFeatureEnabled('open_platform', 'cloud_hub_topology', 'uat')).toBe(false)
+    expect(isUserCenterFeatureEnabled('open_platform', 'cloud_hub_topology', 'prod')).toBe(false)
+  })
 })

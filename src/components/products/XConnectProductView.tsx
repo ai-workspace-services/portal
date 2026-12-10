@@ -13,6 +13,7 @@ import {
   UserRound,
 } from "lucide-react";
 import BoundaryLink from "@/components/common/BoundaryLink";
+import Footer from "@/components/Footer";
 import LanguageToggle from "@/components/LanguageToggle";
 import { Github } from "@/components/icons/brand";
 import { useLanguage } from "@/i18n/LanguageProvider";
@@ -22,7 +23,6 @@ import ReferralPromoSection from "@/components/referrals/ReferralPromoSection";
 import type { ReferralContent } from "@/lib/referral-content";
 
 import { XCONNECT_HOST, XCONNECT_ORIGIN } from "@/lib/xconnect-site";
-import { getComplianceLinks, getXConnectEntryLinks } from "@/modules/compliance/links";
 import { useUserStore } from "@/lib/userStore";
 import { useXConnectMobile } from "@/lib/use-xconnect-mobile";
 
@@ -299,41 +299,7 @@ export default function XConnectProductView({
           <ReferralPromoSection content={referralContent} compact />
         ) : null}
       </main>
-      <footer className={styles.footer}>
-        <div>
-          <BoundaryLink href="/products/xconnect" className={styles.brand}>
-            <Image
-              src="/marketing/xconnect/brand-mark.png"
-              alt=""
-              width={32}
-              height={32}
-            />
-            {c.hero.title}
-          </BoundaryLink>
-          <p>{c.navigation.copyright}</p>
-        </div>
-        <nav aria-label={c.navigation.label}>
-          {(() => {
-            const lang = language === "zh" ? "zh" : "en";
-            const seen = new Set<string>();
-            const footerLinks = [
-              ...c.navigation.links,
-              ...getXConnectEntryLinks(lang),
-              ...getComplianceLinks(lang),
-            ].filter((link) => {
-              if (seen.has(link.href)) return false;
-              seen.add(link.href);
-              return true;
-            });
-            return footerLinks.map((link) => (
-              <BoundaryLink key={link.href} href={link.href}>
-                {link.label}
-              </BoundaryLink>
-            ));
-          })()}
-        </nav>
-        <LanguageToggle size="sm" />
-      </footer>
+      <Footer brand="XConnect" />
     </div>
   );
 }
