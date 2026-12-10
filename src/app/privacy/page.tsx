@@ -80,6 +80,15 @@ const enContent: PolicyContent = {
       ]
     },
     {
+      title: "5a. XConnect Network Tunnel & Transient Traffic",
+      body: ["When you use XConnect encrypted tunnel features (including macOS/iOS NEPacketTunnelProvider and desktop/mobile tunnel drivers):"],
+      bullets: [
+        "Transient Traffic Only: Network packets are encrypted and forwarded transiently; we do not inspect, log, or store browsing history, destination URLs, DNS query payloads, or packet contents.",
+        "Local Client State: Connection status, session duration, real-time throughput, latency, and imported profiles are processed and stored locally on your device.",
+        "Optional Account Sync: If you sign in to sync nodes or check subscription quotas, only account identifiers, device enrollment metadata, and aggregate quota usage are processed on first-party servers. We never sell or share VPN traffic with advertisers or data brokers."
+      ]
+    },
+    {
       title: "6. Third-party Services",
       body: ["We do not sell your personal data. We may share necessary data with third parties exclusively for providing our services:"],
       bullets: [
@@ -175,6 +184,15 @@ const zhContent: PolicyContent = {
         "我们使用安全的第三方支付处理商来处理交易。",
         "我们不直接存储或处理完整的信用卡号或支付验证数据。",
         "我们保留账单和订阅状态数据，以用于会计和提供服务。"
+      ]
+    },
+    {
+      title: "5a. XConnect 网络隧道与瞬时转发声明",
+      body: ["当您使用 XConnect 加密隧道功能（包括 macOS/iOS NEPacketTunnelProvider 及桌面/移动端隧道驱动）时："],
+      bullets: [
+        "仅瞬时转发（Transient Only）：网络数据包仅作加密瞬时转发，我们不检查、不记录、不存储您的浏览历史、访问 URL、DNS 查询内容或数据包载荷。",
+        "本地客户端状态：连接状态、连接时长、实时速率、延迟与导入配置仅在您的设备本地处理和存储。",
+        "可选账号同步：仅当您登录同步节点配置或查询订阅配额时，第一方服务端才处理必要的账号标识、设备授权元数据与汇总流量配额；我们绝不向任何广告商或数据中介出售或共享网络流量。"
       ]
     },
     {

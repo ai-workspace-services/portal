@@ -5,6 +5,7 @@ import BoundaryLink from "@/components/common/BoundaryLink";
 import AiResourceLinks from "@/components/marketing/AiResourceLinks";
 import { useLanguage } from "../i18n/LanguageProvider";
 import { COMPANY_GITHUB_URL, COMPANY_LEGAL_NAME } from "@/lib/company";
+import { getComplianceLinks } from "@/modules/compliance/links";
 
 import { useThemeStore } from "@components/theme";
 import { useViewStore } from "./theme/viewStore";
@@ -60,16 +61,12 @@ export default function Footer() {
       className={`mt-8 flex flex-col items-center justify-center gap-3 rounded-[8px] border px-5 py-4 text-caption ${footerClassName}`}
     >
       <div className="flex w-full flex-col items-center gap-4 sm:flex-row sm:justify-between">
-        <div className="flex gap-4 order-2 sm:order-1">
-          <BoundaryLink href="/terms" className={linkClassName}>
-            {isChinese ? "服务条款" : "Terms of Service"}
-          </BoundaryLink>
-          <BoundaryLink href="/privacy" className={linkClassName}>
-            {isChinese ? "隐私政策" : "Privacy Policy"}
-          </BoundaryLink>
-          <BoundaryLink href="/contact" className={linkClassName}>
-            {isChinese ? "联系我们" : "Contact Us"}
-          </BoundaryLink>
+        <div className="flex flex-wrap items-center justify-center gap-4 order-2 sm:order-1">
+          {getComplianceLinks(isChinese ? "zh" : "en").map((link) => (
+            <BoundaryLink key={link.href} href={link.href} className={linkClassName}>
+              {link.label}
+            </BoundaryLink>
+          ))}
         </div>
 
         <div className="flex items-center justify-center gap-3 order-1 sm:order-2">
