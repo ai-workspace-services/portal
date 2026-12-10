@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ACCOUNT_DELETION_COPY } from "./accountDeletionContent";
+import { DEVICE_SUPPORT_NOTICE } from "./deviceSupport";
 import { getComplianceLinks, getXConnectEntryLinks } from "./links";
 
 describe("compliance module", () => {
@@ -38,5 +39,14 @@ describe("compliance module", () => {
       expect(text).toContain("support@xworktech.com");
       expect(copy.sections.length).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it("declares supported mainstream OSes and unsupported HarmonyOS in zh and en", () => {
+    expect(DEVICE_SUPPORT_NOTICE.zh.supported).toContain("macOS");
+    expect(DEVICE_SUPPORT_NOTICE.zh.supported).toContain("Android");
+    expect(DEVICE_SUPPORT_NOTICE.zh.unsupported).toContain("华为鸿蒙系统");
+    expect(DEVICE_SUPPORT_NOTICE.en.supported).toContain("macOS");
+    expect(DEVICE_SUPPORT_NOTICE.en.supported).toContain("Android");
+    expect(DEVICE_SUPPORT_NOTICE.en.unsupported).toContain("HarmonyOS");
   });
 });

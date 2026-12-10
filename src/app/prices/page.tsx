@@ -8,6 +8,7 @@ import CheckoutStatusBanner from "@components/billing/CheckoutStatusBanner";
 import { startStripeCheckout } from "@components/billing/stripe-client";
 import Footer from "../../components/Footer";
 import MarketingNav from "@/components/marketing/MarketingNav";
+import DeviceSupportNotice from "@/modules/compliance/DeviceSupportNotice";
 import { useLanguage } from "../../i18n/LanguageProvider";
 import {
   catalogWithFamilyDefaults,
@@ -296,6 +297,10 @@ export default function PricesPage() {
 
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {cards.map(renderPricingCard)}
+          </div>
+
+          <div className="mx-auto mt-10 max-w-4xl">
+            <DeviceSupportNotice lang={isChinese ? "zh" : "en"} />
           </div>
 
           <div className="mt-20 max-w-4xl mx-auto text-center space-y-8">
