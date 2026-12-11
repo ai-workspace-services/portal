@@ -31,12 +31,27 @@ describe("compliance module", () => {
     ]);
   });
 
-  it("includes self-service, in-app, and support email deletion paths", () => {
+  it("provides out-of-app email deletion without misleading /panel/account or unverified SLAs", () => {
     for (const lang of ["zh", "en"] as const) {
       const copy = ACCOUNT_DELETION_COPY[lang];
       const text = JSON.stringify(copy);
-      expect(text).toContain("/panel/account");
+      expect(text).not.toContain("/panel/account");
+      expect(text).not.toContain("7 个工作日");
+      expect(text).not.toContain("7 business days");
+      expect(text).not.toContain("30 天");
+      expect(text).not.toContain("30 days");
+      expect(copy.primaryCta.href).toBe(
+        "mailto:support@xworktech.com?subject=Account%20Deletion%20Request",
+      );
+      expect(copy.emailHref).toBe(
+        "mailto:support@xworktech.com?subject=Account%20Deletion%20Request",
+      );
       expect(text).toContain("support@xworktech.com");
+      expect(text).toContain("Account Deletion Request");
+      expect(text).toContain("XConnect");
+      expect(text).toContain("XWork Technologies LLC");
+      expect(copy.requestCard.steps.length).toBeGreaterThanOrEqual(3);
+      expect(copy.requestCard.securityNote).toMatch(/password|密码/);
       expect(copy.sections.length).toBeGreaterThanOrEqual(3);
     }
   });

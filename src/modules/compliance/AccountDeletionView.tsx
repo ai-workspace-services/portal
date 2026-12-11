@@ -32,12 +32,12 @@ export default function AccountDeletionView() {
             </h1>
             <p className="text-base leading-7 text-text-muted">{copy.subtitle}</p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <BoundaryLink
+              <a
                 href={copy.primaryCta.href}
                 className="inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
               >
                 {copy.primaryCta.label}
-              </BoundaryLink>
+              </a>
               <BoundaryLink
                 href={copy.secondaryCta.href}
                 className="inline-flex items-center rounded-lg border border-surface-border bg-surface px-4 py-2 text-sm font-medium text-heading transition hover:border-primary/50"
@@ -47,6 +47,56 @@ export default function AccountDeletionView() {
               <span className="text-xs text-text-muted">{copy.updated}</span>
             </div>
           </div>
+
+          <section className="rounded-2xl border border-primary/30 bg-surface p-6 space-y-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl font-semibold text-heading">
+                {copy.requestCard.title}
+              </h2>
+              <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                {copy.requestCard.badge}
+              </span>
+            </div>
+            <p className="leading-7 text-text-muted">
+              {copy.requestCard.description}
+            </p>
+            <div className="grid gap-3 rounded-xl border border-surface-border bg-background/60 p-4 sm:grid-cols-2">
+              <div className="space-y-1">
+                <p className="text-xs font-medium uppercase tracking-wider text-text-muted">
+                  {copy.requestCard.emailLabel}
+                </p>
+                <a
+                  href={copy.emailHref}
+                  className="text-sm font-semibold text-primary underline break-all"
+                >
+                  {copy.emailAddress}
+                </a>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs font-medium uppercase tracking-wider text-text-muted">
+                  {copy.requestCard.subjectLabel}
+                </p>
+                <p className="text-sm font-mono font-medium text-heading">
+                  {copy.emailSubject}
+                </p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-heading">
+                {copy.requestCard.stepsTitle}
+              </h3>
+              <ol className="list-decimal space-y-2 pl-5 text-text-muted">
+                {copy.requestCard.steps.map((step) => (
+                  <li key={step} className="leading-7">
+                    {step}
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm font-medium text-heading">
+              {copy.requestCard.securityNote}
+            </p>
+          </section>
 
           <div className="space-y-6">
             {copy.sections.map((section) => (
