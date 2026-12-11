@@ -13,6 +13,7 @@ import {
   UserRound,
 } from "lucide-react";
 import BoundaryLink from "@/components/common/BoundaryLink";
+import Footer from "@/components/Footer";
 import LanguageToggle from "@/components/LanguageToggle";
 import { Github } from "@/components/icons/brand";
 import { useLanguage } from "@/i18n/LanguageProvider";
@@ -298,28 +299,7 @@ export default function XConnectProductView({
           <ReferralPromoSection content={referralContent} compact />
         ) : null}
       </main>
-      <footer className={styles.footer}>
-        <div>
-          <BoundaryLink href="/products/xconnect" className={styles.brand}>
-            <Image
-              src="/marketing/xconnect/brand-mark.png"
-              alt=""
-              width={32}
-              height={32}
-            />
-            {c.hero.title}
-          </BoundaryLink>
-          <p>{c.navigation.copyright}</p>
-        </div>
-        <nav aria-label={c.navigation.label}>
-          {c.navigation.links.map((link) => (
-            <BoundaryLink key={link.href} href={link.href}>
-              {link.label}
-            </BoundaryLink>
-          ))}
-        </nav>
-        <LanguageToggle size="sm" />
-      </footer>
+      <Footer brand="XConnect" />
     </div>
   );
 }

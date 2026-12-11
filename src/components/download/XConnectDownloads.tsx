@@ -92,6 +92,16 @@ export default function XConnectDownloads({
       badge.platform === "android"
         ? product.stores?.android?.find((item) => item.id === "google-play-testing")
         : undefined;
+    const iosTesting =
+      badge.platform === "ios"
+        ? product.stores?.ios?.find((item) => item.id === "testflight")
+        : undefined;
+    const windowsTesting =
+      badge.platform === "windows"
+        ? product.stores?.windows?.find(
+            (item) => item.id === "microsoft-store-testing",
+          )
+        : undefined;
     const macStore =
       badge.platform === "ios"
         ? product.stores?.macos?.find((item) => item.id === "mac-app-store")
@@ -110,6 +120,17 @@ export default function XConnectDownloads({
           : []),
         ...(canOpenStore(androidTesting)
           ? [{ href: androidTesting.url, devices: zh ? "加入测试" : "Join testing" }]
+          : []),
+        ...(canOpenStore(iosTesting)
+          ? [{ href: iosTesting.url, devices: zh ? "加入测试" : "Join testing" }]
+          : []),
+        ...(canOpenStore(windowsTesting)
+          ? [
+              {
+                href: windowsTesting.url,
+                devices: zh ? "加入测试" : "Join testing",
+              },
+            ]
           : []),
         ...(canOpenStore(macStore)
           ? [{ href: macStore.url, devices: "Mac" }]
@@ -254,7 +275,7 @@ export default function XConnectDownloads({
           </h2>
           <nav
             aria-label={zh ? "下载镜像" : "Download mirrors"}
-            className="flex flex-wrap gap-2"
+            className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap"
           >
             {(["cn", "global"] as const).map((mirrorRegion) => (
               <Link
@@ -269,7 +290,7 @@ export default function XConnectDownloads({
                 }}
                 scroll={false}
                 aria-current={region === mirrorRegion ? "true" : undefined}
-                className={`rounded-md border border-[color:var(--color-surface-border)] px-3 py-2 text-sm font-medium hover:text-primary ${region === mirrorRegion ? "bg-primary/10 text-primary" : "text-text-muted"}`}
+                className={`inline-flex min-h-[44px] items-center justify-center rounded-md border border-[color:var(--color-surface-border)] px-3 py-2 text-center text-sm font-medium hover:text-primary sm:min-h-0 ${region === mirrorRegion ? "bg-primary/10 text-primary" : "text-text-muted"}`}
               >
                 {mirrorRegion === "cn"
                   ? zh
@@ -283,9 +304,9 @@ export default function XConnectDownloads({
           </nav>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full table-fixed border-collapse text-left text-sm text-heading sm:text-base">
+          <table className="block w-full border-collapse text-left text-sm text-heading sm:table sm:table-fixed sm:text-base">
             <caption className="sr-only">XConnect APP</caption>
-            <thead className="bg-surface-muted text-center">
+            <thead className="hidden bg-surface-muted text-center sm:table-header-group">
               <tr>
                 <th scope="col" className={`${cellClassName} w-[27%]`}>
                   {zh ? "平台" : "Platform"}
@@ -298,21 +319,22 @@ export default function XConnectDownloads({
                 </th>
               </tr>
             </thead>
-            <tbody className="bg-surface">
+            <tbody className="block space-y-3 sm:table-row-group sm:space-y-0 sm:bg-surface">
               {rows.map(({ id, label, architecture, links }) => (
-                <tr key={id}>
+                <tr
+                  key={id}
+                  className="block rounded-xl border border-[color:var(--color-surface-border)] bg-surface p-3 sm:table-row sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
+                >
                   <th
                     scope="row"
-                    className={`${cellClassName} break-words font-medium`}
+                    className="block break-words pb-1 text-base font-semibold sm:table-cell sm:border sm:border-[color:var(--color-surface-border)] sm:px-5 sm:py-4 sm:text-base sm:font-medium"
                   >
                     {label}
                   </th>
-                  <td
-                    className={`${cellClassName} break-words text-text-muted`}
-                  >
+                  <td className="block break-words pb-2 font-mono text-xs text-text-muted sm:table-cell sm:border sm:border-[color:var(--color-surface-border)] sm:px-5 sm:py-4 sm:font-sans sm:text-base">
                     {architecture}
                   </td>
-                  <td className={cellClassName}>
+                  <td className="block pt-1 sm:table-cell sm:border sm:border-[color:var(--color-surface-border)] sm:px-5 sm:py-4 sm:pt-4">
                     <ul className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       {links.map(({ label, href, fallbackLabel }) => (
                         <li key={href}>

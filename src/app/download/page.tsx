@@ -11,6 +11,7 @@ import { notFound } from "next/navigation";
 import DownloadCatalog from "@/components/download/DownloadCatalog";
 import XConnectDownloads from "@/components/download/XConnectDownloads";
 import { PublicPageShell } from "@/components/public/PublicPageShell";
+import DeviceSupportNotice from "@/modules/compliance/DeviceSupportNotice";
 import { getDownloadListings } from "@/lib/download/dl-index-data-artifacts";
 import { getOfflinePackageListings } from "@/lib/download/dl-index-data-offline-package";
 import {
@@ -145,6 +146,9 @@ export default async function DownloadHome({
           initialTrack={initialTrack}
         />
       )}
+      <div className="mx-auto max-w-6xl px-4 pb-10 sm:px-6 lg:px-8">
+        <DeviceSupportNotice />
+      </div>
     </PublicPageShell>
   );
 }

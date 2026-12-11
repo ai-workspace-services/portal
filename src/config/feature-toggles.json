@@ -62,6 +62,7 @@
         "enabled": true,
         "features": {
           "cloud_iac": { "name": "云基础设施蓝图编排", "enabled": true, "channel": "develop" },
+          "cloud_hub_topology": { "name": "Cloud hub 全球算力拓扑", "enabled": false, "channel": "develop" },
           "ldp": { "name": "低时延身份平面", "enabled": false, "channel": "develop" },
           "management": { "name": "管理面与权限矩阵", "enabled": true, "channel": "stable" },
           "ops": { "name": "运营工作台与审计", "enabled": true, "channel": "develop" },

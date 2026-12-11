@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   ChevronDown,
@@ -30,6 +31,8 @@ type UserManagementWorkspaceProps = {
   pendingUserIds?: Set<string>;
   pendingGroupIds?: Set<string>;
   groupError?: string;
+  canReadAudit?: boolean;
+  onManageGroups?: (userId: string) => void;
   onGroupsChange?: (userId: string, groups: string[]) => void;
   onRoleChange?: (userId: string, role: string) => void;
   pendingAccessIds?: Set<string>;
@@ -105,6 +108,8 @@ export default function UserManagementWorkspace({
   pendingUserIds,
   pendingGroupIds,
   groupError,
+  canReadAudit,
+  onManageGroups,
   onGroupsChange,
   onRoleChange,
   pendingAccessIds,
@@ -526,22 +531,12 @@ export default function UserManagementWorkspace({
                           <button
                             type="button"
                             disabled={pendingGroupIds?.has(selectedUser.id)}
-                            onClick={() => {
-                              if (
-                                window.confirm(
-                                  `移除 ${selectedUser.email} 的只读分组？`,
-                                )
-                              ) {
-                                onGroupsChange(
-                                  selectedUser.id,
-                                  (selectedUser.groups ?? []).filter(
-                                    (group) =>
-                                      group.trim().toLowerCase() !==
-                                      "readonly role",
-                                  ),
-                                );
-                              }
-                            }}
+                            onClick={() => onGroupsChange(
+                              selectedUser.id,
+                              (selectedUser.groups ?? []).filter(
+                                (group) => group.trim().toLowerCase() !== "readonly role",
+                              ),
+                            )}
                             className="rounded-md border border-[color:var(--color-primary-border)] px-2 py-0.5 text-xs text-[var(--color-primary)] disabled:opacity-50"
                           >
                             移除只读分组
@@ -582,6 +577,10 @@ export default function UserManagementWorkspace({
                     <h3 className="mb-3 font-semibold text-[var(--color-heading)]">
                       快捷操作
                     </h3>
+                    {canReadAudit ? <Link href={`/panel/ops/audit?target=${encodeURIComponent(selectedUser.id)}`}
+                      className="mb-3 inline-block text-xs text-[var(--color-primary)]">
+                      查看操作审计
+                    </Link> : null}
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
@@ -661,7 +660,9 @@ export default function UserManagementWorkspace({
                       </button>
                       <button
                         type="button"
-                        className="inline-flex items-center gap-2 rounded-md border border-[color:var(--color-surface-border)] p-2.5 text-left text-sm hover:bg-[var(--color-surface-hover)]"
+                        disabled={!canEditRoles || !onManageGroups}
+                        onClick={() => onManageGroups?.(selectedUser.id)}
+                        className="inline-flex items-center gap-2 rounded-md border border-[color:var(--color-surface-border)] p-2.5 text-left text-sm hover:bg-[var(--color-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Users className="h-4 w-4 text-[var(--color-primary)]" />
                         管理用户组

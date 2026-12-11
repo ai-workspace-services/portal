@@ -4,6 +4,7 @@ import React from "react";
 import MarketingNav from "@/components/marketing/MarketingNav";
 import Footer from "../../components/Footer";
 import { useLanguage } from "../../i18n/LanguageProvider";
+import { DEVICE_SUPPORT_NOTICE } from "@/modules/compliance/deviceSupport";
 
 export default function TermsPage() {
     const { language } = useLanguage();
@@ -58,7 +59,8 @@ export default function TermsPage() {
                                         <li><strong>费用：</strong> 使用特定的高级功能或平台服务可能需要按订阅制付费。</li>
                                         <li><strong>支付：</strong> 订阅通常会在计费周期结束时自动续订，除非您在续订日期前取消。</li>
                                         <li><strong>退款：</strong> 除非法律强制要求，否则已支付的费用通常不可退还。</li>
-                                        <li>通过第三方应用商店购买时，续订、取消及退款按该购买渠道的适用规则办理，并受适用法律规定的消费者权利保护。</li>
+                                        <li><strong>应用商店购买：</strong> 通过 Apple App Store、Google Play 或其他应用商店订阅时，请在原购买商店的账号设置中管理续订或取消，并通过该商店提供的渠道申请退款。退款资格与处理流程以购买渠道的规则及适用法律为准。</li>
+                                        <li><strong>官网订阅：</strong> 通过官网使用 Stripe 付款时，结账页会显示价格、计费周期及续订方式。自动续订的订阅须在下一次扣款前取消，可通过官网账号提供的账单管理入口操作。如无法访问该入口或需要申请退款，请联系我们并提供订单或收据编号。Stripe 处理付款，退款适用购买时披露的条款及适用法律。</li>
                                     </ul>
                                 </section>
 
@@ -85,6 +87,14 @@ export default function TermsPage() {
                                 <section>
                                     <h3 className="text-xl font-semibold text-heading mb-3">10. 联系信息 / Contact Information</h3>
                                     <p>如有关于本服务条款的任何疑问，请联系我们：<a href="mailto:haitaopan@xworktech.com" className="text-primary hover:underline">haitaopan@xworktech.com</a></p>
+                                </section>
+
+                                <section>
+                                    <h3 className="text-xl font-semibold text-heading mb-3">11. {DEVICE_SUPPORT_NOTICE.zh.title}</h3>
+                                    <ul className="list-disc pl-5 space-y-2">
+                                        <li>{DEVICE_SUPPORT_NOTICE.zh.supported}</li>
+                                        <li>{DEVICE_SUPPORT_NOTICE.zh.unsupported}</li>
+                                    </ul>
                                 </section>
                             </>
                         ) : (
@@ -120,7 +130,8 @@ export default function TermsPage() {
                                         <li><strong>Fees:</strong> Access to certain premium features or platform services requires payment on a subscription basis.</li>
                                         <li><strong>Payment:</strong> Subscriptions typically renew automatically at the end of the billing cycle unless you cancel before the renewal date.</li>
                                         <li><strong>Refunds:</strong> Except as required by law, paid fees are generally non-refundable.</li>
-                                        <li>For purchases through a third-party app store, renewals, cancellations, and refunds follow the applicable rules of that purchase channel, subject to consumer rights under applicable law.</li>
+                                        <li><strong>App store purchases:</strong> For subscriptions purchased through Apple App Store, Google Play, or another app store, manage renewal or cancellation in the account settings of the store where you purchased the subscription. Request refunds through that store’s refund channel. Eligibility and processing are subject to that channel’s rules and applicable law.</li>
+                                        <li><strong>Website subscriptions:</strong> When you pay through Stripe on our website, checkout shows the price, billing interval, and renewal terms. To stop an automatically renewing subscription, cancel it before the next charge through the billing management option in your website account. If you cannot access that option or want to request a refund, contact us with your order or receipt number. Stripe processes payments. Refunds are subject to the terms disclosed at purchase and applicable law.</li>
                                     </ul>
                                 </section>
 
@@ -147,6 +158,14 @@ export default function TermsPage() {
                                 <section>
                                     <h3 className="text-xl font-semibold text-heading mb-3">10. Contact Information</h3>
                                     <p>If you have any questions about these Terms of Service, please contact us at: <a href="mailto:haitaopan@xworktech.com" className="text-primary hover:underline">haitaopan@xworktech.com</a></p>
+                                </section>
+
+                                <section>
+                                    <h3 className="text-xl font-semibold text-heading mb-3">11. {DEVICE_SUPPORT_NOTICE.en.title}</h3>
+                                    <ul className="list-disc pl-5 space-y-2">
+                                        <li>{DEVICE_SUPPORT_NOTICE.en.supported}</li>
+                                        <li>{DEVICE_SUPPORT_NOTICE.en.unsupported}</li>
+                                    </ul>
                                 </section>
                             </>
                         )}

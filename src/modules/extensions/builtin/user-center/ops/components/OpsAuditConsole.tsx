@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import useSWR from "swr";
 import {
@@ -91,9 +92,15 @@ function toQuery(filters: Filters) {
 }
 
 export default function OpsAuditConsole() {
-  const [draft, setDraft] = useState<Filters>(initialFilters);
-  const [filters, setFilters] = useState<Filters>(initialFilters);
+  const target = useSearchParams()?.get("target") ?? "";
+  const [draft, setDraft] = useState<Filters>(() => ({ ...initialFilters, target }));
+  const [filters, setFilters] = useState<Filters>(() => ({ ...initialFilters, target }));
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    setDraft({ ...initialFilters, target });
+    setFilters({ ...initialFilters, target });
+    setExpanded(new Set());
+  }, [target]);
   const query = useMemo(() => toQuery(filters), [filters]);
   const auditSWR = useSWR<AuditResponse>(query, fetcher, {
     revalidateOnFocus: false,
@@ -229,7 +236,7 @@ export default function OpsAuditConsole() {
                   <tr><td colSpan={6} className="px-4 py-12 text-center text-sm text-[var(--color-text-subtle)]"><FileClock className="mx-auto mb-2 h-6 w-6" />暂无匹配的审计记录</td></tr>
                 ) : entries.map((entry) => {
                   const isExpanded = expanded.has(entry.uuid);
-                  const target = typeof entry.details?.target_uuid === "string" ? entry.details.target_uuid : "—";
+                  const target = String(entry.details?.target_uuid ?? entry.details?.targetAccountUuid ?? "—");
                   return (
                     <tr key={entry.uuid} className="align-top">
                       <td colSpan={6} className="p-0">

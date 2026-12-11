@@ -189,4 +189,34 @@ describe("SubscriptionStatusCard", () => {
     fireEvent.click(resumeBtn);
     expect(onResume).toHaveBeenCalledWith("sub_canceling_1");
   });
+
+  it("renders paused unknown provenance instead of falling back to normal", () => {
+    render(
+      <SubscriptionStatusCard
+        zh
+        records={[{ id: "sub-1", status: "active" }]}
+        usageSummary={{
+          accountUuid: "account-legacy-paused",
+          totalBytes: 0,
+          usedBytes: 0,
+          usagePercent: 0,
+          planAssignmentStatus: "assigned",
+          networkAccessState: "paused",
+          networkAccessReason: "unknown",
+          currentPlan: {
+            planId: "PLUS-30GB",
+            displayName: "Plus 30GB",
+            packageName: "plus",
+            maxTrafficBytes: 30 * 1024 ** 3,
+            unlimited: false,
+            assigned: true,
+            source: "account_entitlement",
+          },
+        }}
+      />,
+    );
+
+    expect(screen.getByText("已暂停 · 原因未知")).toBeInTheDocument();
+    expect(screen.queryByText("正常")).toBeNull();
+  });
 });

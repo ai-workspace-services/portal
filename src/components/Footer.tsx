@@ -1,161 +1,227 @@
 "use client";
-import { LayoutGrid, LayoutList, Moon, Sun } from "lucide-react";
-import { Github, Linkedin, Twitter } from "@/components/icons/brand";
+
+import { Moon, Sun } from "lucide-react";
+
 import BoundaryLink from "@/components/common/BoundaryLink";
+import { XWorkLogoMark } from "@/components/icons/brand";
+import LanguageToggle from "@/components/LanguageToggle";
 import AiResourceLinks from "@/components/marketing/AiResourceLinks";
-import { useLanguage } from "../i18n/LanguageProvider";
+import { publicDiscovery } from "@/data/content/public-discovery";
+import { useLanguage } from "@/i18n/LanguageProvider";
 import { COMPANY_GITHUB_URL, COMPANY_LEGAL_NAME } from "@/lib/company";
-
 import { useThemeStore } from "@components/theme";
-import { useViewStore } from "./theme/viewStore";
 
-export default function Footer() {
+type FooterColumn = {
+  title: string;
+  items: Array<{ label: string; href: string }>;
+};
+
+export type FooterProps = {
+  brand?: string;
+  catalogMode?: boolean;
+};
+
+const COLUMNS: Record<"zh" | "en", FooterColumn[]> = {
+  zh: [
+    {
+      title: "产品",
+      items: [
+        { label: "XConnect", href: "/products/xconnect" },
+        { label: "XWorkmate", href: "/products/xworkmate" },
+        { label: "AI Workspace", href: "/products/ai-workspace" },
+        { label: "开放平台", href: "/products/open-platform" },
+      ],
+    },
+    {
+      title: "资源",
+      items: [
+        { label: "下载", href: "/download" },
+        { label: "定价", href: "/prices" },
+        { label: "帮助与支持", href: "/support" },
+      ],
+    },
+    {
+      title: "账户",
+      items: [
+        { label: "用户中心", href: "/panel" },
+        { label: "订阅与配额", href: "/panel/subscription" },
+        { label: "账单", href: "/panel/billing" },
+        { label: "安全设置", href: "/panel/account" },
+      ],
+    },
+    {
+      title: "公司与合规",
+      items: [
+        { label: "关于", href: "/about" },
+        { label: "联系我们", href: "/contact" },
+        { label: "隐私政策", href: "/privacy" },
+        { label: "服务条款", href: "/terms" },
+        { label: "账号删除", href: "/account-deletion" },
+      ],
+    },
+  ],
+  en: [
+    {
+      title: "Products",
+      items: [
+        { label: "XConnect", href: "/products/xconnect" },
+        { label: "XWorkmate", href: "/products/xworkmate" },
+        { label: "AI Workspace", href: "/products/ai-workspace" },
+        { label: "Open platform", href: "/products/open-platform" },
+      ],
+    },
+    {
+      title: "Resources",
+      items: [
+        { label: "Download", href: "/download" },
+        { label: "Pricing", href: "/prices" },
+        { label: "Help & support", href: "/support" },
+      ],
+    },
+    {
+      title: "Account",
+      items: [
+        { label: "User center", href: "/panel" },
+        { label: "Subscription", href: "/panel/subscription" },
+        { label: "Billing", href: "/panel/billing" },
+        { label: "Security", href: "/panel/account" },
+      ],
+    },
+    {
+      title: "Company & Legal",
+      items: [
+        { label: "About", href: "/about" },
+        { label: "Contact", href: "/contact" },
+        { label: "Privacy", href: "/privacy" },
+        { label: "Terms", href: "/terms" },
+        { label: "Account Deletion", href: "/account-deletion" },
+      ],
+    },
+  ],
+};
+
+const TAGLINE = {
+  zh: "AI Connectivity · 为 AI Workspace 提供全球连接能力、私有环境穿透与统一的产品入口。",
+  en: "AI connectivity, private-environment tunneling, and one entry point for every AI Workspace product.",
+};
+
+export default function Footer({
+  brand = "XWorkmate",
+  catalogMode = false,
+}: FooterProps) {
   const isDark = useThemeStore((state) => state.isDark);
   const toggleTheme = useThemeStore((state) => state.toggleTheme);
-  const { view, setView } = useViewStore();
   const { language } = useLanguage();
-  const isChinese = language === "zh";
+  const lang = language === "en" ? "en" : "zh";
+  const toggleLabel =
+    lang === "zh"
+      ? isDark
+        ? "切换为浅色主题"
+        : "切换为深色主题"
+      : isDark
+        ? "Switch to light theme"
+        : "Switch to dark theme";
 
-  const socials = [
-    {
-      label: "GitHub",
-      icon: Github,
-      href: COMPANY_GITHUB_URL,
-    },
-    { label: "X", icon: Twitter, href: "https://x.com/manbuzhe2026" },
-    {
-      label: "Linkedin",
-      icon: Linkedin,
-      href: "https://www.linkedin.com/in/haitaopan/",
-    },
-  ];
-
-  const toggleLabel = isDark ? "切换为浅色主题" : "切换为深色主题";
-  const viewToggleLabel =
-    view === "classic" ? "Switch to Material View" : "Switch to Classic View";
-
-  const handleViewToggle = () => {
-    setView(view === "classic" ? "material" : "classic");
-  };
-
-  const footerClassName = isDark
-    ? "border-[color:var(--color-surface-border)] bg-[linear-gradient(135deg,rgba(23,28,40,0.96),rgba(30,36,51,0.94))] text-[var(--color-text-muted)] shadow-[var(--shadow-md)] dark:bg-[linear-gradient(135deg,var(--color-surface-elevated),var(--color-surface-muted))]"
-    : "border-[color:var(--color-surface-border)] bg-[linear-gradient(135deg,rgba(255,255,255,0.96),rgba(242,245,248,0.95))] text-[var(--color-text-muted)] shadow-[var(--shadow-md)]";
-  const linkClassName = isDark
-    ? "transition-colors hover:text-white"
-    : "transition-colors hover:text-slate-950";
-  const iconButtonClassName = isDark
-    ? "border-white/10 bg-white/5 text-white hover:border-indigo-400/50 hover:text-indigo-100"
-    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-950";
-  const controlButtonClassName = isDark
-    ? "border-white/10 bg-white/5 text-white hover:border-indigo-400/50 focus-visible:outline-indigo-500"
-    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 focus-visible:outline-slate-400";
-  const themeIconClassName = isDark ? "text-slate-300" : "text-slate-500";
-  const moonClassName = isDark ? "text-white" : "text-slate-500";
-  const sunClassName = isDark ? "text-slate-500" : "text-amber-500";
-  const thumbClassName = isDark ? "bg-white dark:bg-foreground" : "bg-slate-900";
+  const columns: FooterColumn[] = catalogMode
+    ? [
+        {
+          title: publicDiscovery.overview.productsLabel[lang],
+          items: ["xworkmate", "xconnect", "ai-workspace"].map((slug) => {
+            const product = publicDiscovery.products.find(
+              (item) => item.slug === slug,
+            )!;
+            return { label: product.name[lang], href: `/products/${slug}` };
+          }),
+        },
+        {
+          title: publicDiscovery.overview.solutionLabel[lang],
+          items: publicDiscovery.products
+            .filter((item) => item.kind === "solution")
+            .map((item) => ({
+              label: item.name[lang],
+              href: `/products/${item.slug}`,
+            })),
+        },
+        COLUMNS[lang][1],
+        COLUMNS[lang][3],
+      ]
+    : COLUMNS[lang];
 
   return (
-    <footer
-      className={`mt-8 flex flex-col items-center justify-center gap-3 rounded-[8px] border px-5 py-4 text-caption ${footerClassName}`}
-    >
-      <div className="flex w-full flex-col items-center gap-4 sm:flex-row sm:justify-between">
-        <div className="flex gap-4 order-2 sm:order-1">
-          <BoundaryLink href="/terms" className={linkClassName}>
-            {isChinese ? "服务条款" : "Terms of Service"}
-          </BoundaryLink>
-          <BoundaryLink href="/privacy" className={linkClassName}>
-            {isChinese ? "隐私政策" : "Privacy Policy"}
-          </BoundaryLink>
-          <BoundaryLink href="/contact" className={linkClassName}>
-            {isChinese ? "联系我们" : "Contact Us"}
-          </BoundaryLink>
-        </div>
-
-        <div className="flex items-center justify-center gap-3 order-1 sm:order-2">
-          {socials.map(({ label, icon: Icon, href }) => (
-            <a
-              key={label}
-              href={href}
-              className={`flex h-8 w-8 items-center justify-center rounded-[8px] border transition ${iconButtonClassName}`}
+    <footer className="border-t border-surface-border bg-background/95 text-text-muted">
+      <div className="mx-auto max-w-6xl px-6 py-12">
+        <div className="grid grid-cols-2 gap-8 lg:grid-cols-[1.5fr_repeat(4,minmax(0,1fr))]">
+          <div className="col-span-2 lg:col-span-1">
+            <BoundaryLink
+              href="/"
+              className="inline-flex items-center gap-2.5 text-base font-semibold text-heading transition-colors hover:text-primary"
             >
-              <Icon className="h-4 w-4" aria-hidden />
-              <span className="sr-only">{label}</span>
-            </a>
+              <XWorkLogoMark className="h-6 w-6 shrink-0" aria-hidden="true" />
+              <span>{brand}</span>
+            </BoundaryLink>
+            <p className="mt-3 max-w-[26ch] text-xs leading-6 text-text-muted">
+              {catalogMode
+                ? publicDiscovery.overview.footerTagline[lang]
+                : TAGLINE[lang]}
+            </p>
+          </div>
+
+          {columns.map((column) => (
+            <div key={column.title} className="space-y-3">
+              <h5 className="text-xs font-semibold tracking-wide text-heading">
+                {column.title}
+              </h5>
+              <ul className="space-y-2.5 text-sm">
+                {column.items.map((item) => (
+                  <li key={`${item.href}-${item.label}`}>
+                    <BoundaryLink
+                      href={item.href}
+                      className="text-text-muted transition-colors hover:text-heading"
+                    >
+                      {item.label}
+                    </BoundaryLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
         </div>
-        <div className="flex items-center gap-4 order-3">
-          <button
-            data-testid="view-switcher"
-            type="button"
-            onClick={handleViewToggle}
-            aria-label={viewToggleLabel}
-            title={viewToggleLabel}
-            className={`group flex h-8 w-8 items-center justify-center rounded-[8px] border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${controlButtonClassName}`}
-          >
-            {view === "classic" ? (
-              <LayoutGrid className={`h-4 w-4 ${themeIconClassName}`} aria-hidden />
-            ) : (
-              <LayoutList className={`h-4 w-4 ${themeIconClassName}`} aria-hidden />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-pressed={isDark}
-            aria-label={toggleLabel}
-            title={toggleLabel}
-            className={`group relative flex h-8 w-[4.5rem] items-center rounded-[999px] border px-1.5 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${controlButtonClassName}`}
-          >
-            <span
-              className={`relative z-10 flex w-full items-center justify-between ${themeIconClassName}`}
+
+        <div className="my-8 border-t border-surface-border" />
+
+        <AiResourceLinks language={lang} />
+
+        <div
+          data-testid="company-identity"
+          className="mt-6 flex flex-wrap items-center justify-between gap-4 text-xs text-text-muted"
+        >
+          <span>
+            © {new Date().getFullYear()} {COMPANY_LEGAL_NAME}
+          </span>
+          <div className="flex items-center gap-3">
+            <LanguageToggle size="sm" />
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-pressed={isDark}
+              aria-label={toggleLabel}
+              title={toggleLabel}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-surface-border bg-surface text-text-muted transition-colors hover:text-heading"
             >
-              <Moon
-                className={`h-4 w-4 transition-colors ${moonClassName}`}
-                aria-hidden
-              />
-              <Sun
-                className={`h-4 w-4 transition-colors ${sunClassName}`}
-                aria-hidden
-              />
-            </span>
-            <span
-              aria-hidden
-              className={`absolute inset-y-1 left-1 h-6 w-6 rounded-full shadow-sm transition-transform duration-300 ease-out ${thumbClassName} ${isDark ? "translate-x-0" : "translate-x-10"}`}
-            />
-          </button>
+              {isDark ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+            <a
+              href={COMPANY_GITHUB_URL}
+              className="transition-colors hover:text-heading"
+            >
+              GitHub
+            </a>
+          </div>
         </div>
-      </div>
-      <AiResourceLinks language={language} />
-      <div
-        data-testid="company-identity"
-        className="flex w-full flex-col items-center gap-2 border-t border-[color:var(--color-surface-border)] pt-3 sm:flex-row sm:justify-between"
-      >
-        <p>
-          {isChinese ? "由 " : "Built by "}
-          <BoundaryLink
-            href="/about"
-            className={`font-semibold ${linkClassName}`}
-          >
-            {COMPANY_LEGAL_NAME}
-          </BoundaryLink>
-          {isChinese ? " 开发与运营" : ""}
-          {" · "}
-          <BoundaryLink href="/about" className={linkClassName}>
-            {isChinese ? "关于我们" : "About"}
-          </BoundaryLink>
-          {" · "}
-          <BoundaryLink href="/contact" className={linkClassName}>
-            {isChinese ? "联系我们" : "Contact"}
-          </BoundaryLink>
-          {" · "}
-          <a href={COMPANY_GITHUB_URL} className={linkClassName}>
-            GitHub
-          </a>
-        </p>
-        <p>
-          © {new Date().getFullYear()} {COMPANY_LEGAL_NAME}
-        </p>
       </div>
     </footer>
   );

@@ -342,8 +342,9 @@ function compareViews(
 export function viewToSheetRow(
   view: NormalizedSubscriptionView,
   headers: string[] = [...CANONICAL_SHEET_HEADERS],
+  existingRow?: string[],
 ): string[] {
-  return headers.map((header, idx) => {
+  const mapped = headers.map((header, idx) => {
     const h = header.trim().toLowerCase();
     if (h === "邮箱" || h === "email") return view.email;
     if (h === "用户名" || h === "username") return view.username;
@@ -374,7 +375,10 @@ export function viewToSheetRow(
     if (h === "年配额" || h === "annual quota" || h === "annual_quota_bytes") {
       return formatQuotaCellBytes(view.annualQuotaBytes);
     }
-    if (h === "费用" || h === "fee" || h === "fee_minor") {
+    if (h === "fee_minor") {
+      return String(view.feeMinor || 0);
+    }
+    if (h === "费用" || h === "fee") {
       return formatFeeCellMinor(view.feeMinor);
     }
     if (h === "付费状态" || h === "paid status" || h === "payment_status") {
@@ -383,8 +387,18 @@ export function viewToSheetRow(
     if (h === "备注" || h === "note") {
       return view.note;
     }
-    return "";
+    return existingRow?.[idx] ?? "";
   });
+
+  if (existingRow && existingRow.length > headers.length) {
+    return [...mapped, ...existingRow.slice(headers.length)];
+  }
+  return mapped;
+}
+
+function padRowToWidth(row: string[], width: number): string[] {
+  if (row.length >= width) return [...row];
+  return [...row, ...new Array<string>(width - row.length).fill("")];
 }
 
 export function computeBidirectionalDiff(params: {
@@ -534,14 +548,14 @@ export function buildMergedPushMatrix(params: {
     const parsed = parseSheetRow(existingRow, activeHeaders);
     const email =
       parsed?.email || unescapeFormulaCell(existingRow[emailCol]).toLowerCase();
-    if (!email) return existingRow;
+    if (!email) return padRowToWidth(existingRow, activeHeaders.length);
 
     const systemView = systemByEmail.get(email);
     if (!systemView) {
       if (!allowedSet || !allowedSet.has(email)) {
         preservedUnregisteredCount++;
       }
-      return existingRow;
+      return padRowToWidth(existingRow, activeHeaders.length);
     }
 
     seenEmails.add(email);
@@ -549,12 +563,19 @@ export function buildMergedPushMatrix(params: {
       ...systemView,
       username: systemView.username || parsed?.username || "",
     };
-    const nextRow = viewToSheetRow(mergedView, activeHeaders);
+    const nextRow = viewToSheetRow(mergedView, activeHeaders, existingRow);
     if (parsed && compareViews(parsed, mergedView).length > 0) {
       updatedCount++;
     }
     return nextRow;
   });
+
+  while (
+    nextRows.length > 0 &&
+    nextRows[nextRows.length - 1].every((cell) => cell.trim() === "")
+  ) {
+    nextRows.pop();
+  }
 
   let appendedCount = 0;
   for (const [email, view] of systemByEmail.entries()) {
