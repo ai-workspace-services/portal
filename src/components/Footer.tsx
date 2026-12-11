@@ -101,8 +101,8 @@ const COLUMNS: Record<"zh" | "en", FooterColumn[]> = {
 };
 
 const TAGLINE = {
-  zh: "AI Connectivity · 为 AI Workspace 提供全球连接能力、私有环境穿透与统一的产品入口。",
-  en: "AI connectivity, private-environment tunneling, and one entry point for every AI Workspace product.",
+  zh: "AI 加速 · 开源 AI 加速客户端，支持 Android、iOS、macOS、Windows 和 Linux。",
+  en: "AI acceleration · Open-source AI acceleration client for Android, iOS, macOS, Windows, and Linux.",
 };
 
 export default function Footer({
