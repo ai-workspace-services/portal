@@ -691,6 +691,8 @@ export default function RegisterContent({
       socialHeading={t.social.title}
       socialButtons={socialButtons}
       xconnectAppFlow={fromXConnectApp}
+      authDestination={returnTo}
+      referralCode={referralCode}
       aboveForm={aboveForm}
       switchAction={{
         text: t.loginPrompt.text,

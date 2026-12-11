@@ -1,0 +1,150 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { GET, POST } from "./route";
+
+vi.mock("@/server/serviceConfig", () => ({
+  getAccountServiceApiBaseUrl: () => "http://accounts.internal/api/auth",
+}));
+
+const browserToken = "a".repeat(64);
+const enrollmentToken = "b".repeat(64);
+const origin = "https://xconnect.svc.plus";
+const apiPath = "/api/auth/token/exchange";
+const nextURL = "http://0.0.0.0:3000" + apiPath;
+
+function post(
+  body: Record<string, string>,
+  cookie: string,
+  requestOrigin = origin,
+) {
+  return new NextRequest(nextURL, {
+    method: "POST",
+    headers: {
+      "X-Forwarded-Host": "xconnect.svc.plus",
+      origin: requestOrigin,
+      cookie,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("OAuth on the Portal auth boundary", () => {
+  it.each([
+    ["google", "accounts.google.com"],
+    ["github", "github.com"],
+  ])(
+    "starts %s with the public origin, invitation and return target",
+    async (provider, host) => {
+      const fetching = vi.fn().mockResolvedValue(
+        new Response(null, {
+          status: 307,
+          headers: { location: `https://${host}/authorize?state=test` },
+        }),
+      );
+      vi.stubGlobal("fetch", fetching);
+      const response = await GET(
+        new NextRequest(
+          `${nextURL}?provider=${provider}&ref=refcode2026&return_to=%2Freferrals`,
+          { headers: { "X-Forwarded-Host": "xconnect.svc.plus" } },
+        ),
+      );
+      expect(response.status).toBe(307);
+      expect(response.headers.get("location")).toBe(
+        `https://${host}/authorize?state=test`,
+      );
+      const [target, options] = fetching.mock.calls[0];
+      expect(target.origin).toBe("http://accounts.internal");
+      expect(target.searchParams.get("frontend_url")).toBe(origin);
+      expect(target.searchParams.get("ref")).toBe("REFCODE2026");
+      expect(target.searchParams.get("return_to")).toBe("/referrals");
+      expect(options.redirect).toBe("manual");
+      expect(response.cookies.get("xc_oauth_browser")).toMatchObject({
+        httpOnly: true,
+        secure: true,
+        path: apiPath,
+        value: options.headers["X-OAuth-Browser-Key"],
+      });
+    },
+  );
+
+  it("stores the enrollment proof in an HttpOnly cookie without making a session", async () => {
+    const fetching = vi.fn().mockResolvedValue(
+      Response.json({
+        requiresEmailBinding: true,
+        enrollmentToken,
+        email: "friend@example.test",
+      }),
+    );
+    vi.stubGlobal("fetch", fetching);
+    const response = await POST(
+      post(
+        { exchangeCode: `bind_web_${"c".repeat(64)}` },
+        `xc_oauth_browser=${browserToken}`,
+      ),
+    );
+    expect(await response.json()).toEqual({
+      requiresEmailBinding: true,
+      email: "friend@example.test",
+      emailSent: false,
+    });
+    expect(response.cookies.has("xc_session")).toBe(false);
+    expect(response.cookies.get("xc_oauth_enrollment")).toMatchObject({
+      value: enrollmentToken,
+      httpOnly: true,
+      secure: true,
+    });
+    expect(fetching.mock.calls[0][1].headers["X-OAuth-Browser-Key"]).toBe(
+      browserToken,
+    );
+  });
+
+  it("uses the cookie proof and creates the session only after confirmation", async () => {
+    const fetching = vi.fn().mockResolvedValue(
+      Response.json({
+        token: "confirmed-session",
+        expires_in: 300,
+        redirectTo: "/referrals",
+      }),
+    );
+    vi.stubGlobal("fetch", fetching);
+    const response = await POST(
+      post(
+        {
+          action: "confirm_email",
+          code: "123456",
+          enrollmentToken: "untrusted",
+          referralCode: "untrusted",
+        },
+        `xc_oauth_enrollment=${enrollmentToken}`,
+      ),
+    );
+    expect(JSON.parse(fetching.mock.calls[0][1].body)).toEqual({
+      action: "confirm_email",
+      code: "123456",
+      enrollment_token: enrollmentToken,
+    });
+    expect(await response.json()).toEqual({
+      success: true,
+      redirectTo: "/referrals",
+    });
+    expect(response.cookies.get("xc_session")?.value).toBe("confirmed-session");
+    expect(response.cookies.get("xc_oauth_enrollment")?.maxAge).toBe(0);
+  });
+
+  it("rejects cross-origin confirmation before fetching Accounts", async () => {
+    const fetching = vi.fn();
+    vi.stubGlobal("fetch", fetching);
+    const response = await POST(
+      post(
+        { action: "confirm_email", code: "123456" },
+        `xc_oauth_enrollment=${enrollmentToken}`,
+        "https://other.example.test",
+      ),
+    );
+    expect(response.status).toBe(403);
+    expect(fetching).not.toHaveBeenCalled();
+  });
+});

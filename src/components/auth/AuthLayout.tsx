@@ -26,6 +26,8 @@ export type AuthLayoutSocialButton = {
 type AlertType = "error" | "success" | "info";
 
 type AuthLayoutProps = {
+  authDestination?: string | null;
+  referralCode?: string | null;
   mode: "login" | "register";
   badge?: string;
   title: string;
@@ -137,12 +139,14 @@ export function AuthLayout({
   bottomNote,
   xconnectAppFlow,
   switchAction,
+  authDestination,
+  referralCode,
 }: AuthLayoutProps) {
   const modeLabel = mode === "login" ? "Account access" : "Create account";
   const AuthLink = xconnectAppFlow ? Link : BoundaryLink;
   const appDestination = xconnectAppFlow
     ? XCONNECT_APP_REGISTRATION_COMPLETE
-    : null;
+    : authDestination;
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-background text-text transition-colors duration-150">
@@ -189,14 +193,14 @@ export function AuthLayout({
             <div className="grid grid-cols-2 gap-2 rounded-[14px] bg-surface-muted/70 p-1">
               <AuthLayoutTab
                 link={AuthLink}
-                href={buildAuthHref("/login", appDestination)}
+                href={buildAuthHref("/login", appDestination, referralCode)}
                 active={mode === "login"}
               >
                 Sign In
               </AuthLayoutTab>
               <AuthLayoutTab
                 link={AuthLink}
-                href={buildAuthHref("/register", appDestination)}
+                href={buildAuthHref("/register", appDestination, referralCode)}
                 active={mode === "register"}
               >
                 Sign Up

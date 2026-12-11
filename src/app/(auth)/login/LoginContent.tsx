@@ -11,10 +11,15 @@ import {
 } from "react";
 import {
   buildAuthHref,
+  buildOAuthHref,
   safeAuthDestination,
   XCONNECT_APP_REGISTRATION_COMPLETE,
 } from "@/lib/auth-navigation";
 import { useReferralAttribution } from "@/state/referral-attribution";
+import OAuthEmailBinding, {
+  exchangeBrowserOAuth,
+  type OAuthEmailBindingInfo,
+} from "@/components/auth/OAuthEmailBinding";
 import BoundaryLink from "@/components/common/BoundaryLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Github } from "@/components/icons/brand";
@@ -94,55 +99,60 @@ export default function LoginContent({
     process.env.NEXT_PUBLIC_LOGIN_URL ||
     `${accountServiceBaseUrl}/api/auth/login`;
 
-  const socialButtonsDisabled = false;
-  const githubAuthUrl = "/api/auth/oauth/login/github";
-  const googleAuthUrl = "/api/auth/oauth/login/google";
+  const githubAuthUrl = buildOAuthHref("github", redirectParam, referralCode);
+  const googleAuthUrl = buildOAuthHref("google", redirectParam, referralCode);
+  const [binding, setBinding] = useState<OAuthEmailBindingInfo | null>(null);
+  const startedExchange = useRef<string | null>(null);
+  const exchangeCode = searchParams.get("exchange_code");
+  const resumeBinding = searchParams.get("bind_email") === "1";
+  const socialButtonsDisabled = Boolean(exchangeCode || resumeBinding);
 
   useEffect(() => {
-    const exchangeCode = searchParams.get("exchange_code");
-
-    if (!exchangeCode) {
-      return;
-    }
-
+    const key = exchangeCode ?? (resumeBinding ? "email_status" : null);
+    if (!key || startedExchange.current === key) return;
+    startedExchange.current = key;
     setIsSubmitting(true);
-    setAlert({
-      type: "success",
-      message: alerts.submit ?? "Authenticating...",
-    });
 
-    const exchangeToken = async () => {
-      try {
-        const response = await fetch("/api/auth/token/exchange", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            exchangeCode,
-          }),
-        });
-
-        if (!response.ok) {
-          throw new Error("Token exchange failed");
+    void exchangeBrowserOAuth(
+      exchangeCode ? { exchangeCode } : { action: "email_status" },
+    )
+      .then((data) => {
+        if (
+          data.requiresEmailBinding === true &&
+          typeof data.email === "string"
+        ) {
+          startedExchange.current = "email_status";
+          setBinding({ email: data.email, emailSent: data.emailSent === true });
+          const bindUrl = new URL(
+            buildAuthHref("/login", redirectParam),
+            window.location.origin,
+          );
+          bindUrl.searchParams.set("bind_email", "1");
+          window.history.replaceState(
+            null,
+            "",
+            bindUrl.pathname + bindUrl.search,
+          );
+          return;
         }
-
-        const target =
-          redirectParam &&
-          redirectParam.startsWith("/") &&
-          !redirectParam.startsWith("//")
-            ? redirectParam
-            : "/panel";
-        window.location.assign(target);
-      } catch (error) {
-        console.error("Token exchange failed:", error);
+        window.location.assign(redirectParam ?? "/panel");
+      })
+      .catch(() => {
+        window.history.replaceState(
+          null,
+          "",
+          buildAuthHref("/login", redirectParam, referralCode),
+        );
         setAlert({ type: "error", message: alerts.genericError });
-        setIsSubmitting(false);
-      }
-    };
-
-    exchangeToken();
-  }, [searchParams, router, redirectParam, alerts.submit, alerts.genericError]);
+      })
+      .finally(() => setIsSubmitting(false));
+  }, [
+    exchangeCode,
+    resumeBinding,
+    redirectParam,
+    referralCode,
+    alerts.genericError,
+  ]);
 
   const loginUrlRef = useRef(loginUrl);
 
@@ -227,6 +237,7 @@ export default function LoginContent({
       user_not_found: alerts.userNotFound ?? alerts.genericError,
       credentials_in_query: alerts.genericError,
       invalid_request: alerts.genericError,
+      oauth_unavailable: pageCopy.serviceUnavailable ?? alerts.genericError,
       // Codes a route guard forwards after the session resolved to no user.
       // These arrive with working credentials, so the invalid-credentials
       // copy would send the user to reset a password that is fine.
@@ -600,6 +611,25 @@ export default function LoginContent({
     isSubmitting,
     t,
   ]);
+  if (binding) {
+    const registration = translations[language].auth.register;
+    return (
+      <AuthLayout
+        mode="register"
+        title={registration.form.title}
+        badge={translations[language].auth.emailVerification.badge}
+        authDestination={redirectParam}
+        referralCode={referralCode}
+        switchAction={{
+          text: registration.loginPrompt.text,
+          linkLabel: registration.loginPrompt.link,
+          href: buildAuthHref("/login", redirectParam, referralCode),
+        }}
+      >
+        <OAuthEmailBinding info={binding} destination={redirectParam} />
+      </AuthLayout>
+    );
+  }
   return (
     <AuthLayout
       mode="login"
@@ -610,6 +640,8 @@ export default function LoginContent({
       socialHeading={t.social.title}
       socialButtons={fromXConnectApp ? [] : socialButtons}
       xconnectAppFlow={fromXConnectApp}
+      authDestination={redirectParam}
+      referralCode={referralCode}
       switchAction={{
         text: t.registerPrompt.text,
         linkLabel: t.registerPrompt.link,
