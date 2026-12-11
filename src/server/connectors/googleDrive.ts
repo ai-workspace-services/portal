@@ -11,6 +11,8 @@ import type { ConnectorRecord } from "./types";
 const GOOGLE_OAUTH_AUTHORIZE_ENDPOINT =
   "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_OAUTH_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
+const GOOGLE_OIDC_USERINFO_ENDPOINT =
+  "https://openidconnect.googleapis.com/v1/userinfo";
 const GOOGLE_USERINFO_ENDPOINT =
   "https://www.googleapis.com/oauth2/v2/userinfo";
 const GOOGLE_SHEETS_API_BASE = "https://sheets.googleapis.com/v4/spreadsheets";
@@ -18,9 +20,11 @@ const GOOGLE_SHEETS_API_BASE = "https://sheets.googleapis.com/v4/spreadsheets";
 export const OAUTH_TX_COOKIE_NAME = "google_drive_oauth_tx";
 
 export const GOOGLE_DRIVE_SCOPES = [
+  "openid",
+  "email",
+  "profile",
   "https://www.googleapis.com/auth/spreadsheets",
   "https://www.googleapis.com/auth/drive.readonly",
-  "https://www.googleapis.com/auth/userinfo.email",
 ];
 
 export type GoogleOAuthClientConfig = {
@@ -36,7 +40,43 @@ export type GoogleOAuthTxPayload = {
   returnTo: string;
   mode: "popup" | "redirect";
   issuedAt: number;
+  nonce?: string;
+  codeVerifier?: string;
 };
+
+export function resolvePublicRequestOrigin(request: {
+  headers: Headers;
+  nextUrl: URL;
+}): string {
+  const rawHost =
+    request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  const host = rawHost?.split(",")[0]?.trim();
+  if (!host) {
+    return request.nextUrl.origin;
+  }
+
+  const rawProto = request.headers.get("x-forwarded-proto");
+  const forwardedProto = rawProto?.split(",")[0]?.trim().toLowerCase();
+  const isLocalHost =
+    /^(localhost|127\.0\.0\.1|::1|\[::1\])(:\d+)?$/i.test(host);
+  const urlProto = request.nextUrl.protocol.replace(/:$/, "").toLowerCase();
+  const proto =
+    forwardedProto || (!isLocalHost ? "https" : urlProto || "http");
+
+  return `${proto}://${host}`;
+}
+
+export function generatePkcePair(): {
+  codeVerifier: string;
+  codeChallenge: string;
+} {
+  const codeVerifier = crypto.randomBytes(32).toString("base64url");
+  const codeChallenge = crypto
+    .createHash("sha256")
+    .update(codeVerifier)
+    .digest("base64url");
+  return { codeVerifier, codeChallenge };
+}
 
 type GoogleServiceAccountCredentials = {
   client_email: string;
@@ -141,6 +181,7 @@ export function resolveGoogleOAuthConfig(
 export function buildGoogleOAuthAuthorizeUrl(
   config: GoogleOAuthClientConfig,
   state: string,
+  options?: { nonce?: string; codeChallenge?: string },
 ): string {
   const params = new URLSearchParams({
     client_id: config.clientId,
@@ -152,24 +193,37 @@ export function buildGoogleOAuthAuthorizeUrl(
     include_granted_scopes: "true",
     state,
   });
+  if (options?.nonce) {
+    params.set("nonce", options.nonce);
+  }
+  if (options?.codeChallenge) {
+    params.set("code_challenge", options.codeChallenge);
+    params.set("code_challenge_method", "S256");
+  }
   return `${GOOGLE_OAUTH_AUTHORIZE_ENDPOINT}?${params.toString()}`;
 }
 
 export async function exchangeGoogleOAuthCode(
   config: GoogleOAuthClientConfig,
   code: string,
+  options?: { codeVerifier?: string },
 ): Promise<{
   accessToken: string;
   refreshToken?: string;
   expiresAt: number;
+  idToken?: string;
 }> {
-  const body = new URLSearchParams({
+  const form: Record<string, string> = {
     code,
     client_id: config.clientId,
     client_secret: config.clientSecret,
     redirect_uri: config.redirectUri,
     grant_type: "authorization_code",
-  });
+  };
+  if (options?.codeVerifier) {
+    form.code_verifier = options.codeVerifier;
+  }
+  const body = new URLSearchParams(form);
   const response = await fetch(GOOGLE_OAUTH_TOKEN_ENDPOINT, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -180,6 +234,7 @@ export async function exchangeGoogleOAuthCode(
     access_token?: string;
     refresh_token?: string;
     expires_in?: number;
+    id_token?: string;
     error_description?: string;
     error?: string;
   };
@@ -196,6 +251,72 @@ export async function exchangeGoogleOAuthCode(
     accessToken: payload.access_token,
     refreshToken: payload.refresh_token,
     expiresAt: Date.now() + expiresIn * 1000,
+    idToken: payload.id_token,
+  };
+}
+
+export function parseAndValidateGoogleIdToken(
+  idToken: string,
+  expected: { clientId: string; nonce?: string },
+): {
+  sub?: string;
+  email?: string;
+  name?: string;
+  emailVerified?: boolean;
+} {
+  const parts = idToken.split(".");
+  if (parts.length !== 3 || !parts[1]) {
+    throw new Error("无效的 Google OIDC id_token 格式。");
+  }
+
+  let claims: {
+    iss?: string;
+    aud?: string | string[];
+    nonce?: string;
+    sub?: string;
+    email?: string;
+    name?: string;
+    email_verified?: boolean;
+    exp?: number;
+  };
+  try {
+    claims = JSON.parse(
+      Buffer.from(parts[1], "base64url").toString("utf8"),
+    ) as typeof claims;
+  } catch {
+    throw new Error("无法解析 Google OIDC id_token 载荷。");
+  }
+
+  if (
+    claims.iss !== "https://accounts.google.com" &&
+    claims.iss !== "accounts.google.com"
+  ) {
+    throw new Error("Google OIDC id_token 签发方 (iss) 校验失败。");
+  }
+
+  const audMatches = Array.isArray(claims.aud)
+    ? claims.aud.includes(expected.clientId)
+    : claims.aud === expected.clientId;
+  if (!audMatches) {
+    throw new Error("Google OIDC id_token 受众 (aud) 与当前客户端不匹配。");
+  }
+
+  if (
+    typeof claims.exp === "number" &&
+    claims.exp * 1000 < Date.now() - 60_000
+  ) {
+    throw new Error("Google OIDC id_token 已过期，请重新发起授权。");
+  }
+
+  if (expected.nonce && claims.nonce !== expected.nonce) {
+    throw new Error("Google OIDC id_token nonce 校验失败，请重新发起授权。");
+  }
+
+  return {
+    sub: claims.sub?.trim() || undefined,
+    email: claims.email?.trim() || undefined,
+    name: claims.name?.trim() || undefined,
+    emailVerified: claims.email_verified,
   };
 }
 
@@ -242,15 +363,22 @@ export async function refreshGoogleOAuthToken(
 export async function fetchGoogleUserEmail(
   accessToken: string,
 ): Promise<string | undefined> {
-  const response = await fetch(GOOGLE_USERINFO_ENDPOINT, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    cache: "no-store",
-  });
-  if (!response.ok) return undefined;
-  const payload = (await response.json().catch(() => ({}))) as {
-    email?: string;
-  };
-  return payload.email?.trim() || undefined;
+  for (const endpoint of [
+    GOOGLE_OIDC_USERINFO_ENDPOINT,
+    GOOGLE_USERINFO_ENDPOINT,
+  ]) {
+    const response = await fetch(endpoint, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    });
+    if (!response.ok) continue;
+    const payload = (await response.json().catch(() => ({}))) as {
+      email?: string;
+    };
+    const email = payload.email?.trim();
+    if (email) return email;
+  }
+  return undefined;
 }
 
 function base64UrlEncode(input: string | Buffer): string {
@@ -477,6 +605,80 @@ export function serializeCsvMatrix(matrix: string[][]): string {
     .join("\n");
 }
 
+class GoogleSheetsApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "GoogleSheetsApiError";
+    this.status = status;
+  }
+}
+
+export function columnIndexToA1(columnCount: number): string {
+  let n = Math.max(1, Math.floor(columnCount));
+  let label = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    label = String.fromCharCode(65 + rem) + label;
+    n = Math.floor((n - 1) / 26);
+  }
+  return label;
+}
+
+export function escapeFormulaCellForUserEntered(value: string): string {
+  if (!value) return value;
+  if (
+    value.startsWith("=") ||
+    value.startsWith("+") ||
+    value.startsWith("@") ||
+    /^-(?!\d)/.test(value)
+  ) {
+    return `'${value}`;
+  }
+  return value;
+}
+
+async function withGoogleTokenRetry<T>(params: {
+  userId: string;
+  origin: string;
+  context: Awaited<ReturnType<typeof resolveGoogleAccessContext>>;
+  fn: (accessToken: string) => Promise<T>;
+}): Promise<T> {
+  if (!params.context.accessToken) {
+    throw new Error("缺少有效的 Google 访问令牌。");
+  }
+  try {
+    return await params.fn(params.context.accessToken);
+  } catch (error) {
+    if (
+      error instanceof GoogleSheetsApiError &&
+      error.status === 401 &&
+      params.context.authMode === "oauth2" &&
+      params.context.record.refreshToken
+    ) {
+      const oauthConfig = resolveGoogleOAuthConfig(
+        params.context.record,
+        params.origin,
+      );
+      if (oauthConfig) {
+        const refreshed = await refreshGoogleOAuthToken(
+          oauthConfig,
+          params.context.record.refreshToken,
+        );
+        await upsertConnectorRecord(params.userId, "google-drive", {
+          accessToken: refreshed.accessToken,
+          tokenExpiresAt: refreshed.expiresAt,
+          status: "connected",
+          authMode: "oauth2",
+        });
+        return await params.fn(refreshed.accessToken);
+      }
+    }
+    throw error;
+  }
+}
+
 function escapeSheetTitleForA1(title: string): string {
   return `'${title.replaceAll("'", "''")}'`;
 }
@@ -501,9 +703,10 @@ export async function fetchGoogleSheetMetadata(params: {
     error?: { message?: string };
   };
   if (!response.ok) {
-    throw new Error(
+    throw new GoogleSheetsApiError(
       payload.error?.message ||
         `无法读取 Google Sheet 元数据 (HTTP ${response.status})`,
+      response.status,
     );
   }
 
@@ -554,28 +757,36 @@ export async function readGoogleSheet(params: {
   const gid = loc.gid || "0";
 
   if (context.accessToken) {
-    const meta = await fetchGoogleSheetMetadata({
-      spreadsheetId: loc.spreadsheetId,
-      gid,
-      accessToken: context.accessToken,
+    const { meta, matrix } = await withGoogleTokenRetry({
+      userId: params.userId,
+      origin: params.origin,
+      context,
+      fn: async (accessToken) => {
+        const sheetMeta = await fetchGoogleSheetMetadata({
+          spreadsheetId: loc.spreadsheetId!,
+          gid,
+          accessToken,
+        });
+        const range = `${escapeSheetTitleForA1(sheetMeta.sheetTitle)}!A1:ZZ`;
+        const valuesUrl = `${GOOGLE_SHEETS_API_BASE}/${encodeURIComponent(loc.spreadsheetId!)}/values/${encodeURIComponent(range)}?valueRenderOption=FORMATTED_VALUE`;
+        const response = await fetch(valuesUrl, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
+        });
+        const payload = (await response.json().catch(() => ({}))) as {
+          values?: string[][];
+          error?: { message?: string };
+        };
+        if (!response.ok) {
+          throw new GoogleSheetsApiError(
+            payload.error?.message ||
+              `Google Sheets API 读取失败 (HTTP ${response.status})`,
+            response.status,
+          );
+        }
+        return { meta: sheetMeta, matrix: payload.values ?? [] };
+      },
     });
-    const range = `${escapeSheetTitleForA1(meta.sheetTitle)}!A:Z`;
-    const valuesUrl = `${GOOGLE_SHEETS_API_BASE}/${encodeURIComponent(loc.spreadsheetId)}/values/${encodeURIComponent(range)}?valueRenderOption=FORMATTED_VALUE`;
-    const response = await fetch(valuesUrl, {
-      headers: { Authorization: `Bearer ${context.accessToken}` },
-      cache: "no-store",
-    });
-    const payload = (await response.json().catch(() => ({}))) as {
-      values?: string[][];
-      error?: { message?: string };
-    };
-    if (!response.ok) {
-      throw new Error(
-        payload.error?.message ||
-          `Google Sheets API 读取失败 (HTTP ${response.status})`,
-      );
-    }
-    const matrix = payload.values ?? [];
     const headers = matrix[0] ?? [];
     const rows = matrix.slice(1);
     return {
@@ -656,43 +867,78 @@ export async function writeGoogleSheet(params: {
   }
   const gid = loc.gid || "0";
 
-  const meta = await fetchGoogleSheetMetadata({
-    spreadsheetId: loc.spreadsheetId,
-    gid,
-    accessToken: context.accessToken,
-  });
-
-  const range = `${escapeSheetTitleForA1(meta.sheetTitle)}!A1`;
-  const updateUrl = `${GOOGLE_SHEETS_API_BASE}/${encodeURIComponent(loc.spreadsheetId)}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`;
-  const response = await fetch(updateUrl, {
-    method: "PUT",
-    headers: {
-      Authorization: `Bearer ${context.accessToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      range,
-      majorDimension: "ROWS",
-      values: params.matrix,
-    }),
-    cache: "no-store",
-  });
-  const payload = (await response.json().catch(() => ({}))) as {
-    updatedRows?: number;
-    error?: { message?: string };
-  };
-  if (!response.ok) {
-    throw new Error(
-      payload.error?.message ||
-        `写入 Google Sheet 失败 (HTTP ${response.status})`,
-    );
+  if (params.matrix.length === 0) {
+    throw new Error("待写入表格的数据不能为空。");
   }
 
-  return {
-    spreadsheetId: loc.spreadsheetId,
-    gid,
-    sheetTitle: meta.sheetTitle,
-    updatedRows: payload.updatedRows ?? params.matrix.length,
-    authMode: context.authMode,
-  };
+  const maxCols = Math.max(1, ...params.matrix.map((row) => row.length));
+  const normalizedMatrix = params.matrix.map((row) => {
+    const padded = new Array<string>(maxCols).fill("");
+    for (let i = 0; i < maxCols; i++) {
+      padded[i] = escapeFormulaCellForUserEntered(row[i] ?? "");
+    }
+    return padded;
+  });
+
+  try {
+    const { meta, updatedRows } = await withGoogleTokenRetry({
+      userId: params.userId,
+      origin: params.origin,
+      context,
+      fn: async (accessToken) => {
+        const sheetMeta = await fetchGoogleSheetMetadata({
+          spreadsheetId: loc.spreadsheetId!,
+          gid,
+          accessToken,
+        });
+
+        const endCol = columnIndexToA1(maxCols);
+        const range = `${escapeSheetTitleForA1(sheetMeta.sheetTitle)}!A1:${endCol}${normalizedMatrix.length}`;
+        const updateUrl = `${GOOGLE_SHEETS_API_BASE}/${encodeURIComponent(loc.spreadsheetId!)}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`;
+        const response = await fetch(updateUrl, {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            range,
+            majorDimension: "ROWS",
+            values: normalizedMatrix,
+          }),
+          cache: "no-store",
+        });
+        const payload = (await response.json().catch(() => ({}))) as {
+          updatedRows?: number;
+          error?: { message?: string };
+        };
+        if (!response.ok) {
+          throw new GoogleSheetsApiError(
+            payload.error?.message ||
+              `写入 Google Sheet 失败 (HTTP ${response.status})`,
+            response.status,
+          );
+        }
+        return {
+          meta: sheetMeta,
+          updatedRows: payload.updatedRows ?? normalizedMatrix.length,
+        };
+      },
+    });
+
+    return {
+      spreadsheetId: loc.spreadsheetId,
+      gid,
+      sheetTitle: meta.sheetTitle,
+      updatedRows,
+      authMode: context.authMode as "oauth2" | "service-account",
+    };
+  } catch (error) {
+    if (error instanceof GoogleSheetsApiError && error.status === 403) {
+      throw new Error(
+        "当前 Google 账号对该表格无编辑权限（HTTP 403）。请确认已在 Google Sheets 中为该账号开启「编辑者」权限，或重新完成 Google OAuth2 授权。",
+      );
+    }
+    throw error;
+  }
 }

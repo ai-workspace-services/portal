@@ -5,7 +5,9 @@ import {
   exchangeGoogleOAuthCode,
   fetchGoogleUserEmail,
   OAUTH_TX_COOKIE_NAME,
+  parseAndValidateGoogleIdToken,
   resolveGoogleOAuthConfig,
+  resolvePublicRequestOrigin,
   verifyOAuthStateCookie,
 } from "@server/connectors/googleDrive";
 import {
@@ -85,7 +87,7 @@ function buildRedirectResponse(
   path: string,
   params: Record<string, string>,
 ): NextResponse {
-  const target = new URL(path, request.nextUrl.origin);
+  const target = new URL(path, resolvePublicRequestOrigin(request));
   for (const [k, v] of Object.entries(params)) {
     target.searchParams.set(k, v);
   }
@@ -140,14 +142,24 @@ export async function GET(request: NextRequest) {
   }
 
   const record = await getConnectorRecord(tx.userId, connectorId);
-  const oauthConfig = resolveGoogleOAuthConfig(record, request.nextUrl.origin);
+  const origin = resolvePublicRequestOrigin(request);
+  const oauthConfig = resolveGoogleOAuthConfig(record, origin);
   if (!oauthConfig) {
     return finishError("服务端缺少 Google OAuth2 Client 配置。");
   }
 
   try {
-    const tokens = await exchangeGoogleOAuthCode(oauthConfig, code);
-    const accountEmail = await fetchGoogleUserEmail(tokens.accessToken);
+    const tokens = await exchangeGoogleOAuthCode(oauthConfig, code, {
+      codeVerifier: tx.codeVerifier,
+    });
+    const idTokenClaims = tokens.idToken
+      ? parseAndValidateGoogleIdToken(tokens.idToken, {
+          clientId: oauthConfig.clientId,
+          nonce: tx.nonce,
+        })
+      : null;
+    const accountEmail =
+      idTokenClaims?.email || (await fetchGoogleUserEmail(tokens.accessToken));
     const resolvedAccount = accountEmail || record?.account || "Google OAuth2";
     await upsertConnectorRecord(tx.userId, connectorId, {
       status: "connected",
