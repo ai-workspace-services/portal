@@ -145,6 +145,102 @@ describe("GoogleSheetsSyncCard", () => {
         }),
       ),
     );
+    expect(await screen.findByText(/已写回「订阅用户」/)).toBeInTheDocument();
+  });
+
+  it("auto-expands inline OAuth2 OIDC setup when Client ID/Secret is missing and saves before authorizing", async () => {
+    let savedCredentials = false;
+    const popupMock = {
+      closed: false,
+      document: { title: "", body: { innerHTML: "" } },
+      location: { href: "" },
+      focus: vi.fn(),
+      close: vi.fn(() => {
+        popupMock.closed = true;
+      }),
+    };
+    vi.stubGlobal("open", vi.fn(() => popupMock));
+
+    const fetchMock = vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/connectors") {
+        return new Response(
+          JSON.stringify({
+            "google-drive": {
+              status: "available",
+              writable: false,
+              oauthConfigured: savedCredentials,
+              spreadsheetUrl:
+                "https://docs.google.com/spreadsheets/d/1V4u9b6MFIJgVuVAb056jidZLSFMiyhJJj9eDSGud1_I/edit?gid=1136257492#gid=1136257492",
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === "/api/connectors/google-drive/save") {
+        const body = JSON.parse(String(init?.body || "{}"));
+        expect(body.clientId).toBe("test-client-id.apps.googleusercontent.com");
+        expect(body.clientSecret).toBe("GOCSPX-test-secret");
+        savedCredentials = true;
+        return new Response(
+          JSON.stringify({ id: "google-drive", oauthConfigured: true }),
+          { status: 200 },
+        );
+      }
+      if (url === "/api/connectors/google-drive/authorize") {
+        if (!savedCredentials) {
+          return new Response(
+            JSON.stringify({
+              code: "oauth_client_not_configured",
+              redirectUri: "https://console.svc.plus/api/connectors/google-drive/callback",
+              message:
+                "未检测到 Google OAuth2 Client ID / Secret。请在服务端配置 GOOGLE_CLIENT_ID 与 GOOGLE_CLIENT_SECRET，或展开下方 OAuth2 / OIDC 配置填写后重试。",
+            }),
+            { status: 400 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            authorizationUrl: "https://accounts.google.com/o/oauth2/v2/auth?state=s1",
+            mode: "popup",
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<GoogleSheetsSyncCard />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Google OAuth2 授权" }));
+
+    expect(
+      await screen.findByText(/Google OAuth2 \/ OIDC 凭据配置/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("https://console.svc.plus/api/connectors/google-drive/callback"),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Google OAuth2 Client ID"), {
+      target: { value: "test-client-id.apps.googleusercontent.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Google OAuth2 Client Secret"), {
+      target: { value: "GOCSPX-test-secret" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "保存并授权" }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/connectors/google-drive/save",
+        expect.objectContaining({ method: "POST" }),
+      ),
+    );
+    await waitFor(() =>
+      expect(popupMock.location.href).toBe(
+        "https://accounts.google.com/o/oauth2/v2/auth?state=s1",
+      ),
+    );
   });
 
   it("re-fetches fresh sheet diff on Pull so newly registered users are included", async () => {

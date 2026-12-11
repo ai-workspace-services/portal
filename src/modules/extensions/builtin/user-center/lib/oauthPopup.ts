@@ -8,7 +8,13 @@ export type OAuthPopupCompletionMessage = {
 
 export type AuthorizePopupOutcome =
   | { ok: true; account?: string; redirected?: boolean }
-  | { ok: false; cancelled?: boolean; error?: string };
+  | {
+      ok: false;
+      cancelled?: boolean;
+      error?: string;
+      code?: string;
+      redirectUri?: string;
+    };
 
 export function openOAuthPopupWindow(title = "Google OAuth2"): Window | null {
   if (typeof window === "undefined" || typeof window.open !== "function") {
@@ -70,6 +76,8 @@ export async function authorizeConnectorWithPopup(params: {
   const payload = (await response.json().catch(() => ({}))) as {
     authorizationUrl?: string;
     message?: string;
+    code?: string;
+    redirectUri?: string;
   };
 
   if (!response.ok || !payload.authorizationUrl) {
@@ -83,6 +91,8 @@ export async function authorizeConnectorWithPopup(params: {
     return {
       ok: false,
       error: payload.message || "无法发起 Google OAuth2 授权。",
+      code: payload.code,
+      redirectUri: payload.redirectUri,
     };
   }
 

@@ -5,7 +5,12 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   buildGoogleOAuthAuthorizeUrl,
+  columnIndexToA1,
+  escapeFormulaCellForUserEntered,
+  generatePkcePair,
+  parseAndValidateGoogleIdToken,
   parseCsvMatrix,
+  resolvePublicRequestOrigin,
   signOAuthStateCookie,
   verifyOAuthStateCookie,
 } from "../googleDrive";
@@ -36,7 +41,8 @@ describe("Google Drive & Sheets bidirectional sync helpers", () => {
     expect(loc.gid).toBe("1136257492");
   });
 
-  it("builds Google OAuth2 authorization URL with offline access and sheets scopes", () => {
+  it("builds Google OAuth2 OIDC authorization URL with openid scopes, nonce, and PKCE S256", () => {
+    const pkce = generatePkcePair();
     const url = buildGoogleOAuthAuthorizeUrl(
       {
         clientId: "client-123",
@@ -44,15 +50,82 @@ describe("Google Drive & Sheets bidirectional sync helpers", () => {
         redirectUri: "https://console.svc.plus/api/connectors/google-drive/callback",
       },
       "state-abc",
+      { nonce: "nonce-xyz", codeChallenge: pkce.codeChallenge },
     );
     const parsed = new URL(url);
     expect(parsed.origin).toBe("https://accounts.google.com");
     expect(parsed.searchParams.get("client_id")).toBe("client-123");
     expect(parsed.searchParams.get("access_type")).toBe("offline");
-    expect(parsed.searchParams.get("scope")).toContain(
-      "https://www.googleapis.com/auth/spreadsheets",
-    );
+    const scopes = (parsed.searchParams.get("scope") ?? "").split(/\s+/);
+    expect(scopes).toContain("openid");
+    expect(scopes).toContain("email");
+    expect(scopes).toContain("profile");
+    expect(scopes).toContain("https://www.googleapis.com/auth/spreadsheets");
     expect(parsed.searchParams.get("state")).toBe("state-abc");
+    expect(parsed.searchParams.get("nonce")).toBe("nonce-xyz");
+    expect(parsed.searchParams.get("code_challenge")).toBe(pkce.codeChallenge);
+    expect(parsed.searchParams.get("code_challenge_method")).toBe("S256");
+  });
+
+  it("validates Google OIDC id_token claims and rejects nonce or aud mismatch", () => {
+    const makeJwt = (claims: Record<string, unknown>) => {
+      const header = Buffer.from(JSON.stringify({ alg: "RS256" })).toString("base64url");
+      const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
+      return `${header}.${payload}.sig`;
+    };
+
+    const validToken = makeJwt({
+      iss: "https://accounts.google.com",
+      aud: "client-123",
+      nonce: "nonce-ok",
+      sub: "sub-1",
+      email: "ops@svc.plus",
+      name: "Ops User",
+      email_verified: true,
+      exp: Math.floor(Date.now() / 1000) + 300,
+    });
+    const parsed = parseAndValidateGoogleIdToken(validToken, {
+      clientId: "client-123",
+      nonce: "nonce-ok",
+    });
+    expect(parsed).toEqual({
+      sub: "sub-1",
+      email: "ops@svc.plus",
+      name: "Ops User",
+      emailVerified: true,
+    });
+
+    expect(() =>
+      parseAndValidateGoogleIdToken(validToken, {
+        clientId: "client-123",
+        nonce: "wrong-nonce",
+      }),
+    ).toThrow(/nonce/i);
+
+    expect(() =>
+      parseAndValidateGoogleIdToken(validToken, {
+        clientId: "other-client",
+        nonce: "nonce-ok",
+      }),
+    ).toThrow(/aud/);
+  });
+
+  it("resolves public origin behind reverse proxies and converts column indices to A1", () => {
+    const origin = resolvePublicRequestOrigin({
+      headers: new Headers({
+        "x-forwarded-host": "console.svc.plus, internal.local",
+        "x-forwarded-proto": "https",
+      }),
+      nextUrl: new URL("http://127.0.0.1:3000/api/connectors/google-drive/callback"),
+    });
+    expect(origin).toBe("https://console.svc.plus");
+
+    expect(columnIndexToA1(1)).toBe("A");
+    expect(columnIndexToA1(26)).toBe("Z");
+    expect(columnIndexToA1(27)).toBe("AA");
+    expect(escapeFormulaCellForUserEntered("=SUM(A1:A2)")).toBe("'=SUM(A1:A2)");
+    expect(escapeFormulaCellForUserEntered("-100")).toBe("-100");
+    expect(escapeFormulaCellForUserEntered("-SUM(A1)")).toBe("'-SUM(A1)");
   });
 
   it("parses RFC-4180 CSV with quoted commas and newlines", () => {
@@ -263,6 +336,47 @@ describe("Google Drive & Sheets bidirectional sync helpers", () => {
     expect(merged.matrix[2][0]).toBe("unregistered@example.com");
     expect(merged.matrix[3][0]).toBe("new-db@example.com");
     expect(merged.matrix[3][6]).toBe("1TB");
+  });
+
+  it("preserves custom columns, formats fee_minor, and strips trailing blank rows on push", () => {
+    const gib = 1024 ** 3;
+    const merged = buildMergedPushMatrix({
+      headers: ["邮箱", "套餐", "fee_minor", "渠道来源"],
+      rows: [
+        ["alice@example.com", "plus", "4000", "Telegram"],
+        ["", "", "", ""],
+      ],
+      systemItems: [
+        {
+          userId: "u1",
+          email: "alice@example.com",
+          plan: "pro",
+          subscriptionType: "month",
+          monthlyQuotaBytes: 30 * gib,
+          annualQuotaBytes: 0,
+          feeMinor: 20000,
+          paymentStatus: "paid",
+        },
+        {
+          userId: "u2",
+          email: "bob@example.com",
+          plan: "plus",
+          subscriptionType: "year",
+          monthlyQuotaBytes: 20 * gib,
+          annualQuotaBytes: 240 * gib,
+          feeMinor: 12000,
+          paymentStatus: "paid",
+        },
+      ],
+    });
+
+    expect(merged.matrix).toEqual([
+      ["邮箱", "套餐", "fee_minor", "渠道来源"],
+      ["alice@example.com", "pro", "20000", "Telegram"],
+      ["bob@example.com", "plus", "12000", ""],
+    ]);
+    expect(merged.updatedCount).toBe(1);
+    expect(merged.appendedCount).toBe(1);
   });
 
   it("isolates connector credentials and custom MCPs strictly per user", async () => {

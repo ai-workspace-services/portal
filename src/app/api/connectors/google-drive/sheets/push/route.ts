@@ -5,6 +5,7 @@ import { getAccountSession } from "@server/account/session";
 import { fetchAccountsSubscriptionContext } from "@server/connectors/accountsClient";
 import {
   readGoogleSheet,
+  resolvePublicRequestOrigin,
   writeGoogleSheet,
 } from "@server/connectors/googleDrive";
 import { upsertConnectorRecord } from "@server/connectors/store";
@@ -33,11 +34,13 @@ export async function POST(request: NextRequest) {
   };
   const mode = body.mode === "apply" ? "apply" : "preview";
 
+  const publicOrigin = resolvePublicRequestOrigin(request);
+
   try {
     const [sheet, accountsCtx] = await Promise.all([
       readGoogleSheet({
         userId,
-        origin: request.nextUrl.origin,
+        origin: publicOrigin,
         spreadsheetUrl: body.spreadsheetUrl,
       }),
       fetchAccountsSubscriptionContext(session),
@@ -68,7 +71,7 @@ export async function POST(request: NextRequest) {
 
     const writeResult = await writeGoogleSheet({
       userId,
-      origin: request.nextUrl.origin,
+      origin: publicOrigin,
       spreadsheetUrl: sheet.spreadsheetUrl,
       matrix: merged.matrix,
     });

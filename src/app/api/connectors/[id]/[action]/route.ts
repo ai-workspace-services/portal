@@ -4,9 +4,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAccountSession } from "@server/account/session";
 import {
   buildGoogleOAuthAuthorizeUrl,
+  generatePkcePair,
   OAUTH_TX_COOKIE_NAME,
   readGoogleSheet,
   resolveGoogleOAuthConfig,
+  resolvePublicRequestOrigin,
   signOAuthStateCookie,
 } from "@server/connectors/googleDrive";
 import {
@@ -120,14 +122,24 @@ export async function POST(request: NextRequest, context: RouteContext) {
       id === "google-workspaces" ||
       id === "gcp"
     ) {
+      if (body.clientId?.trim() || body.clientSecret?.trim()) {
+        await upsertConnectorRecord(userId, id, {
+          ...(body.clientId?.trim() ? { clientId: body.clientId.trim() } : {}),
+          ...(body.clientSecret?.trim()
+            ? { clientSecret: body.clientSecret.trim() }
+            : {}),
+        });
+      }
       const record = await getConnectorRecord(userId, id);
-      const origin = request.nextUrl.origin;
+      const origin = resolvePublicRequestOrigin(request);
       const oauthConfig = resolveGoogleOAuthConfig(record, origin);
       if (!oauthConfig) {
         return NextResponse.json(
           {
+            code: "oauth_client_not_configured",
+            redirectUri: `${origin}/api/connectors/google-drive/callback`,
             message:
-              "未检测到 Google OAuth2 Client ID / Secret。请在服务端配置 GOOGLE_CLIENT_ID 与 GOOGLE_CLIENT_SECRET，或在此抽屉填写后重试。",
+              "未检测到 Google OAuth2 Client ID / Secret。请在服务端配置 GOOGLE_CLIENT_ID 与 GOOGLE_CLIENT_SECRET，或展开下方 OAuth2 / OIDC 配置填写后重试。",
           },
           { status: 400 },
         );
@@ -142,7 +154,12 @@ export async function POST(request: NextRequest, context: RouteContext) {
       const mode = body.mode === "redirect" ? "redirect" : "popup";
       const returnTo = safeReturnTo(body.returnTo);
       const state = crypto.randomBytes(24).toString("hex");
-      const authorizationUrl = buildGoogleOAuthAuthorizeUrl(oauthConfig, state);
+      const nonce = crypto.randomBytes(16).toString("hex");
+      const { codeVerifier, codeChallenge } = generatePkcePair();
+      const authorizationUrl = buildGoogleOAuthAuthorizeUrl(oauthConfig, state, {
+        nonce,
+        codeChallenge,
+      });
       const signedTx = signOAuthStateCookie({
         state,
         userId,
@@ -150,6 +167,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
         returnTo,
         mode,
         issuedAt: Date.now(),
+        nonce,
+        codeVerifier,
       });
       const secureCookie = origin.startsWith("https://");
 
@@ -178,7 +197,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     try {
       const sheet = await readGoogleSheet({
         userId,
-        origin: request.nextUrl.origin,
+        origin: resolvePublicRequestOrigin(request),
         spreadsheetUrl: body.spreadsheetUrl,
       });
       const status = sheet.writable ? "connected" : "attention";

@@ -3,7 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { isOperationsUser } from "@server/account/adminAccess";
 import { getAccountSession } from "@server/account/session";
 import { fetchAccountsSubscriptionContext } from "@server/connectors/accountsClient";
-import { readGoogleSheet } from "@server/connectors/googleDrive";
+import {
+  readGoogleSheet,
+  resolvePublicRequestOrigin,
+} from "@server/connectors/googleDrive";
 import { computeBidirectionalDiff } from "@server/connectors/subscriptionSheetSync";
 
 export const runtime = "nodejs";
@@ -30,7 +33,7 @@ export async function POST(request: NextRequest) {
     const [sheet, accountsCtx] = await Promise.all([
       readGoogleSheet({
         userId,
-        origin: request.nextUrl.origin,
+        origin: resolvePublicRequestOrigin(request),
         spreadsheetUrl: body.spreadsheetUrl,
       }),
       fetchAccountsSubscriptionContext(session),
