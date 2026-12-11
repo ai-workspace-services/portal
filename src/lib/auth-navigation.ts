@@ -37,3 +37,17 @@ export function buildAuthHref(
   if (needMfa) query.set("needMfa", "1");
   return `${path}${query.size ? `?${query}` : ""}`;
 }
+
+/** OAuth starts on the same auth boundary that exchanges the resulting code. */
+export function buildOAuthHref(
+  provider: "google" | "github",
+  destination?: string | null,
+  referralCode?: string | null,
+) {
+  const query = new URLSearchParams({ provider });
+  const target = safeAuthDestination(destination);
+  const code = normalizeReferralCode(referralCode);
+  if (target) query.set("return_to", target);
+  if (code) query.set("ref", code);
+  return `/api/auth/token/exchange?${query}`;
+}
