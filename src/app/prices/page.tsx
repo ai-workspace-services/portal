@@ -295,7 +295,7 @@ export default function PricesPage() {
             </p>
           ) : null}
 
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {cards.map(renderPricingCard)}
           </div>
 
