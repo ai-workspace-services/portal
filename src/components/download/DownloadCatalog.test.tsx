@@ -276,4 +276,33 @@ describe("XConnect APP downloads", () => {
       "https://cn-dl.svc.plus/releases/xconnect/v1.0.0/xconnect.dmg",
     );
   });
+
+  it("renders Apple TestFlight join testing link when testflight store is configured", () => {
+    const [product] = buildSampleCatalog();
+    product.stores = {
+      ...product.stores,
+      ios: [
+        {
+          id: "testflight",
+          name: "TestFlight",
+          nameZh: "TestFlight 公测",
+          status: "testflight",
+          url: "https://testflight.apple.com/join/5gPuRsBr",
+          availableInCn: true,
+        },
+      ],
+    };
+    render(
+      <XConnectDownloads
+        product={product}
+        mirrors={DEFAULT_DOWNLOAD_CHANNELS_CONFIG.mirrors}
+        region="global"
+        track="latest"
+      />,
+    );
+    expect(screen.getByRole("link", { name: /加入测试/ })).toHaveAttribute(
+      "href",
+      "https://testflight.apple.com/join/5gPuRsBr",
+    );
+  });
 });
