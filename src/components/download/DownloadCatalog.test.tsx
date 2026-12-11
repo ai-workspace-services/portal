@@ -305,4 +305,33 @@ describe("XConnect APP downloads", () => {
       "https://testflight.apple.com/join/5gPuRsBr",
     );
   });
+
+  it("renders Microsoft Store join testing link when microsoft-store-testing is configured", () => {
+    const [product] = buildSampleCatalog();
+    product.stores = {
+      ...product.stores,
+      windows: [
+        {
+          id: "microsoft-store-testing",
+          name: "Microsoft Store testing",
+          nameZh: "Microsoft Store 测试",
+          status: "live",
+          url: "https://apps.microsoft.com/detail/9MX4ZCLGFK5H",
+          availableInCn: true,
+        },
+      ],
+    };
+    render(
+      <XConnectDownloads
+        product={product}
+        mirrors={DEFAULT_DOWNLOAD_CHANNELS_CONFIG.mirrors}
+        region="global"
+        track="latest"
+      />,
+    );
+    expect(screen.getByRole("link", { name: /加入测试/ })).toHaveAttribute(
+      "href",
+      "https://apps.microsoft.com/detail/9MX4ZCLGFK5H",
+    );
+  });
 });

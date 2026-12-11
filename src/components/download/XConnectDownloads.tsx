@@ -96,6 +96,12 @@ export default function XConnectDownloads({
       badge.platform === "ios"
         ? product.stores?.ios?.find((item) => item.id === "testflight")
         : undefined;
+    const windowsTesting =
+      badge.platform === "windows"
+        ? product.stores?.windows?.find(
+            (item) => item.id === "microsoft-store-testing",
+          )
+        : undefined;
     const macStore =
       badge.platform === "ios"
         ? product.stores?.macos?.find((item) => item.id === "mac-app-store")
@@ -117,6 +123,14 @@ export default function XConnectDownloads({
           : []),
         ...(canOpenStore(iosTesting)
           ? [{ href: iosTesting.url, devices: zh ? "加入测试" : "Join testing" }]
+          : []),
+        ...(canOpenStore(windowsTesting)
+          ? [
+              {
+                href: windowsTesting.url,
+                devices: zh ? "加入测试" : "Join testing",
+              },
+            ]
           : []),
         ...(canOpenStore(macStore)
           ? [{ href: macStore.url, devices: "Mac" }]
