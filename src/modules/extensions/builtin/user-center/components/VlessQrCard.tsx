@@ -6,13 +6,15 @@ import { Check, ChevronDown, Copy, Download, QrCode } from 'lucide-react'
 import { toDataURL } from 'qrcode'
 import useSWR from 'swr'
 
+import { useLanguage } from '@i18n/LanguageProvider'
+
 import Card from './Card'
 import {
-  buildVlessConfig,
+  advancedVlessLabels,
+  availableAdvancedVlessProfiles,
   buildVlessUri,
-  serializeConfigForDownload,
-  VlessNode,
-  VlessTransport,
+  type AdvancedVlessKind,
+  type VlessNode,
 } from '../lib/vless'
 import { fetchAgentNodes } from '../lib/fetchAgentNodes'
 import { regionalNodeOptions } from '../lib/regionalPools'
@@ -34,45 +36,24 @@ export type VlessQrCopy = {
 interface VlessQrCardProps {
   proxyUuid: string | null | undefined
   copy: VlessQrCopy
-  defaultTransport?: VlessTransport
-  visibleTransports?: VlessTransport[]
   className?: string
 }
 
-const DEFAULT_TRANSPORT: VlessTransport = 'xhttp'
-const DEFAULT_VISIBLE_TRANSPORTS: VlessTransport[] = ['xhttp']
-
-function normalizeVisibleTransports(transports?: VlessTransport[]): VlessTransport[] {
-  const visible = (transports ?? DEFAULT_VISIBLE_TRANSPORTS).filter(
-    (transport, index, values) => values.indexOf(transport) === index,
-  )
-
-  return visible.length > 0 ? visible : DEFAULT_VISIBLE_TRANSPORTS
-}
-
-function resolveInitialTransport(defaultTransport: VlessTransport | undefined, visibleTransports: VlessTransport[]): VlessTransport {
-  if (defaultTransport && visibleTransports.includes(defaultTransport)) {
-    return defaultTransport
-  }
-
-  return visibleTransports[0] ?? DEFAULT_TRANSPORT
-}
-
+const DEFAULT_PROFILE = 'xhttp-tls'
+const DEFAULT_PROFILE_LABEL = 'XHTTP + TLS'
+type VlessProfileKind = AdvancedVlessKind | typeof DEFAULT_PROFILE
 
 export default function VlessQrCard({
   proxyUuid,
   copy,
-  defaultTransport,
-  visibleTransports,
   className,
 }: VlessQrCardProps) {
   const { data: allNodes, error: nodesError } = useSWR<VlessNode[]>('user-center-agent-nodes', fetchAgentNodes, { refreshInterval: 30_000 })
 
-  const transportOptions = useMemo(() => normalizeVisibleTransports(visibleTransports), [visibleTransports])
+  const { language } = useLanguage()
 
   const nodes = useMemo(() => {
     return (nodesError ? [] : allNodes ?? []).filter((node) => {
-      const name = (node.name || '').toLowerCase()
       const address = (node.address || '').trim()
       if (!address) return false
 
@@ -81,25 +62,10 @@ export default function VlessQrCard({
   }, [allNodes, nodesError])
   const regionOptions = useMemo(() => regionalNodeOptions(nodes), [nodes])
   const [selectedRegionCode, setSelectedRegionCode] = useState<string | null>(null)
-  const [preferredTransport, setPreferredTransport] = useState<VlessTransport>(() =>
-    resolveInitialTransport(defaultTransport, transportOptions),
-  )
+  const [preferredProfile, setPreferredProfile] = useState<VlessProfileKind>(DEFAULT_PROFILE)
   const [isSelectorOpen, setIsSelectorOpen] = useState(false)
-
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null)
-  const [isGenerating, setIsGenerating] = useState(false)
-  const [generationError, setGenerationError] = useState<string | null>(null)
+  const [qr, setQr] = useState<{ uri: string; dataUrl?: string } | null>(null)
   const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    setPreferredTransport((currentTransport) => {
-      if (transportOptions.includes(currentTransport)) {
-        return currentTransport
-      }
-
-      return resolveInitialTransport(defaultTransport, transportOptions)
-    })
-  }, [defaultTransport, transportOptions])
 
   const rawNode = useMemo(() => {
     return regionOptions.find(({ pool }) => pool.key === selectedRegionCode)?.node
@@ -108,76 +74,52 @@ export default function VlessQrCard({
 
   const effectiveNode = useMemo((): VlessNode | undefined => {
     if (!rawNode) return undefined
-
-    const isXhttp = preferredTransport === 'xhttp'
-    const xhttpPort =
-      (typeof rawNode.xhttp_port === 'number' && rawNode.xhttp_port > 0
-        ? rawNode.xhttp_port
-        : rawNode.transport === 'xhttp' && typeof rawNode.port === 'number' && rawNode.port > 0
-          ? rawNode.port
-          : 443)
-    const tcpPort =
-      (typeof rawNode.tcp_port === 'number' && rawNode.tcp_port > 0
-        ? rawNode.tcp_port
-        : rawNode.transport === 'tcp' && typeof rawNode.port === 'number' && rawNode.port > 0
-          ? rawNode.port
-          : 1443)
-
     return {
       ...rawNode,
-      transport: preferredTransport,
-      port: isXhttp ? xhttpPort : tcpPort,
-      xhttp_port: xhttpPort,
-      tcp_port: tcpPort,
+      transport: 'xhttp',
       server_name: rawNode.server_name || rawNode.address,
-      path: isXhttp ? (rawNode.path || '/split') : undefined,
-      mode: isXhttp ? (rawNode.mode || 'auto') : undefined,
-      flow: rawNode.flow || 'xtls-rprx-vision',
+      path: rawNode.path || '/split',
+      mode: rawNode.mode || 'auto',
     }
-  }, [rawNode, preferredTransport])
+  }, [rawNode])
 
-  const vlessUri = useMemo(() => buildVlessUri(proxyUuid, effectiveNode), [proxyUuid, effectiveNode])
+  const advancedProfiles = useMemo(
+    () => availableAdvancedVlessProfiles(rawNode, proxyUuid),
+    [rawNode, proxyUuid],
+  )
+  const activeProfile = advancedProfiles.find(({ kind }) => kind === preferredProfile)
+  const profileOptions: Array<{ kind: VlessProfileKind; label: string }> = [
+    { kind: DEFAULT_PROFILE, label: DEFAULT_PROFILE_LABEL },
+    ...advancedProfiles.map(({ kind }) => ({ kind, label: advancedVlessLabels[kind] })),
+  ]
+  const vlessUri = useMemo(() => {
+    if (activeProfile) return activeProfile.uri
+    return effectiveNode && buildVlessUri(proxyUuid, effectiveNode)
+  }, [activeProfile, proxyUuid, effectiveNode])
+  const currentQr = qr?.uri === vlessUri ? qr : null
+  const qrDataUrl = currentQr?.dataUrl
+  const generationError = currentQr && !qrDataUrl ? copy.error : null
+  const isGenerating = Boolean(vlessUri && !currentQr)
 
   useEffect(() => {
+    if (!vlessUri) return
     let cancelled = false
-
-    if (!vlessUri) {
-      setQrDataUrl(null)
-      setGenerationError(null)
-      return () => {
-        cancelled = true
-      }
-    }
-
-    setIsGenerating(true)
-    setGenerationError(null)
-    toDataURL(vlessUri, {
-      errorCorrectionLevel: 'M',
-      margin: 1,
-      scale: 8,
-    })
-      .then((url) => {
-        if (!cancelled) {
-          setQrDataUrl(url)
-        }
+    toDataURL(vlessUri, { errorCorrectionLevel: 'M', margin: 1, scale: 8 })
+      .then((dataUrl) => {
+        if (!cancelled) setQr({ uri: vlessUri, dataUrl })
       })
-      .catch((error) => {
-        if (!cancelled) {
-          console.warn('Failed to generate VLESS QR code', error)
-          setGenerationError(copy.error)
-          setQrDataUrl(null)
-        }
+      .catch(() => {
+        if (!cancelled) setQr({ uri: vlessUri })
       })
-      .finally(() => {
-        if (!cancelled) {
-          setIsGenerating(false)
-        }
-      })
-
     return () => {
       cancelled = true
     }
-  }, [copy.error, vlessUri])
+  }, [vlessUri])
+
+  const selectProfile = (profile: VlessProfileKind) => {
+    setPreferredProfile(profile)
+    setCopied(false)
+  }
 
   const handleCopyLink = useCallback(async () => {
     if (!vlessUri) {
@@ -256,6 +198,7 @@ export default function VlessQrCard({
                         type="button"
                         onClick={() => {
                           setSelectedRegionCode(pool.key)
+                          selectProfile(DEFAULT_PROFILE)
                           setIsSelectorOpen(false)
                         }}
                         className="flex w-full items-center justify-between px-3 py-2 text-left text-xs text-[var(--color-text)] hover:bg-[var(--color-primary-muted)]"
@@ -273,21 +216,29 @@ export default function VlessQrCard({
           )}
         </div>
 
-        <div className="flex gap-2">
-          {transportOptions.map((transport) => (
-            <button
-              key={transport}
-              type="button"
-              onClick={() => setPreferredTransport(transport)}
-              className={`rounded-md px-3 py-1 text-eyebrow font-semibold uppercase tracking-wide transition-colors ${preferredTransport === transport
-                ? 'bg-[var(--color-primary)] text-[var(--color-primary-foreground)] dark:bg-[var(--color-action)]'
-                : 'bg-[var(--color-surface-muted)] text-[var(--color-text-subtle)] hover:bg-[var(--color-surface-border)]'
-                }`}
-            >
-              {transport}
-            </button>
-          ))}
-        </div>
+        {advancedProfiles.length > 0 ? (
+          <details className="rounded-md border border-[color:var(--color-surface-border)] px-3 py-2 text-xs">
+            <summary className="cursor-pointer font-medium text-[var(--color-text)]">
+              {language === 'zh' ? '高级选型' : 'Advanced options'} ·{' '}
+              {activeProfile ? advancedVlessLabels[activeProfile.kind] : DEFAULT_PROFILE_LABEL}
+            </summary>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {profileOptions.map(({ kind, label }) => (
+                <button
+                  key={kind}
+                  type="button"
+                  aria-pressed={kind === (activeProfile?.kind ?? DEFAULT_PROFILE)}
+                  onClick={() => selectProfile(kind)}
+                  className="rounded-md px-3 py-1 font-medium text-[var(--color-text)] hover:bg-[var(--color-surface-border)] aria-pressed:bg-[var(--color-primary-muted)] aria-pressed:text-[var(--color-primary)]"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </details>
+        ) : (
+          <p className="text-xs font-medium text-[var(--color-text)]">{DEFAULT_PROFILE_LABEL}</p>
+        )}
 
         {!proxyUuid ? (
           <div className="rounded-md border border-[color:var(--color-warning-border)] bg-[var(--color-warning-muted)] p-3 text-xs text-[var(--color-warning-foreground)]">
@@ -306,16 +257,11 @@ export default function VlessQrCard({
             <p className="font-semibold">❌ 有效节点缺失</p>
             <p className="mt-1">节点数据存在但无法解析。请联系管理员。</p>
           </div>
-        ) : !effectiveNode.transport ? (
-          <div className="rounded-md border border-[color:var(--color-warning-border)] bg-[var(--color-warning-muted)] p-3 text-xs text-[var(--color-warning-foreground)]">
-            <p className="font-semibold">❌ Transport 类型缺失</p>
-            <p className="mt-1">节点 {effectiveNode.name || effectiveNode.address} 缺少 transport 字段。</p>
-          </div>
         ) : !vlessUri ? (
           <div className="rounded-md border border-[color:var(--color-warning-border)] bg-[var(--color-warning-muted)] p-3 text-xs text-[var(--color-warning-foreground)]">
             <p className="font-semibold">❌ URI Scheme 缺失</p>
             <p className="mt-1">
-              节点 {effectiveNode.name || effectiveNode.address} 缺少 {preferredTransport === 'tcp' ? 'uri_scheme_tcp' : 'uri_scheme_xhttp'} 字段。
+              节点 {effectiveNode.name || effectiveNode.address} 缺少 uri_scheme_xhttp 字段。
               请确保 accounts.svc.plus 正确返回 URI scheme 模板。
             </p>
           </div>

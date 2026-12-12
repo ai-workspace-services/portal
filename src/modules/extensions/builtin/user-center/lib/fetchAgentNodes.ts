@@ -7,7 +7,7 @@ import type { VlessNode } from "./vless";
 // forwards the resulting account session explicitly to Accounts. Calling the
 // legacy auth sync endpoint directly through the generic API route can make a
 // valid Console session look invalid to the node handler.
-const PRIMARY_ENDPOINT = "/api/agent-server/v1/nodes";
+const PRIMARY_ENDPOINT = "/api/agent-server/v1/nodes?connection_profiles=1";
 
 type AgentNodePayload =
   | {

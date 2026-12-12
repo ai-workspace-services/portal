@@ -95,6 +95,15 @@ export type XrayConfig = typeof DEFAULT_XRAY_CONFIG
 
 export type VlessTransport = 'tcp' | 'xhttp'
 
+export const advancedVlessLabels = {
+  'raw-reality-vision': 'RAW + REALITY + Vision',
+  'xhttp-encryption-vision': 'XHTTP + TLS + VLESS Encryption + Vision',
+} as const
+
+export type AdvancedVlessKind = keyof typeof advancedVlessLabels
+
+type AdvancedVlessProfile = { kind: AdvancedVlessKind; uri: string }
+
 export type VlessNode = {
   private?: boolean
   name: string
@@ -114,6 +123,39 @@ export type VlessNode = {
   tcp_port?: number
   uri_scheme_xhttp?: string
   uri_scheme_tcp?: string
+  connection_profiles?: AdvancedVlessProfile[]
+}
+
+export function availableAdvancedVlessProfiles(
+  node: VlessNode | undefined,
+  rawUuid: string | null | undefined,
+): AdvancedVlessProfile[] {
+  const uuid = rawUuid?.trim()
+  if (!uuid || !Array.isArray(node?.connection_profiles)) return []
+
+  const profiles = (Object.keys(advancedVlessLabels) as AdvancedVlessKind[])
+    .map((kind) => node.connection_profiles?.find((profile) => profile?.kind === kind))
+  return profiles.filter((profile): profile is AdvancedVlessProfile => {
+    if (typeof profile?.uri !== 'string') return false
+    try {
+      const uri = new URL(profile.uri)
+      const params = uri.searchParams
+      if (uri.protocol !== 'vless:' || !uri.hostname || uri.port !== '443' ||
+          uri.username !== uuid || uri.password || params.get('flow') !== 'xtls-rprx-vision') {
+        return false
+      }
+      const transport = params.get('type')
+      if (profile.kind === 'raw-reality-vision') {
+        return (transport === 'tcp' || transport === 'raw') &&
+          params.get('security') === 'reality' && Boolean(params.get('pbk'))
+      }
+      return transport === 'xhttp' && params.get('security') === 'tls' &&
+        Boolean(params.get('encryption')?.startsWith('mlkem768x25519.')) &&
+        params.get('path') === '/split'
+    } catch {
+      return false
+    }
+  })
 }
 
 function resolveTransportPort(node: VlessNode | undefined, transport: VlessTransport, fallback: number): number {

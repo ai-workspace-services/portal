@@ -22,7 +22,7 @@ describe("fetchAgentNodes", () => {
     await expect(fetchAgentNodes()).resolves.toEqual([node]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/agent-server/v1/nodes",
+      "/api/agent-server/v1/nodes?connection_profiles=1",
       expect.objectContaining({ cache: "no-store", credentials: "include" }),
     );
   });
