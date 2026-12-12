@@ -79,77 +79,84 @@ describe("VlessQrCard", () => {
     );
   });
 
-  it("starts on the compatible profile and uses Accounts URIs for advanced choices", async () => {
-    const uuid = "11111111-1111-4111-8111-111111111111";
-    const reality = `vless://${uuid}@test.example:443?type=tcp&security=reality&pbk=test&flow=xtls-rprx-vision#reality`;
-    const encrypted = `vless://${uuid}@test.example:443?type=xhttp&security=tls&path=%2Fsplit&encryption=mlkem768x25519.native.0rtt.test&flow=xtls-rprx-vision#encrypted`;
-    const node = {
-      name: "Tokyo",
-      address: "tokyo.example",
-      region: "jpn-tky",
-      pool_count: 1,
-      open_to_users: true,
-      uri_scheme_xhttp: "vless://${UUID}@${DOMAIN}:443?type=xhttp&path=${PATH}",
-      connection_profiles: [
-        { kind: "raw-reality-vision", uri: reality },
-        { kind: "xhttp-encryption-vision", uri: encrypted },
-      ],
-    };
-    const swr = vi.mocked(useSWR);
-    swr.mockReturnValue({
-      data: [node],
-      error: undefined,
-      isLoading: false,
-      isValidating: false,
-      mutate: vi.fn(),
-    });
-    try {
-      const { rerender } = render(<VlessQrCard proxyUuid={uuid} copy={copy} />);
-      await waitFor(() =>
-        expect(toDataURLMock).toHaveBeenLastCalledWith(
-          expect.stringContaining("@tokyo.example:443"),
-          expect.any(Object),
-        ),
-      );
-      fireEvent.click(screen.getByText(/高级选型/));
-      fireEvent.click(
-        screen.getByRole("button", { name: "RAW + REALITY + Vision" }),
-      );
-      await waitFor(() =>
-        expect(toDataURLMock).toHaveBeenLastCalledWith(
-          reality,
-          expect.any(Object),
-        ),
-      );
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: "XHTTP + TLS + VLESS Encryption + Vision",
-        }),
-      );
-      await waitFor(() =>
-        expect(toDataURLMock).toHaveBeenLastCalledWith(
-          encrypted,
-          expect.any(Object),
-        ),
-      );
-
-      rerender(
-        <VlessQrCard
-          proxyUuid="22222222-2222-4222-8222-222222222222"
-          copy={copy}
-        />,
-      );
-      expect(screen.queryByText(/高级选型/)).toBeNull();
-      await waitFor(() =>
-        expect(toDataURLMock).toHaveBeenLastCalledWith(
-          expect.stringContaining(
-            "vless://22222222-2222-4222-8222-222222222222@tokyo.example:443",
+  it.each(["mlkem768x25519", "mlkem768x25519plus"])(
+    "starts on standard XHTTP and offers the Accounts URI for %s",
+    async (encryption) => {
+      const uuid = "11111111-1111-4111-8111-111111111111";
+      const jp05 = "jp-xconnect-05.svc.plus";
+      const reality = `vless://${uuid}@${jp05}:443?type=tcp&security=reality&pbk=test&flow=xtls-rprx-vision#reality`;
+      const encrypted = `vless://${uuid}@${jp05}:443?type=xhttp&security=tls&path=%2Fsplit&encryption=${encryption}.native.0rtt.test&flow=xtls-rprx-vision#encrypted`;
+      const node = {
+        name: "Tokyo",
+        address: jp05,
+        region: "jpn-tky",
+        pool_count: 1,
+        open_to_users: true,
+        uri_scheme_xhttp:
+          "vless://${UUID}@${DOMAIN}:443?type=xhttp&path=${PATH}",
+        connection_profiles: [
+          { kind: "raw-reality-vision", uri: reality },
+          { kind: "xhttp-encryption-vision", uri: encrypted },
+        ],
+      };
+      const swr = vi.mocked(useSWR);
+      swr.mockReturnValue({
+        data: [node],
+        error: undefined,
+        isLoading: false,
+        isValidating: false,
+        mutate: vi.fn(),
+      });
+      try {
+        const { rerender } = render(
+          <VlessQrCard proxyUuid={uuid} copy={copy} />,
+        );
+        await waitFor(() =>
+          expect(toDataURLMock).toHaveBeenLastCalledWith(
+            expect.stringContaining(`@${jp05}:443?type=xhttp&path=%2Fsplit`),
+            expect.any(Object),
           ),
-          expect.any(Object),
-        ),
-      );
-    } finally {
-      swr.mockReset();
-    }
-  });
+        );
+        fireEvent.click(screen.getByText(/高级选型/));
+        fireEvent.click(
+          screen.getByRole("button", { name: "RAW + REALITY + Vision" }),
+        );
+        await waitFor(() =>
+          expect(toDataURLMock).toHaveBeenLastCalledWith(
+            reality,
+            expect.any(Object),
+          ),
+        );
+        fireEvent.click(
+          screen.getByRole("button", {
+            name: "XHTTP + TLS + VLESS Encryption + Vision",
+          }),
+        );
+        await waitFor(() =>
+          expect(toDataURLMock).toHaveBeenLastCalledWith(
+            encrypted,
+            expect.any(Object),
+          ),
+        );
+
+        rerender(
+          <VlessQrCard
+            proxyUuid="22222222-2222-4222-8222-222222222222"
+            copy={copy}
+          />,
+        );
+        expect(screen.queryByText(/高级选型/)).toBeNull();
+        await waitFor(() =>
+          expect(toDataURLMock).toHaveBeenLastCalledWith(
+            expect.stringContaining(
+              `vless://22222222-2222-4222-8222-222222222222@${jp05}:443?type=xhttp&path=%2Fsplit`,
+            ),
+            expect.any(Object),
+          ),
+        );
+      } finally {
+        swr.mockReset();
+      }
+    },
+  );
 });

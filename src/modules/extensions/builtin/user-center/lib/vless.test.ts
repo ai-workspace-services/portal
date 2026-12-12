@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { buildVlessUri } from './vless'
+import { availableAdvancedVlessProfiles, buildVlessUri } from './vless'
 
 const node = {
   name: 'agent-proxy-selfhost-prod.svc.plus',
@@ -55,5 +55,35 @@ describe('buildVlessUri', () => {
     expect(uri).toBe(
       'vless://01a061cc-9efe-77df-8003-3bea6da81dc5@ph-xconnect.svc.plus:443?encryption=none&type=xhttp&security=tls&host=ph-xconnect.svc.plus&path=%2Fsplit&mode=auto&sni=ph-xconnect.svc.plus&fp=chrome&alpn=h2%2Chttp%2F1.1%2Ch3#ph-surfercloud-01',
     )
+  })
+})
+
+describe('JP05 advanced VLESS profiles', () => {
+  const jp05 = 'jp-xconnect-05.svc.plus'
+  const uuid = '11111111-1111-4111-8111-111111111111'
+  const profile = {
+    kind: 'xhttp-encryption-vision' as const,
+    uri: `vless://${uuid}@${jp05}:443?type=xhttp&security=tls&path=%2Fsplit&flow=xtls-rprx-vision&encryption=mlkem768x25519plus.native.0rtt.test&sni=jp-xconnect-05-encrypted.svc.plus&host=jp-xconnect-05-encrypted.svc.plus`,
+  }
+  const jp05Node = { ...node, address: jp05, connection_profiles: [profile] }
+
+  it('allows the provisioned JP05 profile with a distinct TLS and XHTTP host', () => {
+    expect(availableAdvancedVlessProfiles(jp05Node, uuid)).toEqual([profile])
+  })
+
+  it('rejects profiles on non-JP05 nodes and profiles dialing a different host', () => {
+    expect(availableAdvancedVlessProfiles({ ...jp05Node, address: node.address }, uuid)).toEqual([])
+    expect(availableAdvancedVlessProfiles({
+      ...jp05Node,
+      connection_profiles: [{ ...profile, uri: profile.uri.replace(`@${jp05}:`, `@${node.address}:`) }],
+    }, uuid)).toEqual([])
+  })
+
+  it('rejects unknown encryption prefixes and UUIDs without a JP05 profile', () => {
+    expect(availableAdvancedVlessProfiles(jp05Node, '22222222-2222-4222-8222-222222222222')).toEqual([])
+    expect(availableAdvancedVlessProfiles({
+      ...jp05Node,
+      connection_profiles: [{ ...profile, uri: profile.uri.replace('mlkem768x25519plus.', 'mlkem768x25519extra.') }],
+    }, uuid)).toEqual([])
   })
 })
