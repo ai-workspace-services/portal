@@ -104,6 +104,8 @@ export type AdvancedVlessKind = keyof typeof advancedVlessLabels
 
 type AdvancedVlessProfile = { kind: AdvancedVlessKind; uri: string }
 
+const ADVANCED_VLESS_HOST = 'jp-xconnect-05.svc.plus'
+
 export type VlessNode = {
   private?: boolean
   name: string
@@ -131,7 +133,8 @@ export function availableAdvancedVlessProfiles(
   rawUuid: string | null | undefined,
 ): AdvancedVlessProfile[] {
   const uuid = rawUuid?.trim()
-  if (!uuid || !Array.isArray(node?.connection_profiles)) return []
+  if (!uuid || node?.address.trim().toLowerCase() !== ADVANCED_VLESS_HOST ||
+      !Array.isArray(node.connection_profiles)) return []
 
   const profiles = (Object.keys(advancedVlessLabels) as AdvancedVlessKind[])
     .map((kind) => node.connection_profiles?.find((profile) => profile?.kind === kind))
@@ -140,7 +143,7 @@ export function availableAdvancedVlessProfiles(
     try {
       const uri = new URL(profile.uri)
       const params = uri.searchParams
-      if (uri.protocol !== 'vless:' || !uri.hostname || uri.port !== '443' ||
+      if (uri.protocol !== 'vless:' || uri.hostname.toLowerCase() !== ADVANCED_VLESS_HOST || uri.port !== '443' ||
           uri.username !== uuid || uri.password || params.get('flow') !== 'xtls-rprx-vision') {
         return false
       }
@@ -149,8 +152,10 @@ export function availableAdvancedVlessProfiles(
         return (transport === 'tcp' || transport === 'raw') &&
           params.get('security') === 'reality' && Boolean(params.get('pbk'))
       }
+      const encryption = params.get('encryption') ?? ''
       return transport === 'xhttp' && params.get('security') === 'tls' &&
-        Boolean(params.get('encryption')?.startsWith('mlkem768x25519.')) &&
+        (encryption.startsWith('mlkem768x25519.') ||
+          encryption.startsWith('mlkem768x25519plus.')) &&
         params.get('path') === '/split'
     } catch {
       return false
