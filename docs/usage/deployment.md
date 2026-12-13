@@ -20,7 +20,7 @@ The current `ci-pipeline.yml` builds the image but does not yet open a GitOps PR
 
 The separate `console-uat-pipeline.yml` deploys the Cloudflare SSR Worker directly. It is independent of the K3s SIT/UAT GitOps and Flagger path and must not be presented as a Flagger release.
 
-The build job exposes the immutable `image_digest_ref` output and records the same reference in `console-build-provenance-*`. A dedicated GitOps owner workflow should accept that digest, update only the selected environment's Console image declaration, open a PR, and wait for Flux/Flagger analysis before declaring SIT accepted. UAT promotion must reuse the accepted digest, not rebuild it.
+The build job exposes the immutable `image_digest_ref` output and records the same reference in `console-build-provenance-*`. A dedicated GitOps owner workflow should accept that digest, update only the selected environment's Console image declaration, open a PR, and wait for Flux/Flagger analysis before declaring SIT accepted. In the current SIT HelmRelease the Console image is declared both as the Deployment image and as `FRONTEND_IMAGE`; the GitOps update must keep both references identical. UAT promotion must reuse the accepted digest, not rebuild it.
 
 The production frontend is deployed as a prebuilt container image from GitHub Actions.
 
