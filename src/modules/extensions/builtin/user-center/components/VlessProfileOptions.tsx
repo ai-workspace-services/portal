@@ -11,6 +11,11 @@ import {
 
 const STANDARD_PROFILE_LABEL = "XHTTP + TLS";
 
+const profileImportNames: Record<AdvancedVlessKind, string> = {
+  "raw-reality-vision": "低延迟",
+  "xhttp-encryption-vision": "加密",
+};
+
 export function useVlessProfile(
   node: VlessNode | undefined,
   accountId: string | null | undefined,
@@ -37,6 +42,13 @@ export function useVlessProfile(
   return {
     profiles,
     selected,
+    label: selected ? advancedVlessLabels[selected.kind] : STANDARD_PROFILE_LABEL,
+    connectionUri: (standardUri: string | null | undefined) => {
+      const uri = selected?.uri ?? standardUri;
+      if (!uri || profiles.length === 0) return uri;
+      const name = selected ? profileImportNames[selected.kind] : "通用";
+      return uri.split("#", 1)[0] + "#" + `${node?.address}-${encodeURIComponent(name)}`;
+    },
     select: (kind?: AdvancedVlessKind) => {
       setSelection(kind ? { scope, kind } : null);
     },
