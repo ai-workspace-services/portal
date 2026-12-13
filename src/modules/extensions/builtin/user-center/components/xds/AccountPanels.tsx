@@ -490,7 +490,7 @@ export function VlessConnectionCard({
       buildVlessUri(proxyUuid, node?.uri_scheme_xhttp ? standardXhttpNode(node) : node),
     [proxyUuid, node],
   );
-  const uri = accessPaused ? null : profiles.selected?.uri ?? standardUri;
+  const uri = accessPaused ? null : profiles.connectionUri(standardUri);
   const [generatedQr, setQr] = useState<{ uri: string; dataUrl: string } | null>(null);
   const qr = generatedQr?.uri === uri ? generatedQr?.dataUrl : undefined;
   const [copied, setCopied] = useState(false);
@@ -541,36 +541,41 @@ export function VlessConnectionCard({
   }, [uri]);
 
   const qrContent = (
-    <div className={qr && uri ? "xds-qr xds-qr-ready" : "xds-qr"}>
-      {qr && uri ? (
-        <Image
-          src={qr}
-          alt={zh ? "VLESS 订阅二维码" : "VLESS subscription QR code"}
-          width={102}
-          height={102}
-          unoptimized
-          style={{ width: "100%", height: "auto" }}
-        />
-      ) : (
-        <div
-          style={{
-            display: "grid",
-            placeItems: "center",
-            height: "100%",
-            fontSize: "var(--fs-micro)",
-            color: "var(--text-tertiary)",
-          }}
-        >
-          {accessPaused
-            ? zh
-              ? "连接已暂停"
-              : "Connection paused"
-            : zh
-              ? "二维码待生成"
-              : "QR code pending"}
-        </div>
+    <figure className="m-0 space-y-2">
+      <div className={qr && uri ? "xds-qr xds-qr-ready" : "xds-qr"}>
+        {qr && uri ? (
+          <Image
+            src={qr}
+            alt={zh ? "VLESS 订阅二维码" : "VLESS subscription QR code"}
+            width={102}
+            height={102}
+            unoptimized
+            style={{ width: "100%", height: "auto" }}
+          />
+        ) : (
+          <div
+            style={{
+              display: "grid",
+              placeItems: "center",
+              height: "100%",
+              fontSize: "var(--fs-micro)",
+              color: "var(--text-tertiary)",
+            }}
+          >
+            {accessPaused
+              ? zh
+                ? "连接已暂停"
+                : "Connection paused"
+              : zh
+                ? "二维码待生成"
+                : "QR code pending"}
+          </div>
+        )}
+      </div>
+      {qr && uri && (
+        <figcaption className="text-sm font-semibold" aria-live="polite">{profiles.label}</figcaption>
       )}
-    </div>
+    </figure>
   );
 
   const cardBody = (

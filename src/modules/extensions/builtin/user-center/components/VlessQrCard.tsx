@@ -80,7 +80,7 @@ function VlessQrCardContent({
     [rawNode],
   )
   const profiles = useVlessProfile(rawNode, accountId, proxyUuid)
-  const vlessUri = profiles.selected?.uri ?? buildVlessUri(proxyUuid, effectiveNode)
+  const vlessUri = profiles.connectionUri(buildVlessUri(proxyUuid, effectiveNode))
   const currentQr = qr?.uri === vlessUri ? qr : null
   const qrDataUrl = currentQr?.dataUrl
   const generationError = currentQr && !qrDataUrl ? copy.error : null
@@ -261,6 +261,7 @@ function VlessQrCardContent({
               <div className="flex flex-1 flex-col gap-2 text-xs text-[var(--color-text-subtle)]">
                 <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-surface-border)] bg-[var(--color-surface-muted)] p-3 text-eyebrow text-[var(--color-text)]">
                   <p className="mb-1 text-eyebrow font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">{copy.linkLabel}</p>
+                  <p className="font-semibold" aria-live="polite">{profiles.label}</p>
                   <p className="font-mono text-xs text-[var(--color-text-subtle)]">{copy.linkHelper}</p>
                 </div>
               </div>
