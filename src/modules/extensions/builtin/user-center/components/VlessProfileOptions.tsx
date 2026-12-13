@@ -1,0 +1,84 @@
+"use client";
+
+import { useMemo, useState } from "react";
+
+import {
+  advancedVlessLabels,
+  availableAdvancedVlessProfiles,
+  type AdvancedVlessKind,
+  type VlessNode,
+} from "../lib/vless";
+
+const STANDARD_PROFILE_LABEL = "XHTTP + TLS";
+
+export function useVlessProfile(
+  node: VlessNode | undefined,
+  accountId: string | null | undefined,
+  proxyUuid: string | null | undefined,
+  enabled = true,
+) {
+  const profiles = useMemo(
+    () => (enabled ? availableAdvancedVlessProfiles(node, proxyUuid) : []),
+    [enabled, node, proxyUuid],
+  );
+  const [selection, setSelection] = useState<{
+    scope: string;
+    kind: AdvancedVlessKind;
+  } | null>(null);
+  const scope = JSON.stringify([accountId, proxyUuid, node?.address]);
+  const selected =
+    selection?.scope === scope
+      ? profiles.find(({ kind }) => kind === selection.kind)
+      : undefined;
+
+  // A revoked option or a new account requires a fresh selection.
+  if (selection && !selected) setSelection(null);
+
+  return {
+    profiles,
+    selected,
+    select: (kind?: AdvancedVlessKind) => {
+      setSelection(kind ? { scope, kind } : null);
+    },
+  };
+}
+
+export function VlessProfileOptions({
+  profiles,
+  selected,
+  select,
+  zh,
+}: ReturnType<typeof useVlessProfile> & { zh: boolean }) {
+  if (profiles.length === 0) return null;
+  const options = [
+    { kind: undefined, label: STANDARD_PROFILE_LABEL },
+    ...profiles.map(({ kind }) => ({ kind, label: advancedVlessLabels[kind] })),
+  ];
+
+  return (
+    <details className="rounded-md border border-[color:var(--color-surface-border)] px-3 py-2 text-xs">
+      <summary className="cursor-pointer font-medium text-[var(--color-text)]">
+        {zh ? "高级选型" : "Advanced options"} ·{" "}
+        {selected ? advancedVlessLabels[selected.kind] : STANDARD_PROFILE_LABEL}
+      </summary>
+      <p className="mt-2 text-[var(--color-text-subtle)]">
+        {zh
+          ? "高级线路需要支持 REALITY 或 VLESS Encryption 的客户端。旧版 XConnect 请使用 XHTTP + TLS。"
+          : "Advanced connections require a client that supports REALITY or VLESS Encryption. Use XHTTP + TLS with older XConnect versions."}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {options.map(({ kind, label }) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={kind === selected?.kind}
+            onClick={() => select(kind)}
+            className="rounded-md px-3 py-1 font-medium text-[var(--color-text)] hover:bg-[var(--color-surface-border)] aria-pressed:bg-[var(--color-primary-muted)] aria-pressed:text-[var(--color-primary)]"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}

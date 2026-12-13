@@ -72,6 +72,7 @@ import {
   fetchAccountUsageBuckets,
   fetchAccountUsageSummary,
 } from "../lib/fetchAccountUsage";
+import { agentNodesKey } from "../lib/agent-nodes-key";
 import { fetchAgentNodes } from "../lib/fetchAgentNodes";
 import type { VlessNode } from "../lib/vless";
 
@@ -132,9 +133,9 @@ export default function UserCenterAccountRoute() {
     error: nodesError,
     mutate: mutateNodes,
   } = useSWR<VlessNode[]>(
-    user ? ["user-center-agent-nodes", user.id, user.proxyUuid] : null,
+    agentNodesKey(user?.id, user?.proxyUuid),
     fetchAgentNodes,
-    { refreshInterval: 30_000 },
+    { refreshInterval: 30_000, keepPreviousData: false },
   );
 
   const monthStart = useMemo(() => {
@@ -203,6 +204,7 @@ export default function UserCenterAccountRoute() {
       onSetupMfa={handleSetupMfa}
       connectionContent={
         <VlessConnectionCard
+          accountId={user?.id}
           proxyUuid={proxyUuid}
           nodes={nodeList}
           zh={zh}
@@ -583,7 +585,12 @@ export default function UserCenterAccountRoute() {
         ) : null}
 
         {isReadOnlyRole ? (
-          <VlessConnectionCard proxyUuid={proxyUuid} nodes={nodeList} zh={zh} />
+          <VlessConnectionCard
+            accountId={user?.id}
+            proxyUuid={proxyUuid}
+            nodes={nodeList}
+            zh={zh}
+          />
         ) : null}
 
         {/* ── 实时流量 + 配额 ── */}

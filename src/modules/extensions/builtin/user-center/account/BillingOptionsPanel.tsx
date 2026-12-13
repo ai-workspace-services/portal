@@ -32,9 +32,12 @@ import {
   type CatalogPlan,
 } from "@modules/billing/catalog";
 import { useLanguage } from "@i18n/LanguageProvider";
+import { isAccountNodeCacheKey } from "../lib/agent-nodes-key";
 import MembershipTierMark from "../components/MembershipTierMark";
 
 export default function BillingOptionsPanel({
+  accountId,
+  proxyUuid,
   currentPlanId,
   cancelingExternalId,
   cancelingExpiresAt,
@@ -45,6 +48,8 @@ export default function BillingOptionsPanel({
   mobile = false,
   initialPlanId,
 }: {
+  accountId?: string;
+  proxyUuid?: string;
   currentPlanId?: string;
   cancelingExternalId?: string;
   cancelingExpiresAt?: string | null;
@@ -115,6 +120,7 @@ export default function BillingOptionsPanel({
           };
           if (settled) {
             void mutate((key) => {
+              if (isAccountNodeCacheKey(key, accountId, proxyUuid)) return true;
               const name = Array.isArray(key) ? key[0] : key;
               return (
                 typeof name === "string" &&
@@ -123,8 +129,6 @@ export default function BillingOptionsPanel({
                   "account-usage-summary",
                   "account-billing-summary",
                   "account-policy",
-                  "user-center-agent-nodes",
-                  "team-nodes",
                 ].includes(name)
               );
             }).catch(() => undefined);
@@ -155,7 +159,7 @@ export default function BillingOptionsPanel({
       active = false;
       window.clearInterval(timer);
     };
-  }, [currentPlanId, mutate, refreshNonce]);
+  }, [accountId, currentPlanId, mutate, proxyUuid, refreshNonce]);
 
   const catalogOptions = useMemo(
     () => billingPlans(catalog).map(({ plan }) => plan),

@@ -86,4 +86,29 @@ describe('JP05 advanced VLESS profiles', () => {
       connection_profiles: [{ ...profile, uri: profile.uri.replace('mlkem768x25519plus.', 'mlkem768x25519extra.') }],
     }, uuid)).toEqual([])
   })
+  it.each([
+    ['uppercase scheme', 'vless://', 'VLESS://'],
+    ['empty password', `@${jp05}`, `:@${jp05}`],
+    ['duplicate decoded query parameters', 'type=xhttp', 'type=xhttp&typ%65=ws'],
+    ['malformed query escape', 'path=%2Fsplit', 'path=%2Fsplit&extra=%zz'],
+    ['missing key material', '.native.0rtt.test', '.native.0rtt.'],
+    ['incomplete encryption', '.native.0rtt.test', '.test'],
+  ])('rejects an advanced URI with %s', (_, from, to) => {
+    expect(availableAdvancedVlessProfiles({
+      ...jp05Node,
+      connection_profiles: [{ ...profile, uri: profile.uri.replace(from, to) }],
+    }, uuid)).toEqual([])
+  })
+
+  it('requires an explicit REALITY SNI', () => {
+    const reality = {
+      kind: 'raw-reality-vision' as const,
+      uri: `vless://${uuid}@${jp05}:443?type=raw&security=reality&pbk=test&flow=xtls-rprx-vision`,
+    }
+    expect(availableAdvancedVlessProfiles({
+      ...jp05Node,
+      connection_profiles: [reality],
+    }, uuid)).toEqual([])
+  })
+
 })

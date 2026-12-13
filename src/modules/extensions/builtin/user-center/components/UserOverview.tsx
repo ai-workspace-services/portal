@@ -203,6 +203,7 @@ export default function UserOverview({
 
         {!hideVless ? (
           <VlessQrCard
+            accountId={user?.id}
             proxyUuid={vlessProxyUuid}
             copy={copy.cards.vless}
             className={dashboardLayout ? "xl:col-span-6" : ""}

@@ -105,6 +105,8 @@ export type AdvancedVlessKind = keyof typeof advancedVlessLabels
 type AdvancedVlessProfile = { kind: AdvancedVlessKind; uri: string }
 
 const ADVANCED_VLESS_HOST = 'jp-xconnect-05.svc.plus'
+const ADVANCED_VLESS_ENCRYPTION =
+  /^mlkem768x25519(?:plus)?\.(?:native|xorpub|random)\.(?:0rtt|1rtt)\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/
 
 export type VlessNode = {
   private?: boolean
@@ -136,43 +138,74 @@ export function availableAdvancedVlessProfiles(
   if (!uuid || node?.address.trim().toLowerCase() !== ADVANCED_VLESS_HOST ||
       !Array.isArray(node.connection_profiles)) return []
 
-  const profiles = (Object.keys(advancedVlessLabels) as AdvancedVlessKind[])
-    .map((kind) => node.connection_profiles?.find((profile) => profile?.kind === kind))
-  return profiles.filter((profile): profile is AdvancedVlessProfile => {
-    if (typeof profile?.uri !== 'string') return false
-    try {
-      const uri = new URL(profile.uri)
-      const params = uri.searchParams
-      if (uri.protocol !== 'vless:' || uri.hostname.toLowerCase() !== ADVANCED_VLESS_HOST || uri.port !== '443' ||
-          uri.username !== uuid || uri.password || params.get('flow') !== 'xtls-rprx-vision') {
-        return false
-      }
-      const transport = params.get('type')
-      if (profile.kind === 'raw-reality-vision') {
-        return (transport === 'tcp' || transport === 'raw') &&
-          params.get('security') === 'reality' && Boolean(params.get('pbk'))
-      }
-      const encryption = params.get('encryption') ?? ''
-      return transport === 'xhttp' && params.get('security') === 'tls' &&
-        (encryption.startsWith('mlkem768x25519.') ||
-          encryption.startsWith('mlkem768x25519plus.')) &&
-        params.get('path') === '/split'
-    } catch {
+  const supportedKinds = Object.keys(advancedVlessLabels) as AdvancedVlessKind[]
+  return supportedKinds.flatMap((kind) => {
+    const profile = node.connection_profiles?.find(
+      (candidate) => candidate?.kind === kind && matchesAdvancedVlessProfile(candidate, uuid),
+    )
+    return profile ? [profile] : []
+  })
+}
+
+function matchesAdvancedVlessProfile(profile: AdvancedVlessProfile, uuid: string): boolean {
+  if (typeof profile.uri !== 'string') return false
+  const authority = /^vless:\/\/([^/?#]+)/.exec(profile.uri)?.[1]
+  if (!authority?.endsWith(':443') || authority.slice(0, authority.lastIndexOf('@')).includes(':')) {
+    return false
+  }
+
+  try {
+    const uri = new URL(profile.uri)
+    const params = uri.searchParams
+    const query = uri.search.slice(1)
+    const parameterNames = Array.from(params.keys())
+    // Match the controller's strict query parsing. URLSearchParams otherwise
+    // accepts malformed percent escapes and reads only the first duplicate.
+    decodeURIComponent(query)
+    if (
+      query.includes(';') ||
+      new Set(parameterNames).size !== parameterNames.length ||
+      uri.hostname.toLowerCase() !== ADVANCED_VLESS_HOST ||
+      decodeURIComponent(uri.username) !== uuid ||
+      params.get('flow') !== 'xtls-rprx-vision'
+    ) {
       return false
     }
-  })
+    const transport = params.get('type')
+    if (profile.kind === 'raw-reality-vision') {
+      return (transport === 'tcp' || transport === 'raw') &&
+        params.get('security') === 'reality' &&
+        Boolean(params.get('pbk')?.trim()) &&
+        Boolean(params.get('sni')?.trim())
+    }
+    return transport === 'xhttp' && params.get('security') === 'tls' &&
+      params.get('path') === '/split' &&
+      ADVANCED_VLESS_ENCRYPTION.test(params.get('encryption') ?? '')
+  } catch {
+    return false
+  }
 }
 
 function resolveTransportPort(node: VlessNode | undefined, transport: VlessTransport, fallback: number): number {
   const byTransport = transport === 'xhttp' ? node?.xhttp_port : node?.tcp_port
   const byNodePort = node?.transport === transport ? node?.port : undefined
-  const port = byTransport ?? byNodePort
+  return [byTransport, byNodePort].find(
+    (port) => typeof port === 'number' && Number.isFinite(port) && port > 0,
+  ) ?? fallback
+}
 
-  if (typeof port === 'number' && Number.isFinite(port) && port > 0) {
-    return port
+/** Use the original transport to resolve the standard XHTTP port. */
+export function standardXhttpNode(node: VlessNode): VlessNode {
+  const port = resolveTransportPort(node, 'xhttp', 443)
+  return {
+    ...node,
+    transport: 'xhttp',
+    port,
+    xhttp_port: port,
+    server_name: node.server_name || node.address,
+    path: node.path || '/split',
+    mode: node.mode || 'auto',
   }
-
-  return fallback
 }
 
 function renderVlessUriFromScheme(scheme: string, values: Record<string, string>): string | null {

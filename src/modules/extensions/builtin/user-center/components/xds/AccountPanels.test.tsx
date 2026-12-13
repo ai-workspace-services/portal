@@ -449,3 +449,59 @@ describe("VlessConnectionCard availability", () => {
     );
   });
 });
+
+describe("VlessConnectionCard JP05 advanced options", () => {
+  const uuid = "11111111-1111-4111-8111-111111111111";
+  const address = "jp-xconnect-05.svc.plus";
+  const reality = `vless://${uuid}@${address}:443?type=raw&security=reality&sni=example.com&pbk=test&flow=xtls-rprx-vision`;
+  const encrypted = `vless://${uuid}@${address}:443?type=xhttp&security=tls&path=%2Fsplit&flow=xtls-rprx-vision&encryption=mlkem768x25519plus.native.0rtt.test`;
+  const standard: VlessNode = {
+    name: "JP05",
+    address,
+    region: "jpn-tky",
+    pool_count: 1,
+    open_to_users: true,
+    port: 1443,
+    transport: "tcp",
+    uri_scheme_xhttp:
+      "vless://${UUID}@${DOMAIN}:443?type=xhttp&path=${PATH}&sni=${SNI}",
+  };
+  const node: VlessNode = {
+    ...standard,
+    connection_profiles: [
+      { kind: "raw-reality-vision", uri: reality },
+      { kind: "xhttp-encryption-vision", uri: encrypted },
+    ],
+  };
+
+  it.each([false, true])("preserves standard by default with mobile=%s", async (mobile) => {
+    const card = (nodes: VlessNode[], accountId = "account-a") => (
+      <VlessConnectionCard accountId={accountId} proxyUuid={uuid} nodes={nodes} zh mobile={mobile} />
+    );
+    const expectQr = (value: string) =>
+      expect(toDataURLMock).toHaveBeenLastCalledWith(value, expect.any(Object));
+    const { rerender } = render(card([node]));
+    const standardUri = `vless://${uuid}@${address}:443?type=xhttp&path=%2Fsplit&sni=${address}&host=${address}`;
+    await waitFor(() => expectQr(standardUri));
+
+    fireEvent.click(screen.getByText(/高级选型/));
+    expect(screen.getByText(/旧版 XConnect 请使用 XHTTP/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "RAW + REALITY + Vision" }));
+    await waitFor(() => expectQr(reality));
+    fireEvent.click(screen.getByRole("button", { name: "XHTTP + TLS + VLESS Encryption + Vision" }));
+    await waitFor(() => expectQr(encrypted));
+
+    rerender(card([standard]));
+    await waitFor(() => expectQr(standardUri));
+    expect(screen.queryByText(/高级选型/)).not.toBeInTheDocument();
+    rerender(card([node]));
+    fireEvent.click(screen.getByText(/高级选型/));
+    expect(screen.getByRole("button", { name: "XHTTP + TLS" })).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "RAW + REALITY + Vision" }));
+    await waitFor(() => expectQr(reality));
+    rerender(card([node], "account-b"));
+    await waitFor(() => expectQr(standardUri));
+    expect(screen.getByRole("button", { name: "XHTTP + TLS" })).toHaveAttribute("aria-pressed", "true");
+  });
+});

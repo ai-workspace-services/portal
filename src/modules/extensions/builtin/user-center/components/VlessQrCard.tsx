@@ -9,13 +9,9 @@ import useSWR from 'swr'
 import { useLanguage } from '@i18n/LanguageProvider'
 
 import Card from './Card'
-import {
-  advancedVlessLabels,
-  availableAdvancedVlessProfiles,
-  buildVlessUri,
-  type AdvancedVlessKind,
-  type VlessNode,
-} from '../lib/vless'
+import { VlessProfileOptions, useVlessProfile } from './VlessProfileOptions'
+import { buildVlessUri, standardXhttpNode, type VlessNode } from '../lib/vless'
+import { agentNodesKey } from '../lib/agent-nodes-key'
 import { fetchAgentNodes } from '../lib/fetchAgentNodes'
 import { regionalNodeOptions } from '../lib/regionalPools'
 
@@ -34,21 +30,29 @@ export type VlessQrCopy = {
 }
 
 interface VlessQrCardProps {
+  accountId: string | null | undefined
   proxyUuid: string | null | undefined
   copy: VlessQrCopy
   className?: string
 }
 
-const DEFAULT_PROFILE = 'xhttp-tls'
 const DEFAULT_PROFILE_LABEL = 'XHTTP + TLS'
-type VlessProfileKind = AdvancedVlessKind | typeof DEFAULT_PROFILE
 
-export default function VlessQrCard({
+export default function VlessQrCard(props: VlessQrCardProps) {
+  return <VlessQrCardContent key={JSON.stringify(agentNodesKey(props.accountId, props.proxyUuid))} {...props} />
+}
+
+function VlessQrCardContent({
+  accountId,
   proxyUuid,
   copy,
   className,
 }: VlessQrCardProps) {
-  const { data: allNodes, error: nodesError } = useSWR<VlessNode[]>('user-center-agent-nodes', fetchAgentNodes, { refreshInterval: 30_000 })
+  const { data: allNodes, error: nodesError } = useSWR<VlessNode[]>(
+    agentNodesKey(accountId, proxyUuid),
+    fetchAgentNodes,
+    { refreshInterval: 30_000, keepPreviousData: false },
+  )
 
   const { language } = useLanguage()
 
@@ -62,7 +66,6 @@ export default function VlessQrCard({
   }, [allNodes, nodesError])
   const regionOptions = useMemo(() => regionalNodeOptions(nodes), [nodes])
   const [selectedRegionCode, setSelectedRegionCode] = useState<string | null>(null)
-  const [preferredProfile, setPreferredProfile] = useState<VlessProfileKind>(DEFAULT_PROFILE)
   const [isSelectorOpen, setIsSelectorOpen] = useState(false)
   const [qr, setQr] = useState<{ uri: string; dataUrl?: string } | null>(null)
   const [copied, setCopied] = useState(false)
@@ -72,30 +75,12 @@ export default function VlessQrCard({
       ?? regionOptions[0]?.node
   }, [regionOptions, selectedRegionCode])
 
-  const effectiveNode = useMemo((): VlessNode | undefined => {
-    if (!rawNode) return undefined
-    return {
-      ...rawNode,
-      transport: 'xhttp',
-      server_name: rawNode.server_name || rawNode.address,
-      path: rawNode.path || '/split',
-      mode: rawNode.mode || 'auto',
-    }
-  }, [rawNode])
-
-  const advancedProfiles = useMemo(
-    () => availableAdvancedVlessProfiles(rawNode, proxyUuid),
-    [rawNode, proxyUuid],
+  const effectiveNode = useMemo(
+    () => (rawNode ? standardXhttpNode(rawNode) : undefined),
+    [rawNode],
   )
-  const activeProfile = advancedProfiles.find(({ kind }) => kind === preferredProfile)
-  const profileOptions: Array<{ kind: VlessProfileKind; label: string }> = [
-    { kind: DEFAULT_PROFILE, label: DEFAULT_PROFILE_LABEL },
-    ...advancedProfiles.map(({ kind }) => ({ kind, label: advancedVlessLabels[kind] })),
-  ]
-  const vlessUri = useMemo(() => {
-    if (activeProfile) return activeProfile.uri
-    return effectiveNode && buildVlessUri(proxyUuid, effectiveNode)
-  }, [activeProfile, proxyUuid, effectiveNode])
+  const profiles = useVlessProfile(rawNode, accountId, proxyUuid)
+  const vlessUri = profiles.selected?.uri ?? buildVlessUri(proxyUuid, effectiveNode)
   const currentQr = qr?.uri === vlessUri ? qr : null
   const qrDataUrl = currentQr?.dataUrl
   const generationError = currentQr && !qrDataUrl ? copy.error : null
@@ -115,11 +100,6 @@ export default function VlessQrCard({
       cancelled = true
     }
   }, [vlessUri])
-
-  const selectProfile = (profile: VlessProfileKind) => {
-    setPreferredProfile(profile)
-    setCopied(false)
-  }
 
   const handleCopyLink = useCallback(async () => {
     if (!vlessUri) {
@@ -198,7 +178,8 @@ export default function VlessQrCard({
                         type="button"
                         onClick={() => {
                           setSelectedRegionCode(pool.key)
-                          selectProfile(DEFAULT_PROFILE)
+                          profiles.select()
+                          setCopied(false)
                           setIsSelectorOpen(false)
                         }}
                         className="flex w-full items-center justify-between px-3 py-2 text-left text-xs text-[var(--color-text)] hover:bg-[var(--color-primary-muted)]"
@@ -216,26 +197,15 @@ export default function VlessQrCard({
           )}
         </div>
 
-        {advancedProfiles.length > 0 ? (
-          <details className="rounded-md border border-[color:var(--color-surface-border)] px-3 py-2 text-xs">
-            <summary className="cursor-pointer font-medium text-[var(--color-text)]">
-              {language === 'zh' ? '高级选型' : 'Advanced options'} ·{' '}
-              {activeProfile ? advancedVlessLabels[activeProfile.kind] : DEFAULT_PROFILE_LABEL}
-            </summary>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {profileOptions.map(({ kind, label }) => (
-                <button
-                  key={kind}
-                  type="button"
-                  aria-pressed={kind === (activeProfile?.kind ?? DEFAULT_PROFILE)}
-                  onClick={() => selectProfile(kind)}
-                  className="rounded-md px-3 py-1 font-medium text-[var(--color-text)] hover:bg-[var(--color-surface-border)] aria-pressed:bg-[var(--color-primary-muted)] aria-pressed:text-[var(--color-primary)]"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </details>
+        {profiles.profiles.length > 0 ? (
+          <VlessProfileOptions
+            {...profiles}
+            select={(kind) => {
+              profiles.select(kind)
+              setCopied(false)
+            }}
+            zh={language === 'zh'}
+          />
         ) : (
           <p className="text-xs font-medium text-[var(--color-text)]">{DEFAULT_PROFILE_LABEL}</p>
         )}
