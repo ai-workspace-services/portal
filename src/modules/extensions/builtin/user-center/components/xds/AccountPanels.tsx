@@ -43,7 +43,7 @@ import {
   XdsEmpty,
   XdsMeter,
 } from "@/components/ui/xds";
-import { buildVlessUri, type VlessNode } from "../../lib/vless";
+import { buildVlessUri, standardXhttpNode, type VlessNode } from "../../lib/vless";
 import {
   groupRegionalPools,
   regionalClosureReasonLabel,
@@ -56,6 +56,7 @@ import type {
   AccountUsageSummary,
 } from "../../lib/fetchAccountUsage";
 
+import { VlessProfileOptions, useVlessProfile } from "../VlessProfileOptions";
 import { accountSyncPresentation } from "../../lib/accountSyncPresentation";
 
 const DASH = "—";
@@ -427,6 +428,7 @@ export function IdentityStrip({
 /* ═══════════════════════════════════ VLESS 连接卡 ═══════════════════════════════════ */
 
 export function VlessConnectionCard({
+  accountId,
   proxyUuid,
   nodes,
   zh,
@@ -435,6 +437,7 @@ export function VlessConnectionCard({
   mobile = false,
   onRefresh,
 }: {
+  accountId?: string;
   /** 代理 UUID —— VLESS 访问凭据，与账户身份 uuid 是两个字段（见 #220） */
   proxyUuid: string | null;
   nodes: VlessNode[];
@@ -481,11 +484,15 @@ export function VlessConnectionCard({
     if (selectedRegionCode !== currentRegion)
       setSelectedRegionCode(currentRegion);
   }, [node, regionOptions, selectedRegionCode]);
-  const uri = useMemo(
-    () => (accessPaused ? "" : buildVlessUri(proxyUuid, node)),
-    [proxyUuid, node, accessPaused],
+  const profiles = useVlessProfile(node, accountId, proxyUuid, !accessPaused);
+  const standardUri = useMemo(
+    () =>
+      buildVlessUri(proxyUuid, node?.uri_scheme_xhttp ? standardXhttpNode(node) : node),
+    [proxyUuid, node],
   );
-  const [qr, setQr] = useState<string | null>(null);
+  const uri = accessPaused ? null : profiles.selected?.uri ?? standardUri;
+  const [generatedQr, setQr] = useState<{ uri: string; dataUrl: string } | null>(null);
+  const qr = generatedQr?.uri === uri ? generatedQr?.dataUrl : undefined;
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -498,7 +505,7 @@ export function VlessConnectionCard({
     }
     toDataURL(uri, { margin: 1, width: 232, errorCorrectionLevel: "M" })
       .then((url) => {
-        if (!cancelled) setQr(url);
+        if (!cancelled) setQr({ uri, dataUrl: url });
       })
       .catch((err) => {
         console.warn("Failed to render VLESS QR", err);
@@ -582,7 +589,10 @@ export function VlessConnectionCard({
               className="xds-vless-region-select"
               aria-label={zh ? "选择节点区域" : "Choose node region"}
               value={selectedRegionCode ?? ""}
-              onChange={(event) => setSelectedRegionCode(event.target.value)}
+              onChange={(event) => {
+                setSelectedRegionCode(event.target.value);
+                profiles.select();
+              }}
             >
               {regionGroups.map((options) => (
                 <optgroup
@@ -607,7 +617,10 @@ export function VlessConnectionCard({
                     type="button"
                     aria-pressed={active}
                     className={`xds-vless-region${active ? " xds-is-active" : ""}`}
-                    onClick={() => setSelectedRegionCode(option.pool.key)}
+                    onClick={() => {
+                      setSelectedRegionCode(option.pool.key);
+                      profiles.select();
+                    }}
                   >
                     {`${option.pool.shortCode} ${zh ? "区域" : "Region"}${option.pool.private ? (zh ? " · 专属" : " · Private") : ""}`}
                   </button>
@@ -622,6 +635,7 @@ export function VlessConnectionCard({
           <code>{node.address}</code>
         </div>
       ) : null}
+      <VlessProfileOptions {...profiles} zh={zh} />
       {!mobile ? qrContent : null}
 
       <div style={{ minWidth: 0 }}>
@@ -715,8 +729,8 @@ export function VlessConnectionCard({
         title={zh ? "VLESS 连接" : "VLESS connection"}
         description={
           zh
-            ? "扫码或复制订阅链接，导入任意支持 VLESS 的客户端。"
-            : "Scan or copy the subscription link into any VLESS-capable client."
+            ? "扫码或复制订阅链接，导入兼容的 VLESS 客户端。"
+            : "Scan or copy the subscription link into a compatible VLESS client."
         }
         actions={
           uri ? (

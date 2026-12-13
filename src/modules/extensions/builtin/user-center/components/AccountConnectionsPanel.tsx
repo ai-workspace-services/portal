@@ -8,10 +8,12 @@ import { translations } from "@i18n/translations";
 
 import Card from "./Card";
 import VlessQrCard from "./VlessQrCard";
+import { agentNodesKey } from "../lib/agent-nodes-key";
 import { fetchAgentNodes } from "../lib/fetchAgentNodes";
 import type { VlessNode } from "../lib/vless";
 
 interface AccountConnectionsPanelProps {
+  accountId: string | null;
   proxyUuid: string | null;
 }
 
@@ -31,16 +33,18 @@ function visibleNode(node: VlessNode): boolean {
 }
 
 export default function AccountConnectionsPanel({
+  accountId,
   proxyUuid,
 }: AccountConnectionsPanelProps) {
   const { language } = useLanguage();
   const isChinese = language === "zh";
   const copy = translations[language].userCenter.overview.cards.vless;
   const { data, error, isLoading, mutate } = useSWR<VlessNode[]>(
-    "user-center-agent-nodes",
+    agentNodesKey(accountId, proxyUuid),
     fetchAgentNodes,
+    { keepPreviousData: false },
   );
-  const nodes = (data ?? []).filter(visibleNode);
+  const nodes = (error ? [] : data ?? []).filter(visibleNode);
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
@@ -176,7 +180,7 @@ export default function AccountConnectionsPanel({
         )}
       </Card>
 
-      <VlessQrCard proxyUuid={proxyUuid} copy={copy} />
+      <VlessQrCard accountId={accountId} proxyUuid={proxyUuid} copy={copy} />
     </div>
   );
 }

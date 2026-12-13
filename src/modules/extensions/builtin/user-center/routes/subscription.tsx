@@ -59,6 +59,7 @@ import {
 import RenewalPlanChange from "../account/RenewalPlanChange";
 import BillingOptionsPanel from "../account/BillingOptionsPanel";
 import SubscriptionStatusCard from "../account/SubscriptionStatusCard";
+import { isAccountNodeCacheKey } from "../lib/agent-nodes-key";
 import {
   fetchAccountBillingSummary,
   fetchAccountPolicy,
@@ -178,6 +179,7 @@ export default function UserCenterSubscriptionRoute() {
     await mutate();
     setRefreshNonce((n) => n + 1);
     await refreshCachedData((key) => {
+      if (isAccountNodeCacheKey(key, user?.id, user?.proxyUuid)) return true;
       const name = Array.isArray(key) ? key[0] : key;
       return (
         typeof name === "string" &&
@@ -186,12 +188,10 @@ export default function UserCenterSubscriptionRoute() {
           "account-usage-summary",
           "account-billing-summary",
           "account-policy",
-          "user-center-agent-nodes",
-          "team-nodes",
         ].includes(name)
       );
     }).catch(() => undefined);
-  }, [mutate, refreshCachedData]);
+  }, [mutate, refreshCachedData, user?.id, user?.proxyUuid]);
   const previousRefundStatus = useRef<string | undefined>(undefined);
   useEffect(() => {
     const status = refundReview?.status;
@@ -657,6 +657,8 @@ export default function UserCenterSubscriptionRoute() {
               ) : null}
               <PlanBody>
                 <BillingOptionsPanel
+                  accountId={user?.id}
+                  proxyUuid={user?.proxyUuid}
                   mobile={mobile}
                   initialPlanId={
                     mobile ? (searchParams.get("plan") ?? undefined) : undefined

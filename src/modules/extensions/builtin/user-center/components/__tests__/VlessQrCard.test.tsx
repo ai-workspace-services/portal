@@ -57,6 +57,7 @@ describe("VlessQrCard", () => {
   it("keeps the XHTTP connection, copy, and QR download controls available by default", async () => {
     render(
       <VlessQrCard
+        accountId="account-a"
         proxyUuid="11111111-1111-4111-8111-111111111111"
         copy={copy}
       />,
@@ -79,12 +80,55 @@ describe("VlessQrCard", () => {
     );
   });
 
+  it("keeps the standard QR on XHTTP port 443 for a TCP-only node descriptor", async () => {
+    const swr = vi.mocked(useSWR);
+    const defaultSWR = swr.getMockImplementation();
+    swr.mockReturnValue({
+      data: [
+        {
+          name: "Custom Tokyo",
+          region: "jpn-tky",
+          pool_count: 1,
+          open_to_users: true,
+          transport: "tcp",
+          address: "custom-edge.svc.plus",
+          server_name: "custom-sni.svc.plus",
+          path: "/custom-split",
+          port: 1443,
+          uri_scheme_xhttp:
+            "vless://${UUID}@${DOMAIN}:443?type=xhttp&path=${PATH}&sni=${SNI}&extra_param=kept#${TAG}",
+        },
+      ],
+      error: undefined,
+      isLoading: false,
+      isValidating: false,
+      mutate: vi.fn(),
+    });
+    render(
+      <VlessQrCard
+        accountId="account-a"
+        proxyUuid="11111111-1111-4111-8111-111111111111"
+        copy={copy}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(toDataURLMock).toHaveBeenLastCalledWith(
+        expect.stringContaining(
+          "@custom-edge.svc.plus:443?type=xhttp&path=%2Fcustom-split&sni=custom-sni.svc.plus&extra_param=kept",
+        ),
+        expect.any(Object),
+      ),
+    );
+    swr.mockImplementation(defaultSWR!);
+  });
+
   it.each(["mlkem768x25519", "mlkem768x25519plus"])(
     "starts on standard XHTTP and offers the Accounts URI for %s",
     async (encryption) => {
       const uuid = "11111111-1111-4111-8111-111111111111";
       const jp05 = "jp-xconnect-05.svc.plus";
-      const reality = `vless://${uuid}@${jp05}:443?type=tcp&security=reality&pbk=test&flow=xtls-rprx-vision#reality`;
+      const reality = `vless://${uuid}@${jp05}:443?type=tcp&security=reality&sni=www.example.com&pbk=test&flow=xtls-rprx-vision#reality`;
       const encrypted = `vless://${uuid}@${jp05}:443?type=xhttp&security=tls&path=%2Fsplit&encryption=${encryption}.native.0rtt.test&flow=xtls-rprx-vision#encrypted`;
       const node = {
         name: "Tokyo",
@@ -109,7 +153,7 @@ describe("VlessQrCard", () => {
       });
       try {
         const { rerender } = render(
-          <VlessQrCard proxyUuid={uuid} copy={copy} />,
+          <VlessQrCard accountId="account-a" proxyUuid={uuid} copy={copy} />,
         );
         await waitFor(() =>
           expect(toDataURLMock).toHaveBeenLastCalledWith(
@@ -139,8 +183,31 @@ describe("VlessQrCard", () => {
           ),
         );
 
+        const originalState = swr.mock.results.at(-1)?.value;
+        swr.mockReturnValue({
+          ...originalState,
+          data: [{ ...node, connection_profiles: [] }],
+        });
+        rerender(<VlessQrCard accountId="account-a" proxyUuid={uuid} copy={copy} />);
+        await waitFor(() =>
+          expect(toDataURLMock).toHaveBeenLastCalledWith(
+            expect.stringContaining(`@${jp05}:443?type=xhttp&path=%2Fsplit`),
+            expect.any(Object),
+          ),
+        );
+        expect(screen.queryByText(/高级选型/)).toBeNull();
+
+        swr.mockReturnValue(originalState);
+        rerender(<VlessQrCard accountId="account-a" proxyUuid={uuid} copy={copy} />);
+        fireEvent.click(screen.getByText(/高级选型/));
+        expect(screen.getByRole("button", { name: "XHTTP + TLS" })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+
         rerender(
           <VlessQrCard
+            accountId="account-b"
             proxyUuid="22222222-2222-4222-8222-222222222222"
             copy={copy}
           />,
