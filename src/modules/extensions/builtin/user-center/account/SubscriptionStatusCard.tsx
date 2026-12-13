@@ -62,6 +62,28 @@ function isActiveRecord(record: SubscriptionStatusRecord): boolean {
   return Number.isNaN(timestamp) || timestamp > Date.now();
 }
 
+export function subscriptionExpired(
+  records: SubscriptionStatusRecord[],
+  usage?: AccountUsageSummary,
+) {
+  if (
+    usage?.networkAccessState !== "paused" ||
+    usage.networkAccessReason !== "subscription_required"
+  )
+    return false;
+  const subscriptions = records.filter((r) => r.kind === "subscription");
+  return (
+    !subscriptions.some(isActiveRecord) &&
+    subscriptions.some((r) => {
+      const end = r.meta?.expiresAt;
+      return (
+        r.status.toLowerCase() === "expired" ||
+        (typeof end === "string" && Date.parse(end) <= Date.now())
+      );
+    })
+  );
+}
+
 function isCancelingStripeRecord(record: SubscriptionStatusRecord): boolean {
   if (record.status.toLowerCase() !== "canceling") return false;
   if (record.provider && record.provider !== "stripe") return false;
@@ -102,8 +124,11 @@ export default function SubscriptionStatusCard({
         : activeRecords.length > 0 || assigned
           ? "success"
           : "neutral";
-  const statusLabel =
-    usageSummary?.networkAccessReason === "quota_exhausted"
+  const statusLabel = subscriptionExpired(records, usageSummary)
+    ? zh
+      ? "订阅已到期"
+      : "Subscription expired"
+    : usageSummary?.networkAccessReason === "quota_exhausted"
       ? zh
         ? "额度已用尽 · 已暂停"
         : "Quota exhausted · Paused"
@@ -124,18 +149,22 @@ export default function SubscriptionStatusCard({
                 ? "账务暂停"
                 : "Billing suspended"
               : state === "paused" || state === "blocked"
-                ? networkAccessLabel(state, usageSummary?.networkAccessReason, zh)
+                ? networkAccessLabel(
+                    state,
+                    usageSummary?.networkAccessReason,
+                    zh,
+                  )
                 : cancelingRecord
-                ? zh
-                  ? "已安排到期取消"
-                  : "Canceling at period end"
-                : activeRecords.length > 0 || assigned
                   ? zh
-                    ? "正常"
-                    : "Active"
-                  : zh
-                    ? "待分配"
-                    : "Awaiting assignment";
+                    ? "已安排到期取消"
+                    : "Canceling at period end"
+                  : activeRecords.length > 0 || assigned
+                    ? zh
+                      ? "正常"
+                      : "Active"
+                    : zh
+                      ? "待分配"
+                      : "Awaiting assignment";
 
   return (
     <XdsCard data-testid="subscription-status-card">
@@ -241,7 +270,8 @@ export default function SubscriptionStatusCard({
                   ? zh
                     ? "5 GB 一次性体验流量已用尽，节点流量已暂停（控制台登录正常）。订阅任意付费套餐后立即恢复访问。"
                     : "Your one-time 5 GB trial allowance has been exhausted and traffic is paused (console sign-in remains active). Subscribe to a paid plan to restore access."
-                  : usageSummary?.networkAccessReason === "subscription_required"
+                  : usageSummary?.networkAccessReason ===
+                      "subscription_required"
                     ? zh
                       ? "当前暂无有效付费订阅，节点流量已暂停（控制台登录正常）。选择套餐并完成订阅后自动开启流量。"
                       : "No active paid subscription; network traffic is paused (console sign-in remains active). Subscribe to reactivate access."

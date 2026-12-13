@@ -261,3 +261,20 @@ describe("BillingOptionsPanel", () => {
     await waitFor(() => expect(onResume).toHaveBeenCalledWith("sub_canceling_99"));
   });
 });
+
+it("reviews the mobile plan before checkout", async () => {
+  pending.mockResolvedValue({ pending: false });
+  checkout.mockClear();
+  preview.mockClear();
+  render(<BillingOptionsPanel mobile initialPlanId="PRO-MONTHLY-2026" />);
+  const review = await screen.findByRole("button", { name: "确认金额" });
+  expect(screen.getByText("订单摘要")).toBeTruthy();
+  expect(preview).not.toHaveBeenCalled();
+  fireEvent.click(review);
+  await waitFor(() =>
+    expect(preview).toHaveBeenCalledWith(
+      expect.objectContaining({ planId: "PRO-MONTHLY-2026" }),
+    ),
+  );
+  expect(checkout).not.toHaveBeenCalled();
+});

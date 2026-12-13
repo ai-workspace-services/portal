@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   billingPlans,
+  dailyPrice,
   buildXConnectPlanComparison,
   canUpgradeSubscription,
   catalogWithFamilyDefaults,
@@ -207,4 +208,20 @@ describe("three-family commercial billing catalog", () => {
     ]);
     expect(comparison.rows.some((r) => r.label === "欠费宽限期")).toBe(true);
   });
+});
+
+it("estimates daily rates only for recurring monthly and annual prices", () => {
+  const plan = {
+    ...DEFAULT_CATALOG_PLANS[0],
+    priceAmount: 5000,
+    priceUnit: "month",
+    priceCurrency: "CNY",
+  };
+  expect(dailyPrice(plan, "zh")).toBe("约 ¥1.67/天");
+  expect(
+    dailyPrice({ ...plan, priceUnit: "year", priceAmount: 50000 }, "en"),
+  ).toBe("≈ ¥1.37/day");
+  for (const priceUnit of ["hour", "once", "unknown"]) {
+    expect(dailyPrice({ ...plan, priceUnit }, "zh")).toBeUndefined();
+  }
 });

@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  DailyPriceNote,
+  MobilePlan,
+  PlanSummary,
+  PlanBar,
+} from "@/components/billing/MobilePlan";
+import { useXConnectMobile } from "@/lib/use-xconnect-mobile";
 import React, { useMemo, useState, Suspense } from "react";
 import BoundaryLink from "@/components/common/BoundaryLink";
 import { Check, Shield } from "lucide-react";
@@ -11,7 +18,8 @@ import MarketingNav from "@/components/marketing/MarketingNav";
 import DeviceSupportNotice from "@/modules/compliance/DeviceSupportNotice";
 import { useLanguage } from "../../i18n/LanguageProvider";
 import {
-  catalogWithFamilyDefaults,
+  billingPlans,
+  dailyPrice,
   formatPlanPrice,
   graceDays,
   isPurchasable,
@@ -21,7 +29,7 @@ import {
   planDescription,
   planFamily,
   planFeatureList,
-  useBillingCatalog,
+  useBillingCatalogState,
   XCONNECT_PRODUCT_SLUG,
   type CatalogPlan,
 } from "@modules/billing/catalog";
@@ -38,6 +46,7 @@ type PricingCard = {
   name: string;
   badge?: string;
   price: string;
+  daily?: string;
   period?: string;
   description: string;
   features: string[];
@@ -52,7 +61,7 @@ function buildDynamicCards(
   catalog: Map<string, CatalogPlan>,
 ): PricingCard[] {
   const locale = isChinese ? "zh" : "en";
-  const plans = catalogWithFamilyDefaults(catalog);
+  const plans = billingPlans(catalog).map(({ plan }) => plan);
 
   return plans.map((plan) => {
     const family = planFamily(plan) ?? "custom";
@@ -81,27 +90,28 @@ function buildDynamicCards(
         productSlug: XCONNECT_PRODUCT_SLUG,
         name: plan.displayName || plan.planId,
         badge,
-        price: price?.amount ?? (isChinese ? "即将上线" : "Coming soon"),
+        daily: dailyPrice(plan, locale),
+        price: price?.amount ?? "—",
         period: price?.period || undefined,
         description: planDescription(plan, locale),
         features: planFeatureList(plan, locale),
         highlight,
         button: purchasable
-          ? customCtaLabel ??
+          ? (customCtaLabel ??
             (checkoutMode === "payment"
               ? isChinese
                 ? "使用 Stripe 购买"
                 : "Pay with Stripe"
               : isChinese
                 ? "使用 Stripe 订阅"
-                : "Subscribe with Stripe")
+                : "Subscribe with Stripe"))
           : isChinese
-            ? "即将上线"
-            : "Coming soon",
+            ? "暂不可购买"
+            : "Unavailable",
         billingPlan: {
           mode: checkoutMode,
           planId: plan.planId,
-          stripePriceId: plan.stripePriceId ?? "",
+          stripePriceId: purchasable ? (plan.stripePriceId ?? "") : "",
         },
       };
     }
@@ -110,14 +120,13 @@ function buildDynamicCards(
       key: plan.planId,
       name: plan.displayName || plan.planId,
       badge,
+      daily: dailyPrice(plan, locale),
       price: price?.amount ?? (isChinese ? "¥0" : "$0"),
       period: price?.period || undefined,
       description: planDescription(plan, locale),
       features: planFeatureList(plan, locale),
       highlight,
-      button:
-        customCtaLabel ??
-        (isChinese ? "预约 / 联系我们" : "Contact us"),
+      button: customCtaLabel ?? (isChinese ? "预约 / 联系我们" : "Contact us"),
       href: planCtaHref(plan),
     };
   });
@@ -127,7 +136,9 @@ export default function PricesPage() {
   const { language } = useLanguage();
   const isChinese = language === "zh";
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const catalog = useBillingCatalog();
+  const mobile = useXConnectMobile();
+  const [choice, setChoice] = useState<string>();
+  const { catalog, loading } = useBillingCatalogState();
 
   const cards = useMemo(
     () => buildDynamicCards(isChinese, catalog),
@@ -179,7 +190,7 @@ export default function PricesPage() {
       key={card.key}
       className={`relative flex h-full flex-col rounded-2xl border p-6 ${
         card.highlight
-          ? "border-primary bg-primary/5 shadow-2xl shadow-primary/10"
+          ? "border-primary bg-primary/5 shadow-md shadow-primary/10"
           : "border-surface-border bg-surface"
       }`}
     >
@@ -199,6 +210,11 @@ export default function PricesPage() {
             <span className="text-xs text-text-muted">{card.period}</span>
           ) : null}
         </div>
+        {card.daily && (
+          <p className="mt-2 inline-block rounded-lg bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">
+            {card.daily}
+          </p>
+        )}
         <p className="mt-3 min-h-[2.5em] text-xs text-text-subtle">
           {card.description}
         </p>
@@ -228,7 +244,7 @@ export default function PricesPage() {
           type="button"
           onClick={() => void handleCheckout(card)}
           disabled={!card.billingPlan.stripePriceId}
-          className={`w-full rounded-lg py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+          className={`w-full rounded-xl py-3 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
             card.highlight
               ? "bg-primary text-white hover:bg-primary-hover"
               : "border border-surface-border bg-surface-muted text-text hover:bg-surface-hover"
@@ -239,7 +255,7 @@ export default function PricesPage() {
       ) : (
         <BoundaryLink
           href={card.href || "/"}
-          className={`w-full rounded-lg py-2 text-center text-xs font-semibold transition-colors ${
+          className={`w-full rounded-xl py-3 text-center text-sm font-semibold transition-colors ${
             card.highlight
               ? "bg-primary text-white hover:bg-primary-hover"
               : "border border-surface-border bg-surface-muted text-text hover:bg-surface-hover"
@@ -251,6 +267,124 @@ export default function PricesPage() {
     </div>
   );
 
+  const selected =
+    cards.find((c) => c.key === choice) ??
+    cards.find((c) => c.highlight && c.billingPlan?.stripePriceId) ??
+    cards.find((c) => c.billingPlan?.stripePriceId) ??
+    cards.find((c) => c.highlight) ??
+    cards[0];
+  const actionClass =
+    "rounded-xl bg-gradient-to-r from-blue-500 to-blue-700 px-4 py-3 text-sm font-semibold text-white";
+  if (!selected)
+    return (
+      <>
+        <MarketingNav />
+        <main className="mx-auto min-h-screen max-w-xl px-5 pt-24 text-center">
+          <h1 className="text-2xl font-bold">
+            {isChinese ? "选择套餐" : "Choose a plan"}
+          </h1>
+          <Suspense fallback={null}>
+            <CheckoutStatusBanner />
+          </Suspense>
+          <p role="status" className="my-6">
+            {loading
+              ? isChinese
+                ? "正在获取套餐价格…"
+                : "Loading prices…"
+              : isChinese
+                ? "未能获取套餐价格，请刷新重试。"
+                : "Could not load prices. Please refresh."}
+          </p>
+          {!loading && (
+            <button
+              className={actionClass}
+              onClick={() => window.location.reload()}
+            >
+              {isChinese ? "刷新" : "Refresh"}
+            </button>
+          )}
+        </main>
+        <Footer />
+      </>
+    );
+  if (mobile && selected)
+    return (
+      <>
+        <MarketingNav />
+        <main className="bg-surface-muted px-4 pb-24 pt-4">
+          <h1 className="mb-3 text-2xl font-bold">
+            {isChinese ? "选择套餐" : "Choose a plan"}
+          </h1>
+          <details className="mb-4 rounded-2xl bg-surface p-4 text-sm">
+            <summary className="font-semibold text-blue-600 dark:text-blue-400">
+              {isChinese
+                ? "新用户可体验 5 GB 公共节点流量"
+                : "5 GB public node trial for new users"}
+            </summary>
+            <p className="mt-2 text-text-muted">
+              {isChinese
+                ? `每个新账号限一次，不含私有节点。欠费宽限期为 ${effectiveGraceDays} 天。流量用尽或订阅到期后暂停流量，仍可登录控制台。`
+                : `One trial per account, excluding private nodes. Payments have a ${effectiveGraceDays}-day grace period. Traffic pauses on expiry or quota exhaustion. Console access remains available.`}
+            </p>
+          </details>
+          <Suspense fallback={null}>
+            <CheckoutStatusBanner />
+          </Suspense>
+          <div className="grid grid-cols-2 gap-3">
+            {cards.map((c) => (
+              <MobilePlan
+                key={c.key}
+                id={c.key}
+                name={c.name}
+                amount={c.price}
+                period={c.period}
+                daily={c.daily}
+                badge={c.badge}
+                detail={c.features[0]}
+                selected={selected.key === c.key}
+                onSelect={() => setChoice(c.key)}
+              />
+            ))}
+          </div>
+          <DailyPriceNote zh={isChinese} />
+          <PlanSummary
+            zh={isChinese}
+            name={selected.name}
+            features={
+              selected.features.length
+                ? selected.features
+                : [selected.description]
+            }
+          />
+          <DeviceSupportNotice lang={isChinese ? "zh" : "en"} />
+          <PlanBar>
+            <strong className="text-lg">
+              {selected.price}
+              <small>{selected.period}</small>
+            </strong>
+            {selected.billingPlan && !selected.billingPlan.stripePriceId ? (
+              <button disabled className={actionClass + " opacity-60"}>
+                {selected.button}
+              </button>
+            ) : selected.billingPlan ? (
+              <a
+                className={actionClass}
+                href={`/panel/subscription?plan=${encodeURIComponent(selected.key)}`}
+              >
+                {isChinese ? "下一步" : "Continue"}
+              </a>
+            ) : (
+              <BoundaryLink className={actionClass} href={selected.href || "/"}>
+                {selected.button}
+              </BoundaryLink>
+            )}
+          </PlanBar>
+        </main>
+        <div className="pb-28">
+          <Footer />
+        </div>
+      </>
+    );
   return (
     <div className="min-h-screen bg-background text-text transition-colors duration-150 flex flex-col">
       <MarketingNav />
@@ -298,6 +432,7 @@ export default function PricesPage() {
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {cards.map(renderPricingCard)}
           </div>
+          <DailyPriceNote zh={isChinese} />
 
           <div className="mx-auto mt-10 max-w-4xl">
             <DeviceSupportNotice lang={isChinese ? "zh" : "en"} />
