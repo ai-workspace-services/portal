@@ -169,7 +169,7 @@ yarn check:type-scale           # 字号阶梯守卫，规范见 skills/ui-typog
 | [AGENTS.md](AGENTS.md) | 给人和 AI Agent 的仓库边界与改动规则 |
 
 网站文案、产品文档与技术博客的权威来源是 `haitaopanhq/knowledge`，Portal 不再新增静态文案；
-运行时配置由 `ai-workspace-infra/gitops` 管理。
+运行时配置由 `ai-workspace-infra/gitops` 管理。K3s SIT/UAT 发布由 Portal CI 构建不可变镜像，GitOps PR 更新镜像摘要，Flux 调谐 HelmRelease，Flagger 通过指标逐步放量；UAT 应复用 SIT 已验收的同一镜像摘要。当前 Portal CI 仅产出镜像与 provenance，GitOps 仓当前声明 SIT Console Canary，尚未接通自动 GitOps PR 和 UAT K3s 目标。Cloudflare Worker 的专用 UAT 流程不属于 K3s/Flagger 发布链路，详见[部署指南](docs/usage/deployment.md)。
 本项目使用 [Apache-2.0](LICENSE) 许可证。
 
 ---

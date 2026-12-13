@@ -5,9 +5,8 @@ event_name="${EVENT_NAME:?EVENT_NAME is required}"
 input_environment="${INPUT_ENVIRONMENT:-}"
 ref_name="${REF_NAME:-}"
 
-# 这个仓库只做 CI: 构建并推送镜像。部署由 GitOps 侧完成 —— Doco-CD
-# (未来可能是 K3s/K8s reconciler) 从 gitops 仓拉取。所以这里不再解析
-# 目标主机, 也不再有 run_apply。
+# Portal 只构建并推送不可变镜像。SIT/UAT 目标状态由 GitOps PR 更新，
+# Flux reconciles HelmRelease，Flagger 分阶段调节 Canary 流量。
 #
 # deployment_environment 仍然要留: build job 用它设
 # NEXT_PUBLIC_RUNTIME_ENVIRONMENT, 那是编译进前端产物的值, 属于构建输入
