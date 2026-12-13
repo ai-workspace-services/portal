@@ -157,6 +157,8 @@ jobs:
     outputs:
       image_ref: ${{ steps.publish.outputs.image_ref }}
       image_tag: ${{ steps.publish.outputs.image_tag }}
+      image_digest_ref: ${{ steps.provenance.outputs.image }}
+      build_profile: ${{ inputs.portal_build_profile || 'generic' }}
     steps:
       - name: Check Out Repository
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -189,6 +191,7 @@ jobs:
         run: bash scripts/github-actions/publish-frontend-image.sh
 
       - name: Record immutable build provenance
+        id: provenance
         env:
           IMAGE_REF: ${{ needs.prep.outputs.image_ref }}
           FEATURE_SIT: ${{ inputs.feature_sit || false }}
@@ -198,7 +201,10 @@ jobs:
           IMAGE_METADATA_FILE: ${{ runner.temp }}/console-image-metadata.json
           BUILD_PROVENANCE_FILE: ${{ runner.temp }}/console-build-provenance.json
           PORTAL_BUILD_PROFILE: ${{ inputs.portal_build_profile || 'generic' }}
-        run: python3 scripts/github-actions/write-build-provenance.py
+        run: |
+          python3 scripts/github-actions/write-build-provenance.py
+          image_ref=$(python3 -c 'import json,os; print(json.load(open(os.environ["BUILD_PROVENANCE_FILE"]))["image"])')
+          printf 'image=%s\n' "$image_ref" >> "$GITHUB_OUTPUT"
 
       - name: Retain immutable build provenance
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

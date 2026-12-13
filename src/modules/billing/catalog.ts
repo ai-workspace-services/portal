@@ -570,6 +570,28 @@ export function planCtaHref(
   return fallback ?? "/panel/subscription";
 }
 
+export function dailyPrice(
+  plan: CatalogPlan,
+  locale: "zh" | "en",
+): string | undefined {
+  const unit = plan.priceUnit?.toLowerCase();
+  const days = unit === "month" ? 30 : unit === "year" ? 365 : 0;
+  if (
+    !days ||
+    !plan.priceCurrency ||
+    !plan.priceAmount ||
+    plan.priceAmount <= 0 ||
+    planCheckoutMode(plan) === "payment"
+  )
+    return;
+  const currency = plan.priceCurrency.toUpperCase();
+  const symbol = CURRENCY_SYMBOL[currency] ?? `${currency} `;
+  const amount = (plan.priceAmount / days / 100).toFixed(2);
+  return locale === "zh"
+    ? `约 ${symbol}${amount}/天`
+    : `≈ ${symbol}${amount}/day`;
+}
+
 /**
  * Renders the catalog's list price. Amounts are stored in the currency's minor
  * unit, so 3000 CNY-cents reads as ¥30. Supports custom `features.price_unit_label`
@@ -1212,6 +1234,11 @@ export function buildXConnectPlanComparison(
  * Reads the live catalog from `/api/billing/plans` (`cache: "no-store"`).
  */
 export function useBillingCatalog(): Map<string, CatalogPlan> {
+  return useBillingCatalogState().catalog;
+}
+
+export function useBillingCatalogState() {
+  const [loading, setLoading] = useState(true);
   const [catalog, setCatalog] = useState<Map<string, CatalogPlan>>(new Map());
 
   useEffect(() => {
@@ -1225,12 +1252,15 @@ export function useBillingCatalog(): Map<string, CatalogPlan> {
         );
       })
       .catch(() => {
-        // Catalog stays empty; callers fall back to non-purchasable defaults.
+        // Keep the empty catalog on failure.
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  return catalog;
+  return { catalog, loading };
 }

@@ -2,7 +2,9 @@ import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import SubscriptionStatusCard from "../SubscriptionStatusCard";
+import SubscriptionStatusCard, {
+  subscriptionExpired,
+} from "../SubscriptionStatusCard";
 
 describe("SubscriptionStatusCard", () => {
   it("shows the assigned plan, quota, validity and retained history", () => {
@@ -219,4 +221,32 @@ describe("SubscriptionStatusCard", () => {
     expect(screen.getByText("已暂停 · 原因未知")).toBeInTheDocument();
     expect(screen.queryByText("正常")).toBeNull();
   });
+});
+
+it("distinguishes expired subscriptions from quota and operator pauses", () => {
+  const records = [{ id: "old", kind: "subscription", status: "expired" }];
+  const usage = {
+    accountUuid: "demo",
+    totalBytes: 0,
+    networkAccessState: "paused",
+    networkAccessReason: "subscription_required",
+  } as const;
+  expect(subscriptionExpired(records, usage)).toBe(true);
+  expect(subscriptionExpired([], usage)).toBe(false);
+  expect(
+    subscriptionExpired(
+      [...records, { id: "new", kind: "subscription", status: "active" }],
+      usage,
+    ),
+  ).toBe(false);
+  for (const networkAccessReason of [
+    "quota_exhausted",
+    "trial_exhausted",
+    "operator_paused",
+    "billing_suspended",
+  ] as const) {
+    expect(
+      subscriptionExpired(records, { ...usage, networkAccessReason }),
+    ).toBe(false);
+  }
 });

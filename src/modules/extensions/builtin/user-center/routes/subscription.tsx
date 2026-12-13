@@ -16,6 +16,7 @@
  * 计费接口、Stripe 客户门户），没有新增字段。
  */
 
+import { networkAccessLabel } from "../lib/accountSyncPresentation";
 import { useSearchParams } from "next/navigation";
 import { useXConnectMobile } from "@/lib/use-xconnect-mobile";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -58,7 +59,9 @@ import {
 
 import RenewalPlanChange from "../account/RenewalPlanChange";
 import BillingOptionsPanel from "../account/BillingOptionsPanel";
-import SubscriptionStatusCard from "../account/SubscriptionStatusCard";
+import SubscriptionStatusCard, {
+  subscriptionExpired,
+} from "../account/SubscriptionStatusCard";
 import { isAccountNodeCacheKey } from "../lib/agent-nodes-key";
 import {
   fetchAccountBillingSummary,
@@ -414,6 +417,10 @@ export default function UserCenterSubscriptionRoute() {
         }[refundReview.status]
       : null;
 
+  const needsSubscription =
+    usageSummary?.networkAccessState === "paused" &&
+    usageSummary.networkAccessReason === "subscription_required";
+  const expired = subscriptionExpired(records, usageSummary);
   const PlanCard = mobile ? "section" : XdsCard;
   const PlanBody = mobile ? "div" : XdsCardBody;
   const RefundSection = mobile ? "details" : "div";
@@ -480,6 +487,48 @@ export default function UserCenterSubscriptionRoute() {
           </p>
         </header>
 
+        {mobile && activeTab === "overview" && usageSummary && (
+          <section className="rounded-2xl border border-surface-border bg-surface p-4 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0 truncate text-sm">
+                {user?.email || (zh ? "订阅账号" : "Account")}
+              </span>
+              <button
+                type="button"
+                onClick={() => void revalidateSubscriptionViews()}
+                className="min-h-11 shrink-0 px-2 text-sm text-primary"
+              >
+                {zh ? "刷新" : "Refresh"}
+              </button>
+            </div>
+            <div className="rounded-xl bg-surface-muted p-3">
+              <strong
+                className={
+                  usageSummary.networkAccessState === "paused"
+                    ? "text-orange-700 dark:text-orange-300"
+                    : "text-heading"
+                }
+              >
+                {expired
+                  ? zh
+                    ? "订阅已到期"
+                    : "Subscription expired"
+                  : networkAccessLabel(
+                      usageSummary.networkAccessState,
+                      usageSummary.networkAccessReason,
+                      zh,
+                    )}
+              </strong>
+              {needsSubscription && (
+                <p className="mt-1 text-sm text-text-muted">
+                  {zh
+                    ? "选择下方套餐并确认费用，付款生效后即可恢复流量。"
+                    : "Choose a plan and review the amount below. Traffic resumes once payment takes effect."}
+                </p>
+              )}
+            </div>
+          </section>
+        )}
         {!mobile ? <NetworkTeamsPanel /> : null}
 
         <PaymentMfaNotice />

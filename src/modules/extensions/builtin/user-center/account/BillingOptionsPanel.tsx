@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  DailyPriceNote,
+  MobilePlan,
+  PlanSummary,
+  PlanBar,
+} from "@/components/billing/MobilePlan";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -18,6 +24,7 @@ import Card from "../components/Card";
 import {
   billingPlans,
   canUpgradeSubscription,
+  dailyPrice,
   formatPlanPrice,
   formatPlanQuota,
   graceDays,
@@ -250,7 +257,7 @@ export default function BillingOptionsPanel({
       (cancelingExternalId || remoteCancelingExternalId) ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300/70 bg-amber-50/70 p-3 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-100"
+          className="col-span-full flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300/70 bg-amber-50/70 p-3 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-100"
         >
           <p className="max-w-xl">
             {zh
@@ -444,10 +451,11 @@ export default function BillingOptionsPanel({
         </p>
       ) : null}
 
-      <div className="space-y-3">
+      <div className={mobile ? "grid grid-cols-2 gap-3" : "space-y-3"}>
         {catalogOptions.length ? (
           catalogOptions.map((plan) => {
             const price = formatPlanPrice(plan, locale);
+            const daily = dailyPrice(plan, locale);
             const quotaText = formatPlanQuota(plan, locale);
             const description = planDescription(plan, locale);
             const ready = isPurchasable(plan);
@@ -466,48 +474,38 @@ export default function BillingOptionsPanel({
 
             if (mobile && ctaMode !== "contact_sales") {
               return (
-                <label
+                <MobilePlan
                   key={plan.planId}
-                  className={`flex min-h-16 items-start gap-3 rounded-xl border p-3 ${selectedChoice === plan.planId ? "border-[var(--color-primary)] bg-[var(--color-primary-muted)]" : "border-[var(--color-surface-border)]"}`}
-                >
-                  <input
-                    className="mt-1 size-5 shrink-0 accent-[var(--color-primary)]"
-                    type="radio"
-                    name="xconnect-plan"
-                    value={plan.planId}
-                    checked={selectedChoice === plan.planId}
-                    disabled={!canSelect(plan)}
-                    onChange={() => setChoice(plan.planId)}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-bold">
-                      {plan.displayName || plan.planId}
-                    </span>
-                    <span className="block text-sm text-[var(--color-text-muted)]">
-                      {quotaText}
-                    </span>
-                    {description ? (
-                      <span className="block text-sm text-[var(--color-text-muted)]">
-                        {description}
-                      </span>
-                    ) : null}
-                    {isCurrent ? (
-                      <span className="block text-sm">
-                        {zh ? "当前套餐" : "Current plan"}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="shrink-0 text-right font-bold">
-                    {price ? price.amount + price.period : "—"}
-                  </span>
-                </label>
+                  id={plan.planId}
+                  name={plan.displayName || plan.planId}
+                  amount={price?.amount || "—"}
+                  period={price?.period}
+                  daily={daily}
+                  detail={quotaText}
+                  badge={
+                    isCurrent
+                      ? zh
+                        ? "当前套餐"
+                        : "Current"
+                      : !ready
+                        ? zh
+                          ? "暂不可购买"
+                          : "Unavailable"
+                        : typeof plan.features?.badge === "string"
+                          ? plan.features.badge
+                          : undefined
+                  }
+                  selected={selectedChoice === plan.planId}
+                  disabled={!canSelect(plan)}
+                  onSelect={() => setChoice(plan.planId)}
+                />
               );
             }
 
             return (
               <div
                 key={plan.planId}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[color:var(--color-surface-border)] p-4"
+                className="col-span-full flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[color:var(--color-surface-border)] p-4"
               >
                 <div className="max-w-xl">
                   <p className="flex items-center gap-2 font-semibold text-[var(--color-heading)]">
@@ -525,6 +523,11 @@ export default function BillingOptionsPanel({
                       ? ` · ${graceDays(plan)} ${zh ? "天宽限期" : "day grace"}`
                       : ""}
                   </p>
+                  {daily && (
+                    <p className="mt-1 inline-block rounded-lg bg-blue-50 px-2 py-1 text-sm font-semibold text-blue-700">
+                      {daily}
+                    </p>
+                  )}
                   {description ? (
                     <p className="mt-1 text-xs text-[var(--color-text-subtle)]">
                       {description}
@@ -596,45 +599,58 @@ export default function BillingOptionsPanel({
                                           : `订阅 ${plan.displayName || plan.planId}`
                                         : `${hasPaidSubscription ? "Upgrade to" : "Subscribe to"} ${plan.displayName || plan.planId}`
                                     : zh
-                                      ? "即将上线"
-                                      : "Coming soon"}
+                                      ? "暂不可购买"
+                                      : "Unavailable"}
                   </button>
                 )}
               </div>
             );
           })
         ) : (
-          <p className="rounded-lg border border-dashed border-[color:var(--color-surface-border)] p-4 text-sm text-[var(--color-text-subtle)]">
+          <p className="col-span-full rounded-lg border border-dashed border-[color:var(--color-surface-border)] p-4 text-sm text-[var(--color-text-subtle)]">
             {zh
-              ? "套餐目录暂未配置可用方案，请在运营后台 /panel/ops/billing/plans 发布。"
-              : "No plans are currently published in /panel/ops/billing/plans."}
+              ? "暂未获取到套餐，请稍后刷新。"
+              : "No plans loaded. Please refresh shortly."}
           </p>
         )}
       </div>
+      <DailyPriceNote zh={zh} />
       {mobile && purchasePending === false ? (
-        <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-[color:var(--color-surface-border)] bg-[var(--color-surface)] px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <span className="text-sm">
-            {chosenPrice
-              ? `${zh ? "套餐价格" : "Plan price"} ${chosenPrice.amount}${chosenPrice.period}`
-              : zh
-                ? "请先选择套餐"
-                : "Select a plan"}
-          </span>
-          <button
-            type="button"
-            className="xds-btn xds-btn-primary min-h-12 shrink-0 disabled:opacity-50"
-            disabled={!chosenPlan || !canSelect(chosenPlan)}
-            onClick={() => chosenPlan && void handleCheckout(chosenPlan)}
-          >
-            {chosenPlan && planCheckoutMode(chosenPlan) === "payment"
-              ? zh
-                ? "继续支付"
-                : "Continue to payment"
-              : zh
-                ? "确认金额"
-                : "Review amount"}
-          </button>
-        </div>
+        <>
+          {chosenPlan && (
+            <PlanSummary
+              zh={zh}
+              name={chosenPlan.displayName || chosenPlan.planId}
+              features={[
+                planDescription(chosenPlan, locale),
+                formatPlanQuota(chosenPlan, locale),
+              ]}
+            />
+          )}
+          <PlanBar>
+            <span className="text-sm">
+              {chosenPrice
+                ? `${zh ? "套餐价格" : "Plan price"} ${chosenPrice.amount}${chosenPrice.period}`
+                : zh
+                  ? "请先选择套餐"
+                  : "Select a plan"}
+            </span>
+            <button
+              type="button"
+              className="xds-btn xds-btn-primary min-h-12 shrink-0 disabled:opacity-50"
+              disabled={!chosenPlan || !canSelect(chosenPlan)}
+              onClick={() => chosenPlan && void handleCheckout(chosenPlan)}
+            >
+              {chosenPlan && planCheckoutMode(chosenPlan) === "payment"
+                ? zh
+                  ? "继续支付"
+                  : "Continue to payment"
+                : zh
+                  ? "确认金额"
+                  : "Review amount"}
+            </button>
+          </PlanBar>
+        </>
       ) : null}
     </Options>
   );
