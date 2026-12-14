@@ -193,3 +193,31 @@ describe("UserManagementWorkspace", () => {
     expect(screen.getByRole("button", { name: "Root 受保护" })).toBeDisabled();
   });
 });
+
+it("keeps manual selections across domains independently of row inspection", () => {
+  const onBatchDelete = vi.fn();
+  const rows = [
+    users[1],
+    { ...users[1], id: "second", email: "second@example.org" },
+    users[0],
+  ];
+  render(
+    <UserManagementWorkspace
+      users={rows}
+      canEditRoles
+      canDeleteUsers
+      onBatchDelete={onBatchDelete}
+    />,
+  );
+  const first = screen.getByLabelText("选择 inactive@svc.plus");
+  const second = screen.getByLabelText("选择 second@example.org");
+  expect(first).not.toBeChecked();
+  fireEvent.click(first);
+  fireEvent.click(second);
+  fireEvent.click(screen.getByText("admin@svc.plus"));
+  expect(first).toBeChecked();
+  expect(second).toBeChecked();
+  expect(screen.getByLabelText("选择 admin@svc.plus")).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "批量删除" }));
+  expect(onBatchDelete).toHaveBeenCalledWith(rows.slice(0, 2));
+});
