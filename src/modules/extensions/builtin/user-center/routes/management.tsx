@@ -34,9 +34,10 @@ import UserGroupManagement, {
 import { EmailBlacklist } from "../management/components/EmailBlacklist";
 import DeleteUserDialog, {
   type DeleteUserTarget,
+  type ArchiveItem,
 } from "../management/components/DeleteUserDialog";
 import QuickActionDialog from "../management/components/QuickActionDialog";
-import UserManagementWorkspace from "../management/components/UserManagementWorkspace";
+import UserManagementWorkspace, { isBatchArchiveCandidate } from "../management/components/UserManagementWorkspace";
 import MfaRecoveryReviews from "@/components/auth/MfaRecoveryReviews";
 import { resolveAccess } from "@lib/accessControl";
 import { useUserStore } from "@lib/userStore";
@@ -621,6 +622,24 @@ export default function UserCenterManagementRoute({
   const handleResumeUser = (userId: string) =>
     handleAccessChange(userId, "resume");
 
+  const [batchResult, setBatchResult] = useState("");
+  const handleBatchDelete = (users: ManagedUser[]) => {
+    if (!canDeleteUsers || !users.length) return;
+    setBatchResult("");
+    const batch = users.map(({ id, email }) => ({
+      userId: id,
+      email,
+      requestId: createDeleteRequestId(),
+    }));
+    setDeleteDialog({
+      ...batch[0],
+      displayName: "",
+      batch,
+      reason: "",
+      busy: false,
+    });
+  };
+
   const handleDeleteUser = useCallback(
     (userId: string) => {
       if (!canDeleteUsers) {
@@ -644,7 +663,7 @@ export default function UserCenterManagementRoute({
   );
 
   const handleConfirmDeleteUser = useCallback(async () => {
-    if (!deleteDialog || deleteDialog.busy) {
+    if (!canDeleteUsers || !deleteDialog || deleteDialog.busy) {
       return;
     }
     const reason = deleteDialog.reason.trim();
@@ -663,42 +682,76 @@ export default function UserCenterManagementRoute({
       return;
     }
 
-    const targetId = deleteDialog.userId;
-    setDeleteDialog((current) =>
-      current ? { ...current, busy: true, error: undefined } : current,
+    const targets = deleteDialog.batch ?? [deleteDialog];
+    const failures: ArchiveItem[] = [];
+    setDeleteDialog({
+      ...deleteDialog,
+      busy: true,
+      completed: 0,
+      error: undefined,
+    });
+    setPendingAccessIds(
+      (previous) => new Set([...previous, ...targets.map((t) => t.userId)]),
     );
-    setPendingAccessIds((previous) => new Set(previous).add(targetId));
-
     try {
-      await jsonFetcher(
-        `${ADMIN_API_BASE}/users/${encodeURIComponent(targetId)}?reason=${encodeURIComponent(reason)}`,
-        {
-          method: "DELETE",
-          headers: {
-            "X-Request-ID": deleteDialog.requestId,
-          },
-        },
-      );
-      setDeleteDialog(undefined);
-      await Promise.all([usersSWR.mutate(), metricsSWR.mutate()]);
-    } catch (error) {
-      setDeleteDialog((current) =>
-        current
-          ? {
-              ...current,
-              busy: false,
-              error: formatDeleteUserError(error),
-            }
-          : current,
-      );
+      const latest = deleteDialog.batch
+        ? await jsonFetcher<ManagedUser[]>("/api/users")
+        : undefined;
+      const byId = new Map(latest?.map((u) => [u.id, u]));
+      for (const [index, item] of targets.entries()) {
+        const current = byId.get(item.userId);
+        if (
+          deleteDialog.batch &&
+          (!current ||
+            current.email !== item.email ||
+            !isBatchArchiveCandidate(current))
+        ) {
+          failures.push({
+            ...item,
+            failure: "账号信息已变化或不符合条件，已跳过",
+          });
+        } else {
+          try {
+            await jsonFetcher(
+              `${ADMIN_API_BASE}/users/${encodeURIComponent(item.userId)}?reason=${encodeURIComponent(reason)}`,
+              { method: "DELETE", headers: { "X-Request-ID": item.requestId } },
+            );
+          } catch (error) {
+            failures.push({ ...item, failure: formatDeleteUserError(error) });
+          }
+        }
+        if (deleteDialog.batch)
+          setDeleteDialog(
+            (previous) => previous && { ...previous, completed: index + 1 },
+          );
+      }
+      const summary = `已归档 ${targets.length - failures.length} 个账号，未完成 ${failures.length} 个`;
+      if (deleteDialog.batch) setBatchResult(summary);
+      if (!failures.length) setDeleteDialog(undefined);
+      else
+        setDeleteDialog({
+          ...deleteDialog,
+          busy: false,
+          batch: deleteDialog.batch ? failures : undefined,
+          error: deleteDialog.batch
+            ? summary + "。再次确认仅重试未完成项。"
+            : failures[0].failure,
+        });
+      await Promise.allSettled([usersSWR.mutate(), metricsSWR.mutate()]);
+    } catch {
+      setDeleteDialog({
+        ...deleteDialog,
+        busy: false,
+        error: "无法核对账号，请刷新后重试。",
+      });
     } finally {
       setPendingAccessIds((previous) => {
         const next = new Set(previous);
-        next.delete(targetId);
+        for (const item of targets) next.delete(item.userId);
         return next;
       });
     }
-  }, [deleteDialog, metricsSWR, usersSWR]);
+  }, [canDeleteUsers, deleteDialog, metricsSWR, usersSWR]);
 
   const handleRenewUuid = (userId: string) => {
     if (!canEditRoles || pendingAccessIds.has(userId)) return;
@@ -889,7 +942,9 @@ export default function UserCenterManagementRoute({
               </div>
             ) : null}
           </div>
+          {batchResult && <p role="status" className="py-2 text-sm">{batchResult}</p>}
           <UserManagementWorkspace
+            onBatchDelete={handleBatchDelete}
             users={usersSWR.data}
             isLoading={usersLoading}
             canEditRoles={canEditRoles}
@@ -1011,6 +1066,7 @@ export default function UserCenterManagementRoute({
               ? {
                   ...current,
                   reason,
+                  batch: current.batch?.map(item => ({...item, requestId: createDeleteRequestId()})),
                   requestId: createDeleteRequestId(),
                   error: undefined,
                 }
