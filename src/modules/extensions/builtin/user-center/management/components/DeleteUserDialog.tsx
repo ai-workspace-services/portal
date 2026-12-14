@@ -3,7 +3,16 @@
 import { type FormEvent, useEffect, useId, useRef } from "react";
 import { Loader2, Trash2, X } from "lucide-react";
 
+export type ArchiveItem = {
+  userId: string;
+  email: string;
+  requestId: string;
+  failure?: string;
+};
+
 export type DeleteUserTarget = {
+  batch?: ArchiveItem[];
+  completed?: number;
   userId: string;
   email: string;
   displayName: string;
@@ -96,15 +105,38 @@ export default function DeleteUserDialog({
             >
               确认删除（归档）用户
             </h1>
-            <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-              目标账号：{target.email}
-              {target.displayName && target.displayName !== target.email
-                ? `（${target.displayName}）`
-                : ""}
-            </p>
-            <p className="mt-0.5 font-mono text-xs text-[var(--color-text-subtle)]">
-              UID: {target.userId}
-            </p>
+            {target.batch ? (
+              <>
+                <p role="status">
+                  本次共 {target.batch.length} 个账号
+                  {target.busy && `，已处理 ${target.completed ?? 0} 个`}
+                </p>
+                <ul className="mt-2 max-h-[25vh] overflow-y-auto break-all text-sm">
+                  {target.batch.map((item) => (
+                    <li key={item.userId}>
+                      {item.email}
+                      {item.failure && (
+                        <span className="block text-red-600">
+                          {item.failure}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <>
+                <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                  目标账号：{target.email}
+                  {target.displayName && target.displayName !== target.email
+                    ? `（${target.displayName}）`
+                    : ""}
+                </p>
+                <p className="mt-0.5 font-mono text-xs text-[var(--color-text-subtle)]">
+                  UID: {target.userId}
+                </p>
+              </>
+            )}
           </div>
           <button
             type="button"
@@ -121,7 +153,8 @@ export default function DeleteUserDialog({
           id={hintId}
           className="rounded-lg border border-[color:var(--color-surface-border)] bg-[var(--color-surface-muted)] px-3 py-2 text-xs leading-5 text-[var(--color-text-muted)]"
         >
-          删除操作会将账号归档并停用（保留历史标识与审计记录），归档后可由管理员重新启用。仅 Root 账号受保护，无法删除归档。
+          删除操作会将账号归档并停用（保留历史标识与审计记录），归档后可由管理员重新启用。仅
+          Root 账号受保护，无法删除归档。
         </p>
 
         <div>
@@ -179,7 +212,11 @@ export default function DeleteUserDialog({
             ) : (
               <Trash2 className="h-4 w-4" />
             )}
-            {target.busy ? "删除中…" : "确认删除"}
+            {target.busy
+              ? "删除中…"
+              : target.batch
+                ? `确认删除 ${target.batch.length} 个账号`
+                : "确认删除"}
           </button>
         </div>
       </form>

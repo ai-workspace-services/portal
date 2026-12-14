@@ -21,7 +21,7 @@ import {
 
 import { AccountSubscriptionDetails } from "./SubscriptionDetails";
 
-import type { ManagedUser } from "./UserGroupManagement";
+import { MONTHLY_FREE_QUOTA_LIMIT_GROUP, type ManagedUser } from "./UserGroupManagement";
 
 type UserManagementWorkspaceProps = {
   users?: ManagedUser[];
@@ -40,6 +40,7 @@ type UserManagementWorkspaceProps = {
   onDeactivateUser?: (userId: string) => void;
   onPauseUser?: (userId: string) => void;
   onResumeUser?: (userId: string) => void;
+  onBatchDelete?: (users: ManagedUser[]) => void;
   onDeleteUser?: (userId: string) => void;
   onRenewUuid?: (userId: string) => void;
   onExportUsers?: () => void;
@@ -51,6 +52,24 @@ const ROLE_LABELS: Record<string, string> = {
   operator: "运营者",
   user: "用户",
 };
+
+export function isBatchArchiveCandidate(u: ManagedUser) {
+  return (
+    u.role === "user" &&
+    !u.archivedAt &&
+    !u.temporaryUnlimited &&
+    !u.subscriptionValidUntil &&
+    !u.subscriptionValidFrom &&
+    (!u.subscriptionRecord || u.subscriptionRecord.planCode === "FREE") &&
+    !(u.groups ?? []).some(
+      (group) =>
+        group !== MONTHLY_FREE_QUOTA_LIMIT_GROUP &&
+        /^(segment:(quota|subscription):|admin$|root$|operator$|plus$|unlimited|paid$)/i.test(
+          group,
+        ),
+    )
+  );
+}
 
 function isRootRole(role?: string): boolean {
   return (role ?? "").trim().toLowerCase() === "root";
@@ -118,6 +137,7 @@ export default function UserManagementWorkspace({
   onPauseUser,
   onResumeUser,
   onDeleteUser,
+  onBatchDelete,
   onRenewUuid,
   onExportUsers,
 }: UserManagementWorkspaceProps) {
@@ -136,7 +156,9 @@ export default function UserManagementWorkspace({
   const visibleUsers = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return data.filter((user) => {
-      const matchesQuery =
+      const matchesQuery = /^@[^@\s]+\.[^@\s]+$/.test(normalizedQuery)
+        ? user.email.trim().toLowerCase().endsWith(normalizedQuery)
+        :
         !normalizedQuery ||
         user.email.toLowerCase().includes(normalizedQuery) ||
         displayName(user).toLowerCase().includes(normalizedQuery) ||
@@ -157,6 +179,20 @@ export default function UserManagementWorkspace({
   const totalPages = Math.max(1, Math.ceil(visibleUsers.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageUsers = visibleUsers.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  const [checkedIds, setCheckedIds] = useState(new Set<string>());
+  const eligible = visibleUsers.filter(
+    (u) =>
+      canDeleteUsers &&
+      onBatchDelete &&
+      isBatchArchiveCandidate(u) &&
+      !pendingAccessIds?.has(u.id) &&
+      !pendingUserIds?.has(u.id) &&
+      !pendingGroupIds?.has(u.id),
+  );
+  const eligibleIds = new Set(eligible.map((u) => u.id));
+  const checked = eligible.filter((u) => checkedIds.has(u.id));
+  const allChecked = eligible.length > 0 && checked.length === eligible.length;
 
   const selectedUser = isInspectorOpen
     ? (data.find((user) => user.id === selectedUserId) ?? visibleUsers[0])
@@ -186,15 +222,15 @@ export default function UserManagementWorkspace({
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-subtle)]" />
               <input
                 value={query}
-                onChange={(event) => { setQuery(event.target.value); setPage(1); }}
-                placeholder="搜索用户（邮箱 / 用户名 / UID）"
+                onChange={(event) => { setQuery(event.target.value); setPage(1); setCheckedIds(new Set()); }}
+                placeholder="搜索用户（邮箱、@域名、用户名、UID）"
                 className="h-9 w-full rounded-md border border-[color:var(--color-surface-border)] bg-[var(--color-surface)] pl-9 pr-3 text-sm outline-none transition focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary-muted)]"
               />
             </label>
             <label className="relative">
               <select
                 value={roleFilter}
-                onChange={(event) => { setRoleFilter(event.target.value); setPage(1); }}
+                onChange={(event) => { setRoleFilter(event.target.value); setPage(1); setCheckedIds(new Set()); }}
                 className="h-9 appearance-none rounded-md border border-[color:var(--color-surface-border)] bg-[var(--color-surface)] px-3 pr-8 text-sm outline-none focus:border-[var(--color-primary)]"
               >
                 <option value="all">所有角色</option>
@@ -208,7 +244,7 @@ export default function UserManagementWorkspace({
             <label className="relative">
               <select
                 value={statusFilter}
-                onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}
+                onChange={(event) => { setStatusFilter(event.target.value); setPage(1); setCheckedIds(new Set()); }}
                 className="h-9 appearance-none rounded-md border border-[color:var(--color-surface-border)] bg-[var(--color-surface)] px-3 pr-8 text-sm outline-none focus:border-[var(--color-primary)]"
               >
                 <option value="all">所有状态</option>
@@ -221,7 +257,7 @@ export default function UserManagementWorkspace({
             <button
               type="button"
               onClick={() => {
-                setPage(1);
+                setPage(1); setCheckedIds(new Set());
                 setQuery("");
                 setRoleFilter("all");
                 setStatusFilter("all");
@@ -233,13 +269,14 @@ export default function UserManagementWorkspace({
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--color-text-muted)]">
-            <span>{selectedUser ? "已选择 1 项" : "未选择用户"}</span>
-            <button
-              type="button"
-              className="inline-flex h-8 items-center gap-1 rounded-md border border-[color:var(--color-surface-border)] px-2.5 hover:bg-[var(--color-surface-hover)]"
-            >
-              批量操作 <ChevronDown className="h-3.5 w-3.5" />
-            </button>
+            {canDeleteUsers && onBatchDelete && <>
+              <span>已选 {checked.length} / {eligible.length} 个可删除账号{totalPages > 1 && "（跨页）"}</span>
+              <button type="button" disabled={!checked.length}
+                onClick={() => { onBatchDelete(checked); setCheckedIds(new Set()); }}
+                className="inline-flex h-8 items-center gap-1 rounded-md border border-red-500/40 px-2.5 text-red-600 hover:bg-red-500/10 disabled:opacity-50">
+                <Trash2 className="h-3.5 w-3.5" /> 批量删除
+              </button>
+            </>}
             <button
               type="button"
               onClick={onExportUsers}
@@ -256,7 +293,10 @@ export default function UserManagementWorkspace({
             <thead className="bg-[var(--color-surface-muted)] text-xs font-medium text-[var(--color-text-muted)]">
               <tr>
                 <th className="w-10 rounded-l-md px-3 py-2.5">
-                  <input aria-label="选择所有用户" type="checkbox" />
+                  <input aria-label="全选所有筛选结果中的可删除用户（跨页）" title="全选筛选结果（跨页）"
+                    type="checkbox" disabled={!eligible.length} checked={allChecked}
+                    ref={node => { if (node) node.indeterminate = checked.length > 0 && !allChecked; }}
+                    onChange={() => setCheckedIds(allChecked ? new Set() : eligibleIds)} />
                 </th>
                 <th className="px-3 py-2.5 font-medium">用户信息</th>
                 <th className="px-3 py-2.5 font-medium">角色</th>
@@ -298,8 +338,14 @@ export default function UserManagementWorkspace({
                         >
                           <input
                             aria-label={`选择 ${user.email}`}
-                            checked={isSelected}
-                            onChange={() => selectUser(user)}
+                            disabled={!eligibleIds.has(user.id)}
+                            checked={eligibleIds.has(user.id) && checkedIds.has(user.id)}
+                            onChange={() => setCheckedIds(previous => {
+                              const next = new Set(previous);
+                              if (next.has(user.id)) next.delete(user.id);
+                              else next.add(user.id);
+                              return next;
+                            })}
                             type="checkbox"
                           />
                         </td>
@@ -400,7 +446,7 @@ export default function UserManagementWorkspace({
           </nav>
           <label>
             <span className="sr-only">每页条数</span>
-            <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }} className="rounded-md border border-[color:var(--color-surface-border)] bg-[var(--color-surface)] px-2.5 py-1.5">
+            <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); setCheckedIds(new Set()); }} className="rounded-md border border-[color:var(--color-surface-border)] bg-[var(--color-surface)] px-2.5 py-1.5">
               {[10, 20, 50].map((size) => <option key={size} value={size}>{size} 条/页</option>)}
             </select>
           </label>

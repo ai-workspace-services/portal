@@ -30,8 +30,12 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@lib/userStore", () => ({
-  useUserStore: (selector: (state: { user: typeof mocks.user; isLoading: boolean }) => unknown) =>
-    selector({ user: mocks.user, isLoading: false }),
+  useUserStore: (
+    selector: (state: {
+      user: typeof mocks.user;
+      isLoading: boolean;
+    }) => unknown,
+  ) => selector({ user: mocks.user, isLoading: false }),
 }));
 
 vi.mock("@i18n/LanguageProvider", () => ({
@@ -198,7 +202,8 @@ describe("UserCenterManagementRoute delete user flow", () => {
         return new Response(
           JSON.stringify({
             error: "user_protected",
-            message: "administrator or paid accounts are protected from archive",
+            message:
+              "administrator or paid accounts are protected from archive",
           }),
           { status: 403, headers: { "Content-Type": "application/json" } },
         );
@@ -217,10 +222,9 @@ describe("UserCenterManagementRoute delete user flow", () => {
     );
 
     fireEvent.click(await screen.findByRole("button", { name: "删除用户" }));
-    fireEvent.change(
-      screen.getByLabelText("删除原因（必填，写入审计日志）"),
-      { target: { value: "cleanup request" } },
-    );
+    fireEvent.change(screen.getByLabelText("删除原因（必填，写入审计日志）"), {
+      target: { value: "cleanup request" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "确认删除" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -293,5 +297,75 @@ describe("UserCenterManagementRoute delete user flow", () => {
       ).toBe(true);
     });
     expect(alertSpy).not.toHaveBeenCalled();
+  });
+
+  it("limits cross-page selection to eligible domain matches and retries only failures", async () => {
+    const rows = Array.from({ length: 11 }, (_, i) => ({
+      ...sampleUsers[0],
+      id: String(i),
+      email: i + "@example.com",
+    }));
+    const users = [
+      ...rows,
+      { ...rows[0], id: "admin", role: "admin", email: "admin@example.com" },
+      {
+        ...rows[0],
+        id: "paid",
+        groups: ["segment:quota:plus-20gb"],
+        email: "paid@example.com",
+      },
+      { ...rows[0], id: "other", email: "other@example.com.net" },
+    ];
+    const calls: string[] = [];
+    const ids: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+        const url = String(input);
+        if (init?.method === "DELETE") {
+          calls.push(url);
+          ids.push(new Headers(init.headers).get("X-Request-ID")!);
+          if (calls.length === 2)
+            return Response.json({ error: "failed" }, { status: 500 });
+        }
+        return Response.json(
+          url === "/api/users"
+            ? users
+            : url.endsWith("/metrics")
+              ? { overview: {}, series: [] }
+              : {},
+        );
+      }),
+    );
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <UserCenterManagementRoute />
+      </SWRConfig>,
+    );
+    await screen.findByLabelText("选择 0@example.com");
+    fireEvent.change(screen.getByPlaceholderText(/搜索用户/), {
+      target: { value: "@example.com" },
+    });
+    fireEvent.click(screen.getByLabelText(/全选所有筛选/));
+    fireEvent.click(screen.getByRole("button", { name: "批量删除" }));
+    const confirm = screen.getByRole("button", { name: "确认删除 11 个账号" });
+    expect(confirm).toBeDisabled();
+    expect(calls).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText(/删除原因/), {
+      target: { value: "test" },
+    });
+    fireEvent.click(confirm);
+    const retry = await screen.findByRole("button", {
+      name: "确认删除 1 个账号",
+    });
+    expect(calls).toEqual(
+      rows.map((row) => "/api/auth/admin/users/" + row.id + "?reason=test"),
+    );
+    expect(new Set(ids).size).toBe(11);
+    fireEvent.click(retry);
+    await waitFor(() => expect(calls).toHaveLength(12));
+    expect(calls[11]).toBe(calls[1]);
+    expect(ids[11]).toBe(ids[1]);
+    await screen.findByText("已归档 1 个账号，未完成 0 个");
   });
 });
