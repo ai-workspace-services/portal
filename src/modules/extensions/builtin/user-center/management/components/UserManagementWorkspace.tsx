@@ -155,14 +155,18 @@ export default function UserManagementWorkspace({
 
   const visibleUsers = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
+    const terms = normalizedQuery.split(/[，,;；\s]+/).filter(Boolean);
+    const domains = terms.length && terms.every(term => /^@[^@.\s]+(?:\.[^@.\s]+)+$/.test(term))
+      ? new Set(terms)
+      : undefined;
     return data.filter((user) => {
-      const matchesQuery = /^@[^@\s]+\.[^@\s]+$/.test(normalizedQuery)
-        ? user.email.trim().toLowerCase().endsWith(normalizedQuery)
-        :
-        !normalizedQuery ||
-        user.email.toLowerCase().includes(normalizedQuery) ||
-        displayName(user).toLowerCase().includes(normalizedQuery) ||
-        user.id.toLowerCase().includes(normalizedQuery);
+      const email = user.email.trim().toLowerCase();
+      const matchesQuery = domains
+        ? domains.has(email.slice(email.lastIndexOf("@")))
+        : !normalizedQuery ||
+          email.includes(normalizedQuery) ||
+          displayName(user).toLowerCase().includes(normalizedQuery) ||
+          user.id.toLowerCase().includes(normalizedQuery);
       const role = user.role ?? "user";
       const matchesRole = roleFilter === "all" || role === roleFilter;
       const archived = Boolean(user.archivedAt);
@@ -223,7 +227,7 @@ export default function UserManagementWorkspace({
               <input
                 value={query}
                 onChange={(event) => { setQuery(event.target.value); setPage(1); setCheckedIds(new Set()); }}
-                placeholder="搜索用户（邮箱、@域名、用户名、UID）"
+                placeholder="搜索用户或多个 @域名（逗号分隔）"
                 className="h-9 w-full rounded-md border border-[color:var(--color-surface-border)] bg-[var(--color-surface)] pl-9 pr-3 text-sm outline-none transition focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary-muted)]"
               />
             </label>

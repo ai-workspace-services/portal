@@ -303,7 +303,7 @@ describe("UserCenterManagementRoute delete user flow", () => {
     const rows = Array.from({ length: 11 }, (_, i) => ({
       ...sampleUsers[0],
       id: String(i),
-      email: i + "@example.com",
+      email: i + (i % 2 ? "@other.org" : "@example.com"),
     }));
     const users = [
       ...rows,
@@ -344,7 +344,7 @@ describe("UserCenterManagementRoute delete user flow", () => {
     );
     await screen.findByLabelText("选择 0@example.com");
     fireEvent.change(screen.getByPlaceholderText(/搜索用户/), {
-      target: { value: "@example.com" },
+      target: { value: "@EXAMPLE.com， @other.org" },
     });
     fireEvent.click(screen.getByLabelText(/全选所有筛选/));
     fireEvent.click(screen.getByRole("button", { name: "批量删除" }));
