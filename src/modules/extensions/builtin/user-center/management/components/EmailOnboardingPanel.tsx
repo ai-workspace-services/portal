@@ -108,25 +108,6 @@ function BatchCard({
     }
   }
 
-  async function sendTestEmail() {
-    const trimmed = testEmail.trim();
-    if (!trimmed) return;
-    setTestBusy(true);
-    setTestStatus("");
-    setTestFailure("");
-    try {
-      await emailRequest(`${base}/${step.id}/test-send`, {
-        method: "POST",
-        body: JSON.stringify({ email: trimmed }),
-      });
-      setTestStatus(`${t.testSendSuccess}: ${trimmed}`);
-    } catch (err) {
-      setTestFailure(err instanceof Error ? err.message : t.error);
-    } finally {
-      setTestBusy(false);
-    }
-  }
-
   async function sendBatch() {
     if (!preview) return;
     setBusy(true);
@@ -152,25 +133,6 @@ function BatchCard({
       setConfirming(false);
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function sendTestEmail() {
-    const trimmed = testEmail.trim();
-    if (!trimmed) return;
-    setTestBusy(true);
-    setTestStatus("");
-    setTestFailure("");
-    try {
-      await emailRequest(`${base}/${step.id}/test-send`, {
-        method: "POST",
-        body: JSON.stringify({ email: trimmed }),
-      });
-      setTestStatus(`${t.testSendSuccess}: ${trimmed}`);
-    } catch (err) {
-      setTestFailure(err instanceof Error ? err.message : t.error);
-    } finally {
-      setTestBusy(false);
     }
   }
 
