@@ -202,7 +202,9 @@
     "batchDispatched": "本次投递",
     "batchWindowMissing": "未配置窗口",
     "slackInviteUrl": "Slack 社区邀请链接（HTTPS，可选）",
-    "slackInviteExpiresAt": "Slack 邀请链接过期时间（可选）"
+    "slackInviteExpiresAt": "Slack 邀请链接过期时间（可选）",
+    "loadPreset": "载入内置模版",
+    "loadPresetConfirm": "当前步骤已有内容，确定用内置模版覆盖当前编辑吗？载入后仍需点击「保存步骤」。"
   },
   "en": {
     "tab": "Email & notifications",
@@ -407,6 +409,8 @@
     "batchDispatched": "Dispatched",
     "batchWindowMissing": "Window not configured",
     "slackInviteUrl": "Slack community invite URL (HTTPS, optional)",
-    "slackInviteExpiresAt": "Slack invite link expiry (optional)"
+    "slackInviteExpiresAt": "Slack invite link expiry (optional)",
+    "loadPreset": "Load built-in template",
+    "loadPresetConfirm": "This step already has content. Replace the current edits with the built-in template? Click Save step afterwards to apply."
   }
 }

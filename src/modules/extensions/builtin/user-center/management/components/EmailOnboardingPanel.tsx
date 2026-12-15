@@ -318,10 +318,12 @@ function BatchCard({
 
 function StepEditor({
   initial,
+  preset,
   label,
   onSaved,
 }: {
   initial: OnboardingStep;
+  preset?: OnboardingStep;
   label: string;
   onSaved: () => Promise<unknown>;
 }) {
@@ -336,10 +338,46 @@ function StepEditor({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
   const [saved, setSaved] = useState(false);
+  const [confirmLoadPreset, setConfirmLoadPreset] = useState(false);
 
   function updateStep(patch: Partial<OnboardingStep>) {
     setStep((prev) => ({ ...prev, ...patch }));
     setSaved(false);
+    setConfirmLoadPreset(false);
+  }
+
+  function applyPreset() {
+    if (!preset) return;
+    updateStep({
+      subject: preset.subject,
+      body: preset.body,
+      actionLabel: preset.actionLabel ?? "",
+      actionUrl: preset.actionUrl ?? "",
+      subjectEn: preset.subjectEn ?? "",
+      bodyEn: preset.bodyEn ?? "",
+      actionLabelEn: preset.actionLabelEn ?? "",
+      delayHours: preset.delayHours,
+      maxAgeHours: preset.maxAgeHours,
+      skipPaidSubscribers: isOfferStep ? true : Boolean(preset.skipPaidSubscribers),
+    });
+  }
+
+  function handleLoadPresetClick() {
+    if (!preset) return;
+    const hasContent = Boolean(
+      step.subject.trim() ||
+        step.body.trim() ||
+        step.actionLabel.trim() ||
+        step.subjectEn.trim() ||
+        step.bodyEn.trim() ||
+        step.actionLabelEn.trim() ||
+        step.actionUrl.trim(),
+    );
+    if (hasContent) {
+      setConfirmLoadPreset(true);
+      return;
+    }
+    applyPreset();
   }
 
   async function save(e: React.FormEvent) {
@@ -547,9 +585,48 @@ function StepEditor({
           {`${merged.subject}\n\n${merged.body}${merged.actionLabel ? `\n\n[${merged.actionLabel}]` : ""}`}
         </pre>
       </details>
-      <button disabled={busy} type="submit" className={button}>
-        {t.saveStep}
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button disabled={busy} type="submit" className={button}>
+          {t.saveStep}
+        </button>
+        {preset && !confirmLoadPreset && (
+          <button
+            disabled={busy}
+            type="button"
+            className={input + " min-h-11 w-auto font-medium"}
+            onClick={handleLoadPresetClick}
+          >
+            {t.loadPreset}
+          </button>
+        )}
+      </div>
+      {preset && confirmLoadPreset && (
+        <div
+          role="group"
+          aria-label={t.loadPreset}
+          className="space-y-3 rounded-md border border-[color:var(--color-primary)] p-3"
+        >
+          <p className="text-sm">{t.loadPresetConfirm}</p>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              className={button}
+              disabled={busy}
+              onClick={applyPreset}
+            >
+              {t.loadPreset}
+            </button>
+            <button
+              type="button"
+              className={input + " min-h-11 w-auto"}
+              disabled={busy}
+              onClick={() => setConfirmLoadPreset(false)}
+            >
+              {t.cancelConfirm}
+            </button>
+          </div>
+        </div>
+      )}
       {saved && (
         <p role="status" className="text-sm">
           {t.stepSaved}
@@ -567,7 +644,10 @@ function StepEditor({
 export default function EmailOnboardingPanel() {
   const { language } = useLanguage();
   const t = emailCopy(language);
-  const { data, error, mutate } = useSWR<{ steps: OnboardingStep[] }>(
+  const { data, error, mutate } = useSWR<{
+    steps: OnboardingStep[];
+    presets?: OnboardingStep[];
+  }>(
     base,
     emailRequest,
     { revalidateOnFocus: false },
@@ -624,10 +704,12 @@ export default function EmailOnboardingPanel() {
                     ? true
                     : template.skipPaidSubscribers,
               };
+          const preset = data.presets?.find((item) => item.id === template.id);
           return (
             <StepEditor
               key={`${initial.id}:${language}`}
               initial={initial}
+              preset={preset}
               label={labels[template.id]}
               onSaved={() => mutate()}
             />

@@ -2,13 +2,20 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import EmailOnboardingPanel from "../components/EmailOnboardingPanel";
 
-const mocks = vi.hoisted(() => ({ request: vi.fn(), mutate: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  request: vi.fn(),
+  mutate: vi.fn(),
+  swrData: { steps: [] } as {
+    steps: unknown[];
+    presets?: unknown[];
+  },
+}));
 vi.mock("@i18n/LanguageProvider", () => ({
   useLanguage: () => ({ language: "zh" }),
 }));
 vi.mock("swr", () => ({
   default: () => ({
-    data: { steps: [] },
+    data: mocks.swrData,
     mutate: mocks.mutate,
   }),
 }));
@@ -19,6 +26,7 @@ vi.mock("@/lib/email-preferences", async (original) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.swrData = { steps: [] };
 });
 
 describe("EmailOnboardingPanel", () => {
@@ -245,5 +253,81 @@ describe("EmailOnboardingPanel", () => {
       await within(batchCard).findByText("本次入队: 8 · 本次投递: 7"),
     ).toBeInTheDocument();
     expect(openConfirmBtn).not.toBeInTheDocument();
+  });
+
+  it("hides load-preset button when presets missing and loads preset into form without auto-saving when confirmed", async () => {
+    render(<EmailOnboardingPanel />);
+    expect(
+      screen.queryByRole("button", { name: "载入内置模版" }),
+    ).toBeNull();
+
+    mocks.swrData = {
+      steps: [
+        {
+          id: "hello",
+          version: 1,
+          enabled: true,
+          subject: "Hello, welcome to XWorkmate",
+          body: "Legacy body",
+          actionLabel: "",
+          actionUrl: "",
+          subjectEn: "",
+          bodyEn: "",
+          actionLabelEn: "",
+          delayHours: 0,
+          maxAgeHours: 0,
+          skipPaidSubscribers: false,
+        },
+      ],
+      presets: [
+        {
+          id: "hello",
+          version: 1,
+          enabled: true,
+          subject: "欢迎加入 XConnect，你的账户已就绪",
+          body: "你好 {{name}}，内置中文正文",
+          actionLabel: "打开控制台",
+          actionUrl: "https://xconnect.svc.plus/panel",
+          subjectEn: "Welcome to XConnect — your account is ready",
+          bodyEn: "Hi {{name}}, built-in English body",
+          actionLabelEn: "Open console",
+          delayHours: 0,
+          maxAgeHours: 24,
+          skipPaidSubscribers: false,
+        },
+      ],
+    };
+
+    render(<EmailOnboardingPanel />);
+    const loadButtons = screen.getAllByRole("button", { name: "载入内置模版" });
+    expect(loadButtons).toHaveLength(1);
+
+    const firstForm = loadButtons[0].closest("form")!;
+    fireEvent.click(loadButtons[0]);
+
+    const confirmGroup = within(firstForm).getByRole("group", {
+      name: "载入内置模版",
+    });
+    expect(mocks.request).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(confirmGroup).getByRole("button", { name: "载入内置模版" }),
+    );
+    expect(mocks.request).not.toHaveBeenCalled();
+
+    expect(within(firstForm).getByLabelText("邮件标题")).toHaveValue(
+      "欢迎加入 XConnect，你的账户已就绪",
+    );
+    expect(
+      within(firstForm).getByLabelText("截止窗口（注册后小时，0 为不限）"),
+    ).toHaveValue(24);
+    expect(within(firstForm).getByLabelText("按钮链接（HTTPS，可选）")).toHaveValue(
+      "https://xconnect.svc.plus/panel",
+    );
+
+    fireEvent.click(within(firstForm).getByRole("tab", { name: "English" }));
+    expect(within(firstForm).getByLabelText("邮件标题")).toHaveValue(
+      "Welcome to XConnect — your account is ready",
+    );
   });
 });
