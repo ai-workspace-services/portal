@@ -57,6 +57,22 @@ describe("Selfhost auth admin boundary", () => {
       ).status,
     ).toBe(403);
   });
+  it("rotates with the session bearer and disables caching on both hops", async () => {
+    const segments = ["users", "review-id", "rotate-review-password"];
+    const path = "/api/auth/admin/" + segments.join("/");
+    fetchMock.mockResolvedValue(Response.json({ password: "test-secret" }));
+    const response = await POST(
+      new NextRequest("https://console.test" + path, { method: "POST" }),
+      { params: Promise.resolve({ segments }) },
+    );
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://accounts.test" + path);
+    expect(init.method).toBe("POST");
+    expect(init.headers.get("Authorization")).toBe("Bearer session-token");
+    expect(init.cache).toBe("no-store");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ password: "test-secret" });
+  });
   it("preserves CSV output and the persisted export query", async () => {
     fetchMock.mockResolvedValue(
       new Response("email,note\na@example.com,paid", {
