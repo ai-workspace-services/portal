@@ -19,6 +19,7 @@ import {
   Users,
 } from "lucide-react";
 
+import ReviewActions from "./ReviewActions";
 import { AccountSubscriptionDetails } from "./SubscriptionDetails";
 
 import { MONTHLY_FREE_QUOTA_LIMIT_GROUP, type ManagedUser } from "./UserGroupManagement";
@@ -708,6 +709,16 @@ export default function UserManagementWorkspace({
                         <KeyRound className="h-4 w-4 text-[var(--color-primary)]" />
                         重置 UUID
                       </button>
+                      {canEditRoles && !selectedIsRoot &&
+                        selectedUser.email.trim().toLowerCase() === "review@svc.plus" && (
+                          <ReviewActions
+                            key={selectedUser.id}
+                            userId={selectedUser.id}
+                            groups={selectedUser.groups}
+                            pending={Boolean(pendingGroupIds?.has(selectedUser.id) || pendingAccessIds?.has(selectedUser.id))}
+                            onGroupsChange={onGroupsChange}
+                          />
+                        )}
                       <button
                         type="button"
                         disabled={!canEditRoles || !onManageGroups}
