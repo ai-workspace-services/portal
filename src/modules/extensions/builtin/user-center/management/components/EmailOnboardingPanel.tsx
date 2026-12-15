@@ -38,6 +38,18 @@ type BatchStepStat = {
   skippedIneligible: number;
   eligible: number;
   enrolled?: number;
+  recipients?: Array<{
+    userId: string;
+    name: string;
+    email: string;
+    createdAt: string;
+  }>;
+  renderedPreview?: {
+    subject: string;
+    body: string;
+    actionLabel: string;
+    actionUrl: string;
+  };
 };
 
 type BatchPreviewResponse = {
@@ -175,31 +187,80 @@ function BatchCard({
             {preview.steps.map((item) => (
               <div
                 key={item.stepId}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[color:var(--color-surface-border)] pt-2 first:border-t-0 first:pt-0"
+                className="space-y-2 border-t border-[color:var(--color-surface-border)] pt-2 first:border-t-0 first:pt-0"
               >
-                <span className="font-medium">
-                  {labels[item.stepId] ?? item.stepId}
-                </span>
-                {!item.windowConfigured && (
-                  <span className="text-[var(--color-text-muted)]">
-                    {t.batchWindowMissing}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="font-medium">
+                    {labels[item.stepId] ?? item.stepId}
                   </span>
+                  {!item.windowConfigured && (
+                    <span className="text-[var(--color-text-muted)]">
+                      {t.batchWindowMissing}
+                    </span>
+                  )}
+                  <span>
+                    {t.batchWindowMatched}: {item.windowMatched}
+                  </span>
+                  <span>
+                    {t.batchSkippedPaid}: {item.skippedPaid}
+                  </span>
+                  <span>
+                    {t.batchSkippedQueued}: {item.skippedAlreadyQueued}
+                  </span>
+                  <span>
+                    {t.batchSkippedIneligible}: {item.skippedIneligible}
+                  </span>
+                  <strong>
+                    {t.batchEligible}: {item.eligible}
+                  </strong>
+                </div>
+                {item.recipients && item.recipients.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-[var(--color-text-muted)]">
+                      {t.batchRecipientsTitle}
+                    </p>
+                    <ul className="max-h-48 space-y-1 overflow-y-auto rounded border border-[color:var(--color-surface-border)] p-2 text-xs">
+                      {item.recipients.map((recipient) => (
+                        <li
+                          key={recipient.userId}
+                          className="flex flex-wrap items-center justify-between gap-2"
+                        >
+                          <span>
+                            {recipient.name} ({recipient.email})
+                          </span>
+                          <span className="text-[var(--color-text-muted)]">
+                            {new Date(recipient.createdAt).toLocaleString()}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
-                <span>
-                  {t.batchWindowMatched}: {item.windowMatched}
-                </span>
-                <span>
-                  {t.batchSkippedPaid}: {item.skippedPaid}
-                </span>
-                <span>
-                  {t.batchSkippedQueued}: {item.skippedAlreadyQueued}
-                </span>
-                <span>
-                  {t.batchSkippedIneligible}: {item.skippedIneligible}
-                </span>
-                <strong>
-                  {t.batchEligible}: {item.eligible}
-                </strong>
+                {item.renderedPreview && (
+                  <details className="rounded border border-[color:var(--color-surface-border)] p-2 text-xs">
+                    <summary className="cursor-pointer font-medium">
+                      {t.batchRenderedPreviewTitle}
+                    </summary>
+                    <div className="mt-2 space-y-1.5">
+                      <p className="font-semibold">
+                        {item.renderedPreview.subject}
+                      </p>
+                      <p className="whitespace-pre-wrap text-[var(--color-text-muted)]">
+                        {item.renderedPreview.body}
+                      </p>
+                      {item.renderedPreview.actionLabel && (
+                        <p>
+                          <span className="font-medium">
+                            {item.renderedPreview.actionLabel}
+                          </span>
+                          {item.renderedPreview.actionUrl
+                            ? ` (${item.renderedPreview.actionUrl})`
+                            : ""}
+                        </p>
+                      )}
+                    </div>
+                  </details>
+                )}
               </div>
             ))}
           </div>
