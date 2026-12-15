@@ -23,6 +23,7 @@ describe("/api/xconnect-zero/[...segments]", () => {
     vi.unstubAllGlobals();
     process.env = { ...originalEnv };
     delete process.env.INTERNAL_SERVICE_TOKEN;
+    delete process.env.RUNTIME_XCONNECT_ZERO_PUBLIC_ORIGIN;
     getAccountSessionMock.mockReset();
     userHasRoleOrPermissionMock.mockReset();
     getXConnectZeroServiceBaseUrlMock.mockReturnValue(
@@ -338,6 +339,55 @@ describe("/api/xconnect-zero/[...segments]", () => {
       expect.objectContaining({
         body: expect.stringContaining(
           '"controller_url":"https://accounts-cloudflare-uat.onwalk.net"',
+        ),
+      }),
+    );
+  });
+
+  it("keeps cluster routing separate from the public invite origin", async () => {
+    process.env.RUNTIME_XCONNECT_ZERO_PUBLIC_ORIGIN = "https://accounts.svc.plus";
+    getXConnectZeroServiceBaseUrlMock.mockReturnValue("http://controller.svc.cluster.local");
+    getAccountSessionMock.mockResolvedValue({
+      token: "account-session-token",
+      user: { role: "admin" },
+    });
+    userHasRoleOrPermissionMock.mockResolvedValue(true);
+    let forwardedInit: RequestInit | undefined;
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      forwardedInit = init;
+      return new Response(
+        JSON.stringify({ join_uri: "xconnect://join/redacted" }),
+        {
+          status: 201,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { POST } = await import("./route");
+    await POST(
+      new NextRequest(
+        "https://console-cloudflare-uat.onwalk.net/api/xconnect-zero/invites",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            network_id: "uat-net",
+            device_id: "linux-gateway",
+            platform: "linux",
+            role: "gateway",
+          }),
+        },
+      ),
+      { params: Promise.resolve({ segments: ["invites"] }) },
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://controller.svc.cluster.local/api/overlay/v1/admin/invites",
+      expect.objectContaining({
+        body: expect.stringContaining(
+          '"controller_url":"https://accounts.svc.plus"',
         ),
       }),
     );

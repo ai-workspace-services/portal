@@ -185,6 +185,17 @@ function getRequestHost(request: NextRequest): string | null {
   return request.headers.get("x-forwarded-host") ?? request.headers.get("host");
 }
 
+// The proxy may use cluster DNS. Devices must receive a reachable TLS origin.
+function inviteOrigin(upstream: string): string {
+  const url = new URL(process.env.RUNTIME_XCONNECT_ZERO_PUBLIC_ORIGIN?.trim() || upstream);
+  if (url.protocol !== "https:" || url.username || url.password ||
+      url.pathname !== "/" || url.search || url.hash ||
+      url.hostname.replace(/\.$/, "").endsWith(".svc.cluster.local")) {
+    throw new Error("Invalid public Zero origin");
+  }
+  return url.origin;
+}
+
 function addTrustedControllerUrl(
   body: string | undefined,
   controllerUrl: string,
@@ -284,7 +295,7 @@ async function proxy(
       method === "POST" &&
       (endpointPath === "/admin/invites" ||
         endpointPath === "/admin/networks/bootstrap")
-        ? addTrustedControllerUrl(body, controllerUrl)
+        ? addTrustedControllerUrl(body, inviteOrigin(controllerUrl))
         : body;
     response = await fetch(`${accountOverlayAPIBase}${endpointPath}`, {
       method,
