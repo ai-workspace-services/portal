@@ -13,7 +13,41 @@ export type EmailManagementSettings = {
   postalAddress: string;
   contactEmail: string;
   consoleUrl: string;
+  slackInviteUrl?: string;
+  slackInviteExpiresAt?: string | null;
 };
+
+export type BilingualStepContent = {
+  subject: string;
+  body: string;
+  actionLabel: string;
+  subjectEn?: string;
+  bodyEn?: string;
+  actionLabelEn?: string;
+};
+
+const utf8Encoder = new TextEncoder();
+
+export function mergeBilingual(step: BilingualStepContent): {
+  subject: string;
+  body: string;
+  actionLabel: string;
+} {
+  const mergedSubject = step.subjectEn?.trim()
+    ? `${step.subject} | ${step.subjectEn}`
+    : step.subject;
+  const subject =
+    utf8Encoder.encode(mergedSubject).length > 200
+      ? step.subject
+      : mergedSubject;
+  const body = step.bodyEn?.trim()
+    ? `${step.body}\n\n----------------------------------------\nEnglish\n\n${step.bodyEn}`
+    : step.body;
+  const actionLabel = step.actionLabelEn?.trim()
+    ? `${step.actionLabel} / ${step.actionLabelEn}`
+    : step.actionLabel;
+  return { subject, body, actionLabel };
+}
 export function emailCopy(language: string) {
   return language === "zh" ? content.zh : content.en;
 }
