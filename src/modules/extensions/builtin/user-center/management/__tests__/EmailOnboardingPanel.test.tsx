@@ -104,6 +104,20 @@ describe("EmailOnboardingPanel", () => {
             skippedAlreadyQueued: 1,
             skippedIneligible: 0,
             eligible: 12,
+            recipients: [
+              {
+                userId: "u-1",
+                name: "Alice",
+                email: "alice@example.com",
+                createdAt: "2026-12-15T07:00:00Z",
+              },
+            ],
+            renderedPreview: {
+              subject: "欢迎 Alice",
+              body: "你好 Alice，欢迎加入！",
+              actionLabel: "立即开始",
+              actionUrl: "https://example.com/start",
+            },
           },
         ],
       })
@@ -171,6 +185,21 @@ describe("EmailOnboardingPanel", () => {
     });
     expect(within(batchCard).getByText("可接收人数: 12")).toBeInTheDocument();
     expect(within(batchCard).getByText("可发送: 12")).toBeInTheDocument();
+    expect(
+      within(batchCard).getByText("待发送注册用户名单（最多展示前 100 位）"),
+    ).toBeInTheDocument();
+    expect(
+      within(batchCard).getByText("Alice (alice@example.com)"),
+    ).toBeInTheDocument();
+    expect(within(batchCard).getByText("变量替换后内容预览")).toBeInTheDocument();
+    expect(within(batchCard).getByText("欢迎 Alice")).toBeInTheDocument();
+    expect(
+      within(batchCard).getByText("你好 Alice，欢迎加入！"),
+    ).toBeInTheDocument();
+    expect(within(batchCard).getByText("立即开始")).toBeInTheDocument();
+    expect(
+      within(batchCard).getByText(/https:\/\/example\.com\/start/),
+    ).toBeInTheDocument();
 
     // Changing skip-paid invalidates the preview
     fireEvent.click(batchSkipPaid);
