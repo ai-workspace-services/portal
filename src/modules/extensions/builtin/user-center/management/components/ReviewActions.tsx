@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ADMIN_API_BASE } from "../../lib/adminApi";
 import QuickActionDialog from "./QuickActionDialog";
 
-const reviewGroup = "segment:xconnect:review";
+const reviewGroup = "Review";
 
 export default function ReviewActions({
   userId,
@@ -93,7 +93,7 @@ export default function ReviewActions({
           )
         }
       >
-        XConnect 审核组（{enabled ? "已开启" : "已关闭"}）
+        XConnect 审核访问 · Review（{enabled ? "已开启" : "已关闭"}）
       </button>
       {confirm && (
         <QuickActionDialog

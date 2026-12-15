@@ -8,15 +8,16 @@ vi.mock("../components/SubscriptionDetails", () => ({
   AccountSubscriptionDetails: () => null,
 }));
 
+const remaining = ["Beta", "segment:whitelist:free", "User"];
 const review = {
   id: "review-id",
   email: "review@svc.plus",
   username: "Review",
   role: "user",
   active: true,
-  groups: ["existing"],
+  groups: remaining,
 };
-const group = "segment:xconnect:review";
+const group = "Review";
 
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal ??= function () {
@@ -47,7 +48,7 @@ it("limits both controls to admins inspecting the review account", () => {
   expect(screen.queryByRole("switch")).toBeNull();
 });
 
-it("toggles only the review segment through group management", () => {
+it("toggles only the exact Review group through group management", () => {
   const change = vi.fn();
   const { rerender } = render(
     <UserManagementWorkspace
@@ -57,16 +58,21 @@ it("toggles only the review segment through group management", () => {
     />,
   );
   fireEvent.click(screen.getByRole("switch", { checked: false }));
-  expect(change).toHaveBeenCalledWith(review.id, ["existing", group]);
+  expect(change).toHaveBeenCalledWith(review.id, [...remaining, group]);
   rerender(
     <UserManagementWorkspace
-      users={[{ ...review, groups: ["existing", group] }]}
+      users={[
+        {
+          ...review,
+          groups: ["Beta", "Review", "segment:whitelist:free", "User"],
+        },
+      ]}
       canEditRoles
       onGroupsChange={change}
     />,
   );
   fireEvent.click(screen.getByRole("switch", { checked: true }));
-  expect(change).toHaveBeenLastCalledWith(review.id, ["existing"]);
+  expect(change).toHaveBeenLastCalledWith(review.id, remaining);
 });
 
 it.each([200, 403])(
