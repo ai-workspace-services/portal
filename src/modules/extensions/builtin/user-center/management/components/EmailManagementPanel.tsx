@@ -137,7 +137,7 @@ function EmailSenderSettings() {
                     ? "url"
                     : "text"
               }
-              required
+              required={field !== "postalAddress"}
               maxLength={
                 field === "postalAddress"
                   ? 1000
