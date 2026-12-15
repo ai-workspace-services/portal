@@ -108,6 +108,25 @@ function BatchCard({
     }
   }
 
+  async function sendTestEmail() {
+    const trimmed = testEmail.trim();
+    if (!trimmed) return;
+    setTestBusy(true);
+    setTestStatus("");
+    setTestFailure("");
+    try {
+      await emailRequest(`${base}/${step.id}/test-send`, {
+        method: "POST",
+        body: JSON.stringify({ email: trimmed }),
+      });
+      setTestStatus(`${t.testSendSuccess}: ${trimmed}`);
+    } catch (err) {
+      setTestFailure(err instanceof Error ? err.message : t.error);
+    } finally {
+      setTestBusy(false);
+    }
+  }
+
   async function sendBatch() {
     if (!preview) return;
     setBusy(true);
@@ -133,6 +152,25 @@ function BatchCard({
       setConfirming(false);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function sendTestEmail() {
+    const trimmed = testEmail.trim();
+    if (!trimmed) return;
+    setTestBusy(true);
+    setTestStatus("");
+    setTestFailure("");
+    try {
+      await emailRequest(`${base}/${step.id}/test-send`, {
+        method: "POST",
+        body: JSON.stringify({ email: trimmed }),
+      });
+      setTestStatus(`${t.testSendSuccess}: ${trimmed}`);
+    } catch (err) {
+      setTestFailure(err instanceof Error ? err.message : t.error);
+    } finally {
+      setTestBusy(false);
     }
   }
 
@@ -339,6 +377,10 @@ function StepEditor({
   const [failure, setFailure] = useState("");
   const [saved, setSaved] = useState(false);
   const [confirmLoadPreset, setConfirmLoadPreset] = useState(false);
+  const [testEmail, setTestEmail] = useState("");
+  const [testBusy, setTestBusy] = useState(false);
+  const [testStatus, setTestStatus] = useState("");
+  const [testFailure, setTestFailure] = useState("");
 
   function updateStep(patch: Partial<OnboardingStep>) {
     setStep((prev) => ({ ...prev, ...patch }));
@@ -405,6 +447,25 @@ function StepEditor({
       setFailure(err instanceof Error ? err.message : t.saveFailed);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function sendTestEmail() {
+    const trimmed = testEmail.trim();
+    if (!trimmed) return;
+    setTestBusy(true);
+    setTestStatus("");
+    setTestFailure("");
+    try {
+      await emailRequest(`${base}/${step.id}/test-send`, {
+        method: "POST",
+        body: JSON.stringify({ email: trimmed }),
+      });
+      setTestStatus(`${t.testSendSuccess}: ${trimmed}`);
+    } catch (err) {
+      setTestFailure(err instanceof Error ? err.message : t.error);
+    } finally {
+      setTestBusy(false);
     }
   }
 
@@ -637,6 +698,44 @@ function StepEditor({
           {failure}
         </p>
       )}
+      <div className="space-y-2 border-t border-[color:var(--color-surface-border)] pt-3">
+        <p className="text-xs text-[var(--color-text-muted)]">
+          {t.testSendHint}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="email"
+            aria-label={t.testSendEmail}
+            placeholder={t.testSendEmail}
+            className={input + " max-w-xs"}
+            disabled={testBusy}
+            value={testEmail}
+            onChange={(e) => {
+              setTestEmail(e.target.value);
+              setTestStatus("");
+              setTestFailure("");
+            }}
+          />
+          <button
+            type="button"
+            disabled={testBusy || !testEmail.trim()}
+            className={input + " min-h-11 w-auto font-medium"}
+            onClick={() => void sendTestEmail()}
+          >
+            {t.testSendButton}
+          </button>
+        </div>
+        {testStatus && (
+          <p role="status" className="text-sm">
+            {testStatus}
+          </p>
+        )}
+        {testFailure && (
+          <p role="alert" className="text-sm text-[var(--color-danger)]">
+            {testFailure}
+          </p>
+        )}
+      </div>
     </form>
   );
 }

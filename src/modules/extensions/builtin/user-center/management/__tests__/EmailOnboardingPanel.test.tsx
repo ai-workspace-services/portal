@@ -330,4 +330,38 @@ describe("EmailOnboardingPanel", () => {
       "Welcome to XConnect — your account is ready",
     );
   });
+
+  it("sends a single test email for a step without batch queueing", async () => {
+    mocks.request.mockResolvedValueOnce({
+      sent: true,
+      stepId: "hello",
+      email: "156405189@qq.com",
+      subject: "[TEST] 欢迎加入 XConnect",
+    });
+
+    render(<EmailOnboardingPanel />);
+    const inputs = screen.getAllByLabelText("测试收件邮箱");
+    const firstForm = inputs[0].closest("form")!;
+    const sendButton = within(firstForm).getByRole("button", {
+      name: "发送测试邮件",
+    });
+    expect(sendButton).toBeDisabled();
+
+    fireEvent.change(inputs[0], { target: { value: " 156405189@qq.com " } });
+    expect(sendButton).toBeEnabled();
+
+    fireEvent.click(sendButton);
+    await waitFor(() =>
+      expect(mocks.request).toHaveBeenCalledWith(
+        "/api/auth/admin/email-onboarding/hello/test-send",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ email: "156405189@qq.com" }),
+        }),
+      ),
+    );
+    expect(
+      await within(firstForm).findByText("测试邮件已发送: 156405189@qq.com"),
+    ).toBeInTheDocument();
+  });
 });
