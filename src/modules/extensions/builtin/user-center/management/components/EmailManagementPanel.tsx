@@ -26,6 +26,20 @@ type Preview = {
   unsubscribeUrl: string;
 };
 
+function toDatetimeLocalValue(iso?: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function fromDatetimeLocalValue(localValue: string): string | null {
+  if (!localValue.trim()) return null;
+  const date = new Date(localValue);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 function EmailSenderSettings() {
   const { language } = useLanguage();
   const t = emailCopy(language);
@@ -49,9 +63,14 @@ function EmailSenderSettings() {
     setStatus("");
     setPreview(null);
     try {
+      const payload: EmailManagementSettings = {
+        ...value,
+        slackInviteUrl: (value.slackInviteUrl ?? "").trim(),
+        slackInviteExpiresAt: value.slackInviteExpiresAt ?? null,
+      };
       const saved = await emailRequest<EmailManagementSettings>(ENDPOINT, {
         method: "PUT",
-        body: JSON.stringify(value),
+        body: JSON.stringify(payload),
       });
       await mutate(saved, false);
       setDraft(null);
@@ -136,6 +155,38 @@ function EmailSenderSettings() {
             />
           </label>
         ))}
+        <label className="block space-y-1 text-sm">
+          <span>{t.slackInviteUrl}</span>
+          <input
+            className={inputClass}
+            type="url"
+            maxLength={2048}
+            value={value.slackInviteUrl ?? ""}
+            disabled={busy}
+            onChange={(e) => {
+              setDraft({ ...value, slackInviteUrl: e.target.value });
+              setPreview(null);
+              setStatus("");
+            }}
+          />
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span>{t.slackInviteExpiresAt}</span>
+          <input
+            className={inputClass}
+            type="datetime-local"
+            value={toDatetimeLocalValue(value.slackInviteExpiresAt)}
+            disabled={busy}
+            onChange={(e) => {
+              setDraft({
+                ...value,
+                slackInviteExpiresAt: fromDatetimeLocalValue(e.target.value),
+              });
+              setPreview(null);
+              setStatus("");
+            }}
+          />
+        </label>
         <div className="flex flex-wrap gap-3">
           <button className={buttonClass} disabled={busy} type="submit">
             {t.save}

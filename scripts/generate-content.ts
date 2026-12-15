@@ -198,7 +198,28 @@ async function generateEmailPreferencesContent() {
   for (const value of values) {
     if (!Array.isArray(value.templates) || value.templates.length !== 3 || value.templates.map((step: { id?: string }) => step.id).join(",") !== "hello,first_steps,discover_more") throw new Error("Invalid onboarding template identities");
     for (const step of value.templates) {
-      if (!Number.isInteger(step.delayHours) || step.delayHours < 0 || step.delayHours > 720 || ["subject", "body", "actionLabel", "path"].some(key => typeof step[key] !== "string" || !step[key].trim())) throw new Error("Invalid onboarding template content");
+      if (
+        !Number.isInteger(step.delayHours) ||
+        step.delayHours < 0 ||
+        step.delayHours > 720 ||
+        !Number.isInteger(step.maxAgeHours) ||
+        step.maxAgeHours < 0 ||
+        step.maxAgeHours > 720 ||
+        typeof step.enabled !== "boolean" ||
+        typeof step.skipPaidSubscribers !== "boolean" ||
+        [
+          "subject",
+          "body",
+          "actionLabel",
+          "subjectEn",
+          "bodyEn",
+          "actionLabelEn",
+        ].some((key) => typeof step[key] !== "string" || !step[key].trim()) ||
+        typeof step.actionUrl !== "string" ||
+        !step.actionUrl.startsWith("https://")
+      ) {
+        throw new Error("Invalid onboarding template content");
+      }
     }
   }
   const keys = Object.keys(values[0]).sort().join(",");
@@ -326,12 +347,15 @@ async function main() {
     await generateAccountSecurityContent();
     return;
   }
+  if (process.argv.includes("--account=email-preferences")) {
+    await generateEmailPreferencesContent();
+    return;
+  }
   await generateAccountSecurityContent();
   await generateTeamAgentEnrollmentsContent();
   if (process.argv.includes("--account=team-agent-enrollments")) return;
   if (process.argv.includes("--account=billing-policy")) { await generateBillingPolicyContent(); return; }
   await generateBillingPolicyContent();
-  if (process.argv.includes("--account=email-preferences")) { await generateEmailPreferencesContent(); return; }
   await generateEmailPreferencesContent();
   if (process.argv.includes("--campaign=referral")) { await generateReferralContent(); return; }
   // A scoped refresh must not overwrite unrelated locally edited products.
