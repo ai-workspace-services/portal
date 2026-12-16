@@ -8,13 +8,19 @@ vi.mock("next/headers", () => ({
   headers: headersMock,
 }));
 
-vi.mock("@/lib/docsServiceClient", () => ({
+const { getDocCollections } = vi.hoisted(() => ({
   getDocCollections: vi.fn(async () => [
     { slug: "xworkmate", versions: [{ slug: "start" }] },
   ]),
 }));
 
+vi.mock("@/lib/docsServiceClient", () => ({
+  getDocCollections,
+}));
+
 import sitemap from "./sitemap";
+
+const RELEASE_LAST_MODIFIED = new Date("2026-12-01T00:00:00.000Z");
 
 function mockRequestHeaders(values: Record<string, string>) {
   const normalized = Object.fromEntries(
@@ -28,6 +34,8 @@ function mockRequestHeaders(values: Record<string, string>) {
 describe("generated public sitemap", () => {
   beforeEach(() => {
     headersMock.mockReset();
+    getDocCollections.mockClear();
+    process.env.RELEASE_TIMESTAMP = RELEASE_LAST_MODIFIED.toISOString();
   });
 
   it("includes overview, canonical products, company resources and content details without accounts on xworktech.com", async () => {
@@ -43,11 +51,14 @@ describe("generated public sitemap", () => {
       "/prices",
       "/docs",
       "/ebooks",
-      "/docs/xworkmate/start",
       "/products/open-platform",
     ])
       expect(urls).toContain(`https://xworktech.com${route}`);
+    expect(urls).not.toContain("https://xworktech.com/docs/xworkmate/start");
     expect(urls.some((url) => /\/blogs(\/|$)/.test(url))).toBe(false);
+    expect(entries.every((entry) => entry.lastModified)).toBe(true);
+    expect(entries[0]?.lastModified).toEqual(RELEASE_LAST_MODIFIED);
+    expect(getDocCollections).not.toHaveBeenCalled();
     expect(new Set(urls).size).toBe(urls.length);
     expect(
       urls.some((url) => /\/(login|register|panel|api)(\/|$)/.test(url)),
@@ -85,8 +96,14 @@ describe("generated public sitemap", () => {
     const entries = await sitemap();
 
     expect(entries).toEqual([
-      { url: "https://xconnect.svc.plus/" },
-      { url: "https://xconnect.svc.plus/referral" },
+      {
+        url: "https://xconnect.svc.plus/",
+        lastModified: RELEASE_LAST_MODIFIED,
+      },
+      {
+        url: "https://xconnect.svc.plus/referral",
+        lastModified: RELEASE_LAST_MODIFIED,
+      },
     ]);
   });
 
