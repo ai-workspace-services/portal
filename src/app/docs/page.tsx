@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, BookOpen, Layers3, LibraryBig } from "lucide-react";
 
 import { PublicPageIntro } from "@/components/public/PublicPageShell";
+import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { getContentLanguage } from "@server/contentLanguage";
 import openPlatformData from "@/data/content/open-platform.json";
 import ebooks from "@/data/ebooks.json";
@@ -52,6 +53,12 @@ export default async function DocsHomePage() {
 
   return (
     <div className="space-y-8">
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Home", path: "/" },
+          { name: "Docs", path: "/docs" },
+        ]}
+      />
       <section className="rounded-[1rem] border border-slate-900/8 bg-white/90 p-5 shadow-[var(--shadow-soft)] lg:p-6">
         <PublicPageIntro
           eyebrow={isChinese ? "文档与知识" : "Knowledge"}

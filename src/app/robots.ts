@@ -4,10 +4,12 @@ import { headers } from "next/headers";
 import {
   ANTHROPIC_BLOCKED_AGENTS,
   BRAND_ORIGIN,
+  CONSOLE_CONTENT_ROUTES,
   CONSOLE_HOST,
   RESTRICTED_CONTENT_AGENTS,
   SVC_PLUS_ORIGIN,
   XCONNECT_ORIGIN,
+  XCONNECT_PUBLIC_ROUTES,
   normalizeHost,
   resolveHostProfile,
 } from "@/lib/seoHostPolicy";
@@ -41,13 +43,14 @@ const PUBLIC_PLATFORM_ALLOWED_AGENTS = [
   "*",
 ];
 
+const [CONSOLE_DOCS_ROUTE, CONSOLE_BLOGS_ROUTE] = CONSOLE_CONTENT_ROUTES;
 const CONSOLE_CONTENT_PATHS = [
-  "/docs$",
-  "/docs/",
+  `${CONSOLE_DOCS_ROUTE}$`,
+  `${CONSOLE_DOCS_ROUTE}/`,
   "/blog$",
   "/blog/",
-  "/blogs$",
-  "/blogs/",
+  `${CONSOLE_BLOGS_ROUTE}$`,
+  `${CONSOLE_BLOGS_ROUTE}/`,
 ];
 const BRAND_CONTENT_PATHS = [
   ...CONSOLE_CONTENT_PATHS,
@@ -77,7 +80,11 @@ const SVC_PLUS_DISALLOW_PATHS = [
   "/_next/data/",
 ];
 
-const XCONNECT_ALLOW_PATHS = ["/", "/referral", "/_next/static/", "/_next/image"];
+const XCONNECT_ALLOW_PATHS = [
+  ...XCONNECT_PUBLIC_ROUTES,
+  "/_next/static/",
+  "/_next/image",
+];
 const XCONNECT_DISALLOW_PATHS = [
   "/panel/",
   "/admin/",

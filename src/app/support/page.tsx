@@ -12,7 +12,13 @@
  */
 export const revalidate = 300;
 
+import type { Metadata } from "next";
+import { headers } from "next/headers";
 import type { LucideIcon } from "lucide-react";
+import {
+  buildLanguageAlternates,
+  resolvePublicOrigin,
+} from "@/lib/seoHostPolicy";
 import {
   AlertTriangle,
   ArrowRight,
@@ -212,6 +218,29 @@ const FALLBACK_ARTICLE = {
     ],
   },
 } as const;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const requestHeaders = await headers();
+  const origin = resolvePublicOrigin(
+    requestHeaders.get("x-forwarded-host") || requestHeaders.get("host"),
+  );
+  const url = `${origin}/support`;
+  const title = "帮助与支持 · Help & Support";
+  const description =
+    "XWork Technologies 帮助与支持中心：涵盖首次连通向导、客户端配置、订阅与账单指南、排查参考及技术支持联系入口。";
+
+  return {
+    title,
+    description,
+    alternates: buildLanguageAlternates(url),
+    openGraph: {
+      type: "website",
+      url,
+      title,
+      description,
+    },
+  };
+}
 
 export default async function SupportPage() {
   const language = await getContentLanguage();

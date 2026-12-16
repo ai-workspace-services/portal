@@ -11,6 +11,7 @@ import { ChevronRight } from "lucide-react";
 
 import DocMetaPanel from "@/components/doc/DocMetaPanel";
 import { PublicPageIntro } from "@/components/public/PublicPageShell";
+import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import { isFeatureEnabled } from "@lib/featureToggles";
 import { getContentLanguage } from "@server/contentLanguage";
 
@@ -99,6 +100,20 @@ export default async function DocVersionPage({
 
   return (
     <div className="flex gap-6 xl:gap-8">
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Home", path: "/" },
+          { name: "Docs", path: "/docs" },
+          {
+            name: collection.title || collection.slug,
+            path: `/docs/${collection.slug}`,
+          },
+          {
+            name: version.title,
+            path: `/docs/${collection.slug}/${version.slug}`,
+          },
+        ]}
+      />
       <article className="min-w-0 flex-1 space-y-6">
         <section className="rounded-[1rem] border border-slate-900/8 bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(247,248,250,0.98))] p-5 shadow-[var(--shadow-soft)] lg:p-6 dark:bg-[linear-gradient(180deg,var(--color-surface-elevated),var(--color-surface-muted))]">
           <DocsBreadcrumbs items={breadcrumbs} />

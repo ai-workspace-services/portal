@@ -463,7 +463,7 @@ async function main() {
       `<title>${cloudHub.en.ui.mapTitle}</title>`,
     ],
     [
-      'public/llms.txt',
+      'static-dashboard/llms.txt',
       /^### Open Platform & (?:Global Mesh|Cloud hub)$/m,
       `### ${cloudHub.en.ui.llmsHeading}`,
     ],

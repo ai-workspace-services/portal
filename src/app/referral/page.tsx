@@ -3,13 +3,13 @@ import { headers } from "next/headers";
 import content from "@/data/content/referral.json";
 import product from "@/data/content/xconnect.json";
 import ReferralLanding from "@/components/referrals/ReferralLanding";
+import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import type { ReferralContent } from "@/lib/referral-content";
 import type { XConnectContent } from "@/lib/xconnectContent";
 import {
-  BRAND_ORIGIN,
-  SVC_PLUS_ORIGIN,
-  XCONNECT_ORIGIN,
+  buildLanguageAlternates,
   resolveHostProfile,
+  resolvePublicOrigin,
 } from "@/lib/seoHostPolicy";
 
 const copy = content as ReferralContent;
@@ -19,12 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const requestHost =
     requestHeaders.get("x-forwarded-host") || requestHeaders.get("host");
   const profile = resolveHostProfile(requestHost);
-  const origin =
-    profile === "xconnect"
-      ? XCONNECT_ORIGIN
-      : profile === "svc-plus"
-        ? SVC_PLUS_ORIGIN
-        : BRAND_ORIGIN;
+  const origin = resolvePublicOrigin(requestHost);
   const url =
     profile === "xconnect"
       ? `${origin}/referral`
@@ -34,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: copy.zh.seo.title,
     description: copy.zh.seo.description,
-    alternates: { canonical: url },
+    alternates: buildLanguageAlternates(url),
     openGraph: {
       type: "website",
       url,
@@ -50,8 +45,29 @@ export async function generateMetadata(): Promise<Metadata> {
     },
   };
 }
-export default function ReferralPage() {
+export default async function ReferralPage() {
+  const requestHeaders = await headers();
+  const requestHost =
+    requestHeaders.get("x-forwarded-host") || requestHeaders.get("host");
+  const profile = resolveHostProfile(requestHost);
+  const origin = resolvePublicOrigin(requestHost);
+  const breadcrumbItems =
+    profile === "xconnect"
+      ? [
+          { name: "XConnect", path: "/" },
+          { name: "Referral", path: "/referral" },
+        ]
+      : [
+          { name: "Home", path: "/" },
+          { name: "Products", path: "/products" },
+          { name: "XConnect", path: "/products/xconnect" },
+          { name: "Referral", path: "/products/xconnect/referral" },
+        ];
+
   return (
-    <ReferralLanding content={copy} product={product as XConnectContent} />
+    <>
+      <BreadcrumbJsonLd items={breadcrumbItems} origin={origin} />
+      <ReferralLanding content={copy} product={product as XConnectContent} />
+    </>
   );
 }

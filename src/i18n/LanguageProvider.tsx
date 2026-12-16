@@ -13,6 +13,22 @@ type LanguageState = {
 
 const STORAGE_KEY = 'cloudnative-suite.language'
 
+function readLanguageCookie(): Language | null {
+  if (typeof document === 'undefined') {
+    return null
+  }
+  const prefix = `${STORAGE_KEY}=`
+  for (const part of document.cookie.split(';')) {
+    const trimmed = part.trim()
+    if (!trimmed.startsWith(prefix)) continue
+    const value = trimmed.slice(prefix.length).trim()
+    if (value === 'en' || value === 'zh') {
+      return value
+    }
+  }
+  return null
+}
+
 function detectPreferredLanguage(): Language {
   if (typeof window === 'undefined') {
     return 'zh'
@@ -21,6 +37,11 @@ function detectPreferredLanguage(): Language {
   const stored = window.localStorage.getItem(STORAGE_KEY)
   if (stored === 'en' || stored === 'zh') {
     return stored
+  }
+
+  const cookieLang = readLanguageCookie()
+  if (cookieLang) {
+    return cookieLang
   }
 
   const [primaryLocale] = window.navigator.languages?.length
@@ -40,13 +61,16 @@ function detectPreferredLanguage(): Language {
   return 'zh'
 }
 
-function syncDocumentLanguage(language: Language) {
+function syncDocumentLanguage(language: Language, persistCookie = false) {
   if (typeof document === 'undefined') {
     return
   }
 
   document.documentElement.lang = language
   document.documentElement.dataset.language = language
+  if (persistCookie) {
+    document.cookie = `${STORAGE_KEY}=${language}; path=/; max-age=31536000; SameSite=Lax`
+  }
 }
 
 export const useLanguageStore = create<LanguageState>((set) => ({
@@ -57,7 +81,7 @@ export const useLanguageStore = create<LanguageState>((set) => ({
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(STORAGE_KEY, language)
     }
-    syncDocumentLanguage(language)
+    syncDocumentLanguage(language, true)
     set({ language })
   },
   hydrateLanguage: () => {

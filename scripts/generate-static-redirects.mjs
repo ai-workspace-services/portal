@@ -1,4 +1,4 @@
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,6 +17,11 @@ import { fileURLToPath } from "node:url";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.join(projectRoot, "static-dashboard", "out");
+const staticLlmsSource = path.join(projectRoot, "static-dashboard", "llms.txt");
+if (await exists(staticLlmsSource)) {
+  await mkdir(outDir, { recursive: true });
+  await copyFile(staticLlmsSource, path.join(outDir, "llms.txt"));
+}
 const baseUrl = normalizeBaseUrl(
   process.env.DOCS_SERVICE_URL || process.env.NEXT_PUBLIC_DOCS_SERVICE_URL || "http://127.0.0.1:3001",
 );

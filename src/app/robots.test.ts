@@ -157,7 +157,7 @@ describe("dynamic robots.txt route", () => {
     },
   );
 
-  it("exposes public landing and referral on xconnect.svc.plus", async () => {
+  it("exposes aligned xconnect public routes on xconnect.svc.plus", async () => {
     mockRequestHeaders({ host: "xconnect.svc.plus" });
 
     const result = await robots();
@@ -185,6 +185,11 @@ describe("dynamic robots.txt route", () => {
       expect(rule?.allow).toEqual([
         "/",
         "/referral",
+        "/download",
+        "/prices",
+        "/support",
+        "/privacy",
+        "/terms",
         "/_next/static/",
         "/_next/image",
       ]);

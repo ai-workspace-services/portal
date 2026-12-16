@@ -58,7 +58,11 @@ export async function generatePublicDiscovery(
       );
     }
   }
-  await writeFile(path.join(projectRoot, "public/llms.txt"), llmsIndex(data));
+  await mkdir(path.join(projectRoot, "static-dashboard"), { recursive: true });
+  await writeFile(
+    path.join(projectRoot, "static-dashboard/llms.txt"),
+    llmsIndex(data),
+  );
   await writeFile(
     path.join(projectRoot, "public/llms-full.txt"),
     `${llmsIndex(data)}\n${data.products.map((product) => productMarkdown(data, product, "en")).join("\n")}`,

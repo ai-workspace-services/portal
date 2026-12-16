@@ -18,6 +18,7 @@ import {
 } from '@/lib/seoHostPolicy'
 import { resolveWebReleaseMetadata } from '@/lib/webReleaseMetadata'
 import { getConsoleIntegrationDefaults } from '@/server/consoleIntegrations'
+import { getRequestContentLanguage } from '@/server/contentLanguage'
 
 const DEFAULT_TITLE = 'XWorkmate · XConnect · AI Workspace | XWork Technologies'
 const DEFAULT_DESCRIPTION =
@@ -156,7 +157,10 @@ function buildJsonLdGraph(profile: SiteHostProfile, siteUrl: string) {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const requestHost = await resolveRequestHost()
+  const [requestHost, htmlLang] = await Promise.all([
+    resolveRequestHost(),
+    getRequestContentLanguage(),
+  ])
   const siteUrl = resolveCanonicalOrigin(requestHost)
   const noindexHost = isNoindexHost(requestHost)
 
@@ -179,7 +183,7 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     openGraph: {
       type: 'website',
-      locale: 'zh_CN',
+      locale: htmlLang === 'en' ? 'en_US' : 'zh_CN',
       url: '/',
       title: DEFAULT_TITLE,
       description: DEFAULT_DESCRIPTION,
@@ -218,18 +222,20 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-const htmlAttributes = { lang: 'zh' }
 const bodyClassName = 'bg-[var(--color-background)] text-[var(--color-text)]'
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const assistantDefaults = getConsoleIntegrationDefaults()
   const releaseMetadata = resolveWebReleaseMetadata()
-  const requestHost = await resolveRequestHost()
+  const [requestHost, htmlLang] = await Promise.all([
+    resolveRequestHost(),
+    getRequestContentLanguage(),
+  ])
   const hostProfile = resolveHostProfile(requestHost)
   const siteUrl = resolveCanonicalOrigin(requestHost)
 
   return (
-    <html {...htmlAttributes} style={{ colorScheme: 'light' }} suppressHydrationWarning>
+    <html lang={htmlLang} style={{ colorScheme: 'light' }} suppressHydrationWarning>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#6366f1" />

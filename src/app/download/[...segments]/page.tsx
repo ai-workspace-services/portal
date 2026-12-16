@@ -1,6 +1,7 @@
 import DownloadListingContent from "@/components/download/DownloadListingContent";
 import DownloadNotFound from "@/components/download/DownloadNotFound";
 import { PublicPageShell } from "@/components/public/PublicPageShell";
+import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import {
   buildSectionsForListing,
   countFiles,
@@ -125,8 +126,18 @@ export default async function DownloadListing({
   const relativePath = segments.join("/");
   const remotePath = `https://dl.svc.plus/${listing.path}`;
 
+  const breadcrumbItems = [
+    { name: "Home", path: "/" },
+    { name: "Download", path: "/download" },
+    ...segments.map((segment, index) => ({
+      name: formatSegmentLabel(segment),
+      path: `/download/${segments.slice(0, index + 1).join("/")}`,
+    })),
+  ];
+
   return (
     <PublicPageShell>
+      <BreadcrumbJsonLd items={breadcrumbItems} />
       <DownloadListingContent
         segments={segments}
         title={displayTitle}

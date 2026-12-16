@@ -3,12 +3,19 @@
 export const revalidate = 900;
 export const dynamicParams = true;
 
+import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import {
   getProduct,
   type WebsiteProductPayload,
 } from "@/lib/docsServiceClient";
 import ProductPageTemplate from "@/components/products/ProductPageTemplate";
+import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
+import {
+  buildLanguageAlternates,
+  resolvePublicOrigin,
+} from "@/lib/seoHostPolicy";
 
 import xconnectData from "@/data/content/xconnect.json";
 import xworkmateData from "@/data/content/xworkmate.json";
@@ -34,13 +41,51 @@ interface ProductSlugPageProps {
 
 import XWorkmateProductView from "@/components/products/XWorkmateProductView";
 
+export async function generateMetadata({
+  params,
+}: ProductSlugPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const requestHeaders = await headers();
+  const origin = resolvePublicOrigin(
+    requestHeaders.get("x-forwarded-host") || requestHeaders.get("host"),
+  );
+  const url = `${origin}/products/${slug}`;
+  const raw = STATIC_FALLBACKS[slug];
+  const localized = raw ? raw.zh || raw.en || raw : null;
+  const title = localized?.hero?.title || slug;
+  const description = localized?.hero?.subtitle;
+
+  return {
+    title,
+    ...(description ? { description } : {}),
+    alternates: buildLanguageAlternates(url),
+    openGraph: {
+      type: "website",
+      url,
+      title,
+      ...(description ? { description } : {}),
+    },
+  };
+}
+
 export default async function ProductDynamicPage({
   params,
 }: ProductSlugPageProps) {
   const { slug } = await params;
 
   if (slug === "xworkmate") {
-    return <XWorkmateProductView />;
+    return (
+      <>
+        <BreadcrumbJsonLd
+          items={[
+            { name: "Home", path: "/" },
+            { name: "Products", path: "/products" },
+            { name: "XWorkmate", path: "/products/xworkmate" },
+          ]}
+        />
+        <XWorkmateProductView />
+      </>
+    );
   }
 
   // 1. Try to fetch dynamic content from content-service (Git backed)
@@ -65,9 +110,18 @@ export default async function ProductDynamicPage({
   }
 
   return (
-    <ProductPageTemplate
-      product={product}
-      language={product.language || "zh"}
-    />
+    <>
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Home", path: "/" },
+          { name: "Products", path: "/products" },
+          { name: product.hero.title || slug, path: `/products/${slug}` },
+        ]}
+      />
+      <ProductPageTemplate
+        product={product}
+        language={product.language || "zh"}
+      />
+    </>
   );
 }
