@@ -38,7 +38,7 @@ function buildSparkline(points: MetricsPoint[]) {
     .join(" ");
 }
 
-export function TrendChart({ series, isLoading = false }: TrendChartProps) {
+function TrendChart({ series, isLoading = false }: TrendChartProps) {
   const [granularity, setGranularity] = useState<Granularity>("daily");
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 

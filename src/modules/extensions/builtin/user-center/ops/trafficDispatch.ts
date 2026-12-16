@@ -62,10 +62,10 @@ export interface ApiInventoryAgent {
   lastSync?: string;
 }
 
-export const DEFAULT_BACKEND_NAME = "be_xray_xhttp";
-export const DEFAULT_LOCAL_SERVER_NAME = "xray";
-export const DEFAULT_UNIX_SOCKET = "/dev/shm/xray.sock";
-export const DEFAULT_ADMIN_SOCKET = "/run/haproxy/admin.sock";
+const DEFAULT_BACKEND_NAME = "be_xray_xhttp";
+const DEFAULT_LOCAL_SERVER_NAME = "xray";
+const DEFAULT_UNIX_SOCKET = "/dev/shm/xray.sock";
+const DEFAULT_ADMIN_SOCKET = "/run/haproxy/admin.sock";
 
 export const CANONICAL_SEED_NODES: readonly DispatchNode[] = [
   {
@@ -92,7 +92,7 @@ export const CANONICAL_SEED_NODES: readonly DispatchNode[] = [
   },
 ];
 
-export function cloneCanonicalSeedNodes(): DispatchNode[] {
+function cloneCanonicalSeedNodes(): DispatchNode[] {
   return CANONICAL_SEED_NODES.map((node) => ({ ...node }));
 }
 
@@ -161,7 +161,7 @@ export function sanitizeHostPort(
   return fallback;
 }
 
-export function sanitizeSocketPath(
+function sanitizeSocketPath(
   value: string,
   fallback: string,
 ): string {

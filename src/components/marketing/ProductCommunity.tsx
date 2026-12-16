@@ -3,7 +3,7 @@ import { Github } from '@/components/icons/brand'
 import Link from 'next/link'
 import { forwardRef } from 'react'
 
-import type { ProductConfig } from '@src/products/registry'
+import type { ProductConfig } from '@modules/products/registry'
 
 import { COMPANY_BRAND_NAME, COMPANY_SITE_URL } from '@/lib/company'
 

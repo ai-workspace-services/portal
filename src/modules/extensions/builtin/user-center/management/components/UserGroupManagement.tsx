@@ -142,7 +142,7 @@ type Segment = {
 export const MONTHLY_FREE_QUOTA_LIMIT_GROUP = "segment:quota:free-3gb";
 export const MONTHLY_PLUS_QUOTA_LIMIT_GROUP = "segment:quota:plus-20gb";
 export const MONTHLY_UNLIMITED_BETA_GROUP = "segment:quota:unlimited-beta";
-export const SUBSCRIPTION_UNLIMITED_OVERRIDE_GROUP =
+const SUBSCRIPTION_UNLIMITED_OVERRIDE_GROUP =
   "segment:subscription:unlimited";
 const MONTHLY_QUOTA_GROUP_OPTIONS = [
   { value: "", label: "不参与月度限流" },
@@ -333,7 +333,7 @@ function Donut({ automatic, manual }: { automatic: number; manual: number }) {
   );
 }
 
-export function UserGroupManagement({
+function UserGroupManagement({
   initialUserId,
   users,
   isLoading = false,

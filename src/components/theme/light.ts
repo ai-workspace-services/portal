@@ -65,5 +65,3 @@ export const lightTheme: ThemeDefinition = {
     },
   },
 }
-
-export default lightTheme

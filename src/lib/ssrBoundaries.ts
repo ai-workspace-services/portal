@@ -22,7 +22,7 @@
 export type BoundaryRoute = { prefix: string; boundary: string };
 
 /** 当前 build 属于哪个 boundary；单体构建为空。 */
-export const CURRENT_BOUNDARY = (
+const CURRENT_BOUNDARY = (
   process.env.NEXT_PUBLIC_SSR_BOUNDARY || ""
 ).trim();
 
@@ -53,7 +53,7 @@ function parseRoutes(raw: string | undefined): BoundaryRoute[] {
 }
 
 /** 路径前缀 → boundary，长前缀优先。 */
-export const BOUNDARY_ROUTES = parseRoutes(
+const BOUNDARY_ROUTES = parseRoutes(
   process.env.NEXT_PUBLIC_SSR_BOUNDARY_ROUTES,
 );
 
@@ -66,7 +66,7 @@ export function isExternalHref(href: string): boolean {
 }
 
 /** 站内路径归属哪个 boundary；表为空（单体构建）时返回 undefined。 */
-export function resolveBoundary(href: string): string | undefined {
+function resolveBoundary(href: string): string | undefined {
   if (BOUNDARY_ROUTES.length === 0 || isExternalHref(href)) {
     return undefined;
   }

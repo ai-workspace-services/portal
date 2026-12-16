@@ -1,7 +1,7 @@
-export const BRAND_HOST = "xworktech.com";
+const BRAND_HOST = "xworktech.com";
 export const BRAND_ORIGIN = `https://${BRAND_HOST}`;
 
-export const SVC_PLUS_HOSTS = new Set(["svc.plus", "www.svc.plus"]);
+const SVC_PLUS_HOSTS = new Set(["svc.plus", "www.svc.plus"]);
 export const SVC_PLUS_ORIGIN = "https://www.svc.plus";
 
 export const XCONNECT_HOST = "xconnect.svc.plus";

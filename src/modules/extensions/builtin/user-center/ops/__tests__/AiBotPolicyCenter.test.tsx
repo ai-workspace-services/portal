@@ -6,9 +6,8 @@ import {
   VISIBLE_SEARCH_AND_AI_AGENTS,
 } from "@/lib/seoHostPolicy";
 import AiBotPolicyCenter from "../components/AiBotPolicyCenter";
-import CrawlerProtection from "../components/CrawlerProtection";
 
-describe("AiBotPolicyCenter / CrawlerProtection", () => {
+describe("AiBotPolicyCenter", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -131,7 +130,7 @@ describe("AiBotPolicyCenter / CrawlerProtection", () => {
     const fetchMock = createFetchMock();
     vi.stubGlobal("fetch", fetchMock);
 
-    render(<CrawlerProtection />);
+    render(<AiBotPolicyCenter />);
 
     // Section 1: 3 site cards & Cloudflare Managed robots.txt warning
     await waitFor(() => {
@@ -210,9 +209,5 @@ describe("AiBotPolicyCenter / CrawlerProtection", () => {
     for (const bot of ANTHROPIC_BLOCKED_AGENTS) {
       expect(sentBody.bots).toContain(bot);
     }
-  });
-
-  it("re-exports AiBotPolicyCenter from CrawlerProtection", () => {
-    expect(CrawlerProtection).toBe(AiBotPolicyCenter);
   });
 });

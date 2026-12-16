@@ -91,7 +91,7 @@ export async function loadOfficialCatalog(
   return plugins;
 }
 
-export function withDbotRemoteEntry<T extends { name?: string; installName?: string }>(
+function withDbotRemoteEntry<T extends { name?: string; installName?: string }>(
   plugin: T,
 ): T & { remoteEntry?: ReturnType<typeof reservedDshDbotRemoteEntry> } {
   const name = plugin.installName ?? plugin.name ?? "";

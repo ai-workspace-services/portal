@@ -15,16 +15,14 @@
  */
 
 import type {
-  AnchorHTMLAttributes,
   ButtonHTMLAttributes,
   HTMLAttributes,
   ReactNode,
 } from "react";
-import { toConsoleHref } from "@/lib/consoleNavigation";
 
 export type XdsTone = "neutral" | "success" | "warning" | "danger" | "info";
-export type XdsButtonVariant = "primary" | "secondary" | "ghost" | "danger";
-export type XdsButtonSize = "sm" | "md" | "lg";
+type XdsButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+type XdsButtonSize = "sm" | "md" | "lg";
 
 const BADGE_TONE: Record<XdsTone, string> = {
   neutral: "",
@@ -101,30 +99,6 @@ export function XdsButton({
       className={buttonClass(variant, size, block, pill, className)}
       {...rest}
     />
-  );
-}
-
-type LinkButtonProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
-  variant?: XdsButtonVariant;
-  size?: XdsButtonSize;
-  block?: boolean;
-  pill?: boolean;
-};
-
-export function XdsLinkButton({
-  variant = "secondary",
-  size = "md",
-  block = false,
-  pill = false,
-  className,
-  ...rest
-}: LinkButtonProps) {
-  const resolvedRest =
-    typeof rest.href === "string"
-      ? { ...rest, href: toConsoleHref(rest.href) }
-      : rest;
-  return (
-    <a className={buttonClass(variant, size, block, pill, className)} {...resolvedRest} />
   );
 }
 
@@ -215,16 +189,6 @@ export function XdsBadge({
       {children}
     </span>
   );
-}
-
-export function XdsTag({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return <span className={cx("xds-tag", className)}>{children}</span>;
 }
 
 /* ------------------------------------------------------------------- Meter */
@@ -362,7 +326,7 @@ export function XdsAlert({
 
 /* ------------------------------------------------------------- Typography */
 
-export function XdsEyebrow({
+function XdsEyebrow({
   children,
   className,
 }: {
@@ -405,14 +369,4 @@ export function XdsValueBox({
   className?: string;
 }) {
   return <div className={cx("xds-value-box", className)}>{children}</div>;
-}
-
-export function XdsMono({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return <span className={cx("xds-t-mono", className)}>{children}</span>;
 }

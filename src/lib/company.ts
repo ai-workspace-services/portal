@@ -8,13 +8,7 @@ export const COMPANY_SITE_URL = "https://xworktech.com";
 export const COMPANY_SUPPORT_EMAIL = "support@xworktech.com";
 export const COMPANY_CONTACT_EMAIL = "haitaopan@xworktech.com";
 export const COMPANY_GITHUB_URL = "https://github.com/ai-workspace-lab";
-export const COMPANY_COPYRIGHT_YEAR = 2026;
-
-export function getCompanyCopyright(year: number = COMPANY_COPYRIGHT_YEAR): string {
-  return `© ${year} ${COMPANY_LEGAL_NAME}`;
-}
-
-export type ProductSourceLink = {
+type ProductSourceLink = {
   label: string;
   href: string;
 };

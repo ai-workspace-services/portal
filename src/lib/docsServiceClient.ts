@@ -6,7 +6,7 @@ import { getDocsServiceBaseUrl } from "@server/serviceConfig";
 
 // Cache tags let a single revalidation invalidate a whole content family
 // instead of a page at a time.
-export const CONTENT_CACHE_TAGS = {
+const CONTENT_CACHE_TAGS = {
   all: "content",
   docs: "content:docs",
   blogs: "content:blogs",
@@ -301,20 +301,6 @@ export async function getLatestBlogPosts(
   });
 }
 
-export async function getProducts(
-  langOverride?: ContentLanguage,
-): Promise<WebsiteProductSummaryPayload[]> {
-  const lang = langOverride || (await detectLanguage());
-  try {
-    return await request<WebsiteProductSummaryPayload[]>(`/api/v1/products?lang=${lang}`, {
-      tags: [CONTENT_CACHE_TAGS.products],
-    });
-  } catch (error) {
-    console.warn("Failed to fetch products from content-service", error);
-    return [];
-  }
-}
-
 export async function getProduct(
   slug: string,
   langOverride?: ContentLanguage,
@@ -326,20 +312,6 @@ export async function getProduct(
     });
   } catch (error) {
     console.warn(`Failed to fetch product ${slug} from content-service`, error);
-    return null;
-  }
-}
-
-export async function getWebsiteHomepage(
-  langOverride?: ContentLanguage,
-): Promise<any | null> {
-  const lang = langOverride || (await detectLanguage());
-  try {
-    return await request<any>(`/api/v1/website/homepage?lang=${lang}`, {
-      tags: [CONTENT_CACHE_TAGS.website],
-    });
-  } catch (error) {
-    console.warn("Failed to fetch homepage marketing from content-service", error);
     return null;
   }
 }

@@ -453,10 +453,3 @@ export function buildDownloadCatalog(
   );
 }
 
-export function countCatalogAssets(catalog: DownloadCatalogProduct[]): number {
-  return catalog.reduce(
-    (total, product) =>
-      total + product.platforms.filter((platform) => platform.asset).length,
-    0,
-  );
-}

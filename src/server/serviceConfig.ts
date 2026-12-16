@@ -171,7 +171,7 @@ export function isSelfReferentialServiceTarget(
   return normalizedServiceHost === normalizedRequestHost
 }
 
-export function getServerServiceBaseUrl(requestHost?: string | null): string {
+function getServerServiceBaseUrl(requestHost?: string | null): string {
   const runtimeUrl = getRuntimeDefaultServerServiceUrl(requestHost)
   const configured = readEnvValue(
     'SERVER_SERVICE_URL',

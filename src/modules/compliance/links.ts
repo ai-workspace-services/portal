@@ -12,7 +12,7 @@ export type EntryLinkItem = {
   label: Record<SupportedLang, string>;
 };
 
-export const COMPLIANCE_LINKS: readonly ComplianceLinkItem[] = [
+const COMPLIANCE_LINKS: readonly ComplianceLinkItem[] = [
   {
     id: "privacy",
     href: "/privacy",
@@ -40,7 +40,7 @@ export const COMPLIANCE_LINKS: readonly ComplianceLinkItem[] = [
   },
 ];
 
-export const XCONNECT_ENTRY_LINKS: readonly EntryLinkItem[] = [
+const XCONNECT_ENTRY_LINKS: readonly EntryLinkItem[] = [
   {
     id: "prices",
     href: "/prices",

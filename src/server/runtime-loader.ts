@@ -310,7 +310,7 @@ function normalizeRegionValue(value: unknown): RuntimeRegion | undefined {
 
 let runtimeEnvSettingsCache: RuntimeEnvSettings | undefined
 
-export function readRuntimeEnvSettings(hostname?: string): RuntimeEnvSettings {
+function readRuntimeEnvSettings(hostname?: string): RuntimeEnvSettings {
   if (runtimeEnvSettingsCache && !hostname) {
     return runtimeEnvSettingsCache
   }

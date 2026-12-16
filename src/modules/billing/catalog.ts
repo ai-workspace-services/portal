@@ -440,7 +440,7 @@ export function planFamily(plan: CatalogPlan | undefined): PlanFamilyId | null {
   return null;
 }
 
-export function planTierRank(
+function planTierRank(
   planOrFamily: CatalogPlan | PlanFamilyId | undefined,
 ): number {
   if (!planOrFamily) return -1;
@@ -771,7 +771,7 @@ export function planFeatureList(
   }
 }
 
-export function planComparisonRow(
+function planComparisonRow(
   plan: CatalogPlan,
   locale: "zh" | "en",
 ): PlanComparisonRow {
@@ -900,7 +900,7 @@ export function planComparisonRow(
   };
 }
 
-export function copyForPlan(plan: CatalogPlan): PlanCopyEntry {
+function copyForPlan(plan: CatalogPlan): PlanCopyEntry {
   const name = plan.displayName?.trim() || plan.planId;
   return {
     mode: planCheckoutMode(plan),
@@ -921,24 +921,6 @@ export function copyForPlan(plan: CatalogPlan): PlanCopyEntry {
  * Resolves a plan from the catalog map by ID, or synthesizes a minimal plan
  * record when the user's current plan ID is a legacy identifier not in the map.
  */
-export function resolveCatalogPlan(
-  catalog: Map<string, CatalogPlan>,
-  planId: string | undefined,
-): CatalogPlan | undefined {
-  if (!planId) return undefined;
-  const found = catalog.get(planId);
-  if (found) return found;
-  const family = classifyFamilyToken(planId);
-  if (!family || family === "excluded") return undefined;
-  return {
-    planId,
-    displayName: planId,
-    kind: "subscription",
-    packageName: family,
-    active: true,
-  };
-}
-
 /**
  * Determines whether an existing subscriber on `currentPlan` can upgrade to
  * `targetPlan` in-place. True when both are paid subscription plans and
@@ -1018,7 +1000,7 @@ export function billingPlans(
     }));
 }
 
-export function groupCatalogByFamily(
+function groupCatalogByFamily(
   catalog: Map<string, CatalogPlan> | CatalogPlan[],
 ): Record<PlanFamilyId, CatalogPlan[]> {
   const list = Array.isArray(catalog) ? catalog : [...catalog.values()];
