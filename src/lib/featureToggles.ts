@@ -173,18 +173,6 @@ export const isFeatureEnabled = (
   env: RuntimeEnvironment = resolveRuntimeEnvironment()
 ) => resolveSection(section, pathname, env).enabled
 
-export const getFeatureToggleInfo = (
-  section: FeatureToggleSection,
-  pathname: string,
-  env: RuntimeEnvironment = resolveRuntimeEnvironment()
-): { enabled: boolean; channel?: ReleaseChannel } => {
-  const result = resolveSection(section, pathname, env)
-  return {
-    enabled: result.enabled,
-    channel: result.node?.channel,
-  }
-}
-
 /**
  * 判断用户中心四大类下特定功能是否对当前环境开放
  */
@@ -245,6 +233,4 @@ export function getUserCenterCategories(env: RuntimeEnvironment = resolveRuntime
 
   return result
 }
-
-export const getFeatureToggleTree = () => featureToggles
 

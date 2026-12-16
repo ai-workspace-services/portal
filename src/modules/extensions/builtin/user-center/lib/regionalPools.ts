@@ -25,7 +25,7 @@ export type RegionalPoolResourceGroup =
   | NonNullable<RegionalPool["resourceClass"]>
   | "unknown";
 
-export function regionalPoolResourceGroup(
+function regionalPoolResourceGroup(
   pool: Pick<RegionalPool, "resourceClass">,
 ): RegionalPoolResourceGroup {
   return pool.resourceClass ?? "unknown";

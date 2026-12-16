@@ -1,4 +1,4 @@
-export const AI_WORKSPACE_TRIAL_COOKIE = "xworkmate_trial";
+const AI_WORKSPACE_TRIAL_COOKIE = "xworkmate_trial";
 
 /**
  * Guest trial issuance is retired. This helper only expires leftover

@@ -1,4 +1,4 @@
-export const XCONNECT_ZERO_ADMIN_PATHS = {
+const XCONNECT_ZERO_ADMIN_PATHS = {
   overview: "/admin/overview",
   networks: "/admin/networks",
   devices: "/admin/devices",

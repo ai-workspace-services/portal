@@ -57,7 +57,7 @@ function computeHasSecret(record: WafProviderRecord): boolean {
   return Boolean(resolveWebhookSecret(record));
 }
 
-export function sanitizeProvider(record: WafProviderRecord): WafProviderConfig {
+function sanitizeProvider(record: WafProviderRecord): WafProviderConfig {
   const { customSecret: _removed, ...rest } = record;
   return {
     ...rest,

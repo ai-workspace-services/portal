@@ -85,7 +85,7 @@ const TIB = 1024 ** 4;
 const GIB = 1024 ** 3;
 const MIB = 1024 ** 2;
 
-export function normalizeDateCell(raw?: string | null): string {
+function normalizeDateCell(raw?: string | null): string {
   const value = raw?.trim() ?? "";
   if (!value) return "";
   if (/^\d{4}-\d{2}-\d{2}/.test(value)) {
@@ -102,7 +102,7 @@ export function normalizeDateCell(raw?: string | null): string {
   return value;
 }
 
-export function parseQuotaCellBytes(raw?: string | null): number {
+function parseQuotaCellBytes(raw?: string | null): number {
   const value = raw?.trim().toUpperCase() ?? "";
   if (!value) return 0;
   const units: Array<[string, number]> = [
@@ -136,7 +136,7 @@ export function formatQuotaCellBytes(bytes?: number | null): string {
   return String(value);
 }
 
-export function parseFeeCellMinor(raw?: string | null): number {
+function parseFeeCellMinor(raw?: string | null): number {
   const cleaned = (raw ?? "")
     .trim()
     .replace(/^¥/, "")
@@ -157,7 +157,7 @@ export function formatFeeCellMinor(feeMinor?: number | null): string {
   return `${(value / 100).toFixed(2)}元`;
 }
 
-export function normalizePaymentStatus(raw?: string | null): string {
+function normalizePaymentStatus(raw?: string | null): string {
   const value = raw?.trim().toLowerCase() ?? "";
   if (value === "paid" || value === "已付费" || value === "已支付") {
     return "已付费";
@@ -171,11 +171,11 @@ export function normalizePaymentStatus(raw?: string | null): string {
   return raw?.trim() ?? "";
 }
 
-export function normalizePlanCode(raw?: string | null): string {
+function normalizePlanCode(raw?: string | null): string {
   return (raw ?? "").trim().toLowerCase();
 }
 
-export function normalizeSubscriptionType(raw?: string | null): string {
+function normalizeSubscriptionType(raw?: string | null): string {
   return (raw ?? "").trim().toLowerCase();
 }
 
@@ -229,7 +229,7 @@ function resolveColumnMap(headers: string[]): Record<string, number> {
   return map;
 }
 
-export function parseSheetRow(
+function parseSheetRow(
   row: string[],
   headers: string[],
 ): NormalizedSubscriptionView | null {
@@ -268,7 +268,7 @@ export function parseSheetRow(
   };
 }
 
-export function normalizeSystemItem(
+function normalizeSystemItem(
   item: SystemSubscriptionItem,
 ): NormalizedSubscriptionView {
   return {
@@ -339,7 +339,7 @@ function compareViews(
   return diffs;
 }
 
-export function viewToSheetRow(
+function viewToSheetRow(
   view: NormalizedSubscriptionView,
   headers: string[] = [...CANONICAL_SHEET_HEADERS],
   existingRow?: string[],

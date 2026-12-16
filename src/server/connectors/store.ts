@@ -12,7 +12,7 @@ import type {
 export const DEFAULT_GOOGLE_SHEET_URL =
   "https://docs.google.com/spreadsheets/d/1V4u9b6MFIJgVuVAb056jidZLSFMiyhJJj9eDSGud1_I/edit?gid=1136257492#gid=1136257492";
 
-export const BUILTIN_CONNECTOR_CATALOG: ConnectorDefinition[] = [
+const BUILTIN_CONNECTOR_CATALOG: ConnectorDefinition[] = [
   {
     id: "github",
     name: "GitHub",
@@ -422,7 +422,7 @@ export function sanitizeConnectorRecord(
   };
 }
 
-export async function listConnectorRecords(
+async function listConnectorRecords(
   userId: string,
 ): Promise<ConnectorRecord[]> {
   const map = await loadUserStoreMap(userId);

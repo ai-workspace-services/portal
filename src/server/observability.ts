@@ -205,10 +205,6 @@ function getDebugState(): ConsoleTracingDebugState {
   return g.__CONSOLE_TRACING_DEBUG__
 }
 
-export function isConsoleTracingDebugEnabled(): boolean {
-  return getDebugState().enabled
-}
-
 export function parseTracingTTLMs(raw?: string | null): number {
   const trimmed = raw?.trim().toLowerCase()
   if (!trimmed) return DEFAULT_DEBUG_TTL_MS

@@ -1,6 +1,3 @@
-import { useMemo } from "react";
-
-import { useUserStore } from "./userStore";
 import type { SessionUser, TenantMembership, UserRole } from "./userStore";
 
 type AccessReason = "unauthenticated" | "forbidden";
@@ -206,17 +203,5 @@ export function resolveAccess(
     userRole: effectiveRole,
     userTenants: user?.tenants,
     tenantId: user?.tenantId,
-  };
-}
-
-export function useAccess(rule?: AccessRule) {
-  const user = useUserStore((state) => state.user);
-  const isLoading = useUserStore((state) => state.isLoading);
-
-  const decision = useMemo(() => resolveAccess(user, rule), [user, rule]);
-
-  return {
-    ...decision,
-    isLoading,
   };
 }

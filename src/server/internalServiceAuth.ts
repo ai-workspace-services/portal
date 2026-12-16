@@ -27,21 +27,3 @@ export function buildInternalServiceHeaders(baseHeaders?: HeadersInit): Headers 
 
     return headers
 }
-
-/**
- * Check if internal service token is configured
- * @returns true if token is configured, false otherwise
- */
-export function isServiceTokenConfigured(): boolean {
-    return getInternalServiceToken() !== undefined
-}
-
-/**
- * Validate that service token is configured, throw error if not
- * @throws Error if service token is not configured
- */
-export function validateServiceTokenConfigured(): void {
-    if (!isServiceTokenConfigured()) {
-        throw new Error('INTERNAL_SERVICE_TOKEN environment variable is not configured')
-    }
-}

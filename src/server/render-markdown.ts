@@ -3,7 +3,7 @@ import matter from 'gray-matter'
 import sanitizeHtml from 'sanitize-html'
 import { marked } from 'marked'
 
-import { assertContentFile, ContentNotFoundError, normalizeContentPath, toContentRelativePath } from './content-utils'
+import { assertContentFile, ContentNotFoundError, toContentRelativePath } from './content-utils'
 
 export interface MarkdownRenderResult {
   path: string
@@ -27,7 +27,7 @@ function sanitize(html: string): string {
   })
 }
 
-export function renderMarkdownContent(content: string): string {
+function renderMarkdownContent(content: string): string {
   const rawHtml = marked.parse(content, { async: false }) as string
   return sanitize(rawHtml)
 }
@@ -76,22 +76,6 @@ export async function renderMarkdownFile(requestPath: string): Promise<MarkdownR
 
   cache.set(absolutePath, { mtimeMs: stats.mtimeMs, result })
   return result
-}
-
-export function invalidateMarkdownCache(requestPath: string) {
-  try {
-    const absolutePath = normalizeContentPath(requestPath)
-    cache.delete(absolutePath)
-  } catch (error) {
-    // ignore invalid paths during invalidation
-    if (process.env.NODE_ENV !== 'production') {
-      console.warn('Failed to invalidate markdown cache:', error)
-    }
-  }
-}
-
-export function clearMarkdownCache() {
-  cache.clear()
 }
 
 export { ContentNotFoundError }

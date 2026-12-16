@@ -8,7 +8,7 @@ export const DSH_MARKET_REPO = "https://github.com/dsh-market/dsh-market";
 export const DSH_MARKET_SITE = "https://dshmarket.com";
 export const DSH_PLUGIN_CATALOG_URL =
   "https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json";
-export const DSH_PLUGIN_PROFILE = "web";
+const DSH_PLUGIN_PROFILE = "web";
 
 /**
  * Reserved hostnames for three independent services. Do not collapse them
@@ -19,16 +19,16 @@ export const DSH_PLUGIN_PROFILE = "web";
  * - ai-desktop.svc.plus: AI desktop (separate service)
  * - bridge.svc.plus: Bridge (separate service; not the current prod Bridge)
  */
-export const INDEPENDENT_SERVICE_ENTRIES = {
+const INDEPENDENT_SERVICE_ENTRIES = {
   dshDbotRemoteRobot: "https://mausbot.svc.plus",
   aiDesktop: "https://ai-desktop.svc.plus",
   bridge: "https://bridge.svc.plus",
 } as const;
 
 /** Remote-bot entry for dsh-dbot-class plugins only. */
-export const DSH_DBOT_REMOTE_ENTRY_URL =
+const DSH_DBOT_REMOTE_ENTRY_URL =
   INDEPENDENT_SERVICE_ENTRIES.dshDbotRemoteRobot;
-export const DSH_DBOT_CLASS_PLUGIN_NAMES = [
+const DSH_DBOT_CLASS_PLUGIN_NAMES = [
   "ds-harness-remote",
   "dsh-remote-bot-bridge",
 ] as const;

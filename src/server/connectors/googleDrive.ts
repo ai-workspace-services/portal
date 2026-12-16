@@ -19,7 +19,7 @@ const GOOGLE_SHEETS_API_BASE = "https://sheets.googleapis.com/v4/spreadsheets";
 
 export const OAUTH_TX_COOKIE_NAME = "google_drive_oauth_tx";
 
-export const GOOGLE_DRIVE_SCOPES = [
+const GOOGLE_DRIVE_SCOPES = [
   "openid",
   "email",
   "profile",
@@ -320,7 +320,7 @@ export function parseAndValidateGoogleIdToken(
   };
 }
 
-export async function refreshGoogleOAuthToken(
+async function refreshGoogleOAuthToken(
   config: GoogleOAuthClientConfig,
   refreshToken: string,
 ): Promise<{
@@ -407,7 +407,7 @@ function parseServiceAccountJson(
   }
 }
 
-export async function exchangeServiceAccountToken(
+async function exchangeServiceAccountToken(
   rawJson: string,
 ): Promise<{ accessToken: string; clientEmail: string }> {
   const creds = parseServiceAccountJson(rawJson);
@@ -458,7 +458,7 @@ export async function exchangeServiceAccountToken(
   };
 }
 
-export async function resolveGoogleAccessContext(
+async function resolveGoogleAccessContext(
   userId: string,
   origin: string,
 ): Promise<{
@@ -683,7 +683,7 @@ function escapeSheetTitleForA1(title: string): string {
   return `'${title.replaceAll("'", "''")}'`;
 }
 
-export async function fetchGoogleSheetMetadata(params: {
+async function fetchGoogleSheetMetadata(params: {
   spreadsheetId: string;
   gid: string;
   accessToken: string;

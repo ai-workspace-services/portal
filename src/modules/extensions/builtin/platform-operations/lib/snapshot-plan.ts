@@ -1,6 +1,6 @@
 export type SnapshotEnvironment = "sit" | "uat" | "prod";
 export type DataMode = "none" | "preview" | "import" | "baseline" | "schema";
-export const SNAPSHOT_WORKFLOW = "daily-main-snapshot.yaml";
+const SNAPSHOT_WORKFLOW = "daily-main-snapshot.yaml";
 export const snapshotCatalog = {
   schemaVersion: 1 as const,
   workflow: SNAPSHOT_WORKFLOW,

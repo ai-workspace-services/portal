@@ -30,7 +30,7 @@ const METRIC_ITEMS: Array<{
   },
 ];
 
-export function OverviewCards({
+function OverviewCards({
   overview,
   isLoading = false,
   lastUpdatedLabel,

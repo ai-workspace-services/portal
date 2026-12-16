@@ -23,10 +23,6 @@ export function getDefaultContentLanguage(): ContentLanguage {
   return DEFAULT_LANGUAGE
 }
 
-export function isRequestLanguageNegotiationEnabled(): boolean {
-  return REQUEST_NEGOTIATION
-}
-
 function normalize(raw: string | null | undefined): ContentLanguage {
   return (raw || "").toLowerCase().includes("zh") ? "zh" : "en"
 }

@@ -3,7 +3,7 @@ import type {
   AccountUserRole,
 } from "@server/account/session";
 
-export const PLATFORM_ROOT_EMAIL = "admin@svc.plus";
+const PLATFORM_ROOT_EMAIL = "admin@svc.plus";
 
 type AccountAdminAccessRule = {
   roles?: AccountUserRole[];

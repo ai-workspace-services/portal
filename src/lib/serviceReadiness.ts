@@ -1,4 +1,4 @@
-export const SERVICE_READINESS_KEYS = ['email', 'password', 'mfa'] as const
+const SERVICE_READINESS_KEYS = ['email', 'password', 'mfa'] as const
 
 export type ServiceReadinessKey = (typeof SERVICE_READINESS_KEYS)[number]
 

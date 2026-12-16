@@ -1,6 +1,6 @@
 import BoundaryLink from '@/components/common/BoundaryLink'
 
-import type { ProductConfig } from '@src/products/registry'
+import type { ProductConfig } from '@modules/products/registry'
 
 type ProductEditionsProps = {
   config: ProductConfig

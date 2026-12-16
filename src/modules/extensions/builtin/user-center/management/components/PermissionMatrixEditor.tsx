@@ -17,7 +17,7 @@ export type PermissionMatrixEditorProps = {
   onSave?: () => void
 }
 
-export function PermissionMatrixEditor({
+function PermissionMatrixEditor({
   matrix,
   roles,
   canEdit,

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import OpsAccountTriage from "../components/OpsAccountTriage";
 const state = vi.hoisted(() => ({role:"operator"}));
-vi.mock("next/navigation",()=>({usePathname:()=>"/panel/ops/accounts",useSearchParams:()=>new URLSearchParams()}));
+vi.mock("next/navigation",()=>({usePathname:()=>"/panel/ops/accounts",useRouter:()=>({replace:vi.fn(),push:vi.fn()}),useSearchParams:()=>new URLSearchParams()}));
 vi.mock("@lib/userStore",()=>({useUserStore:(selector: (s: unknown)=>unknown)=>selector({user:{role:state.role,isRoot:state.role==="root",isAdmin:state.role==="admin"}})}));
 vi.mock("../components/OpsAuditConsole",()=>({default:()=>null}));
 vi.mock("../components/OpsPlanCatalog",()=>({default:()=>null}));

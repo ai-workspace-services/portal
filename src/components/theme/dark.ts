@@ -71,5 +71,3 @@ export const darkTheme: ThemeDefinition = {
     },
   },
 }
-
-export default darkTheme
