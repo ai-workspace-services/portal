@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import {
   Activity,
@@ -42,7 +42,7 @@ import type { LucideIcon } from "lucide-react";
 import { resolveEffectiveRole } from "@lib/accessControl";
 import { useUserStore } from "@lib/userStore";
 import OpsAuditConsole from "./OpsAuditConsole";
-import CrawlerProtection from "./CrawlerProtection";
+import AiBotPolicyCenter from "./AiBotPolicyCenter";
 import OpsPlanCatalog from "./OpsPlanCatalog";
 import OpsTracingDebugConsole from "./OpsTracingDebugConsole";
 import OpsTrafficDispatch from "./OpsTrafficDispatch";
@@ -196,7 +196,7 @@ const navItems = [
   { href: "/panel/ops/billing/plans", label: "套餐与订阅", icon: Package },
   { href: "/panel/ops/billing/ledger", label: "账单与对账", icon: CreditCard },
   { href: "/panel/ops/audit", label: "审计与系统", icon: FileClock },
-  { href: "/panel/ops/crawler-protection", label: "爬虫防护", icon: ShieldCheck },
+  { href: "/panel/ops/ai-bot-policy", label: "AI Bot 与 SEO/GEO 策略", icon: ShieldCheck },
   { href: "/panel/ops/traffic-dispatch", label: "流量调度", icon: ArrowLeftRight },
   { href: "/panel/ops/tracing", label: "链路调试", icon: Bug },
 ];
@@ -307,8 +307,15 @@ function formatDate(value?: string) {
 export default function OpsAccountTriage() {
   const user = useUserStore((state) => state.user);
   const pathname = usePathname();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const isAccountsRoute = pathname === "/panel/ops" || pathname === "/panel/ops/accounts";
+
+  useEffect(() => {
+    if (pathname === "/panel/ops/crawler-protection") {
+      router.replace("/panel/ops/ai-bot-policy");
+    }
+  }, [pathname, router]);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | AttentionState>("all");
   const [planFilter, setPlanFilter] = useState("all");
@@ -456,7 +463,10 @@ export default function OpsAccountTriage() {
 
   if (!isAccountsRoute) {
     if (pathname === "/panel/ops/crawler-protection") {
-      return <div className="space-y-5 pb-8"><OpsNavigation active={pathname} /><CrawlerProtection /></div>;
+      return null;
+    }
+    if (pathname === "/panel/ops/ai-bot-policy") {
+      return <div className="space-y-5 pb-8"><OpsNavigation active={pathname} /><AiBotPolicyCenter /></div>;
     }
     if (pathname === "/panel/ops/traffic-dispatch") {
       return <div className="space-y-5 pb-8"><OpsNavigation active={pathname} /><OpsTrafficDispatch /></div>;

@@ -44,7 +44,7 @@ const drawQR = async (
     return
   }
 
-  node.innerHTML = ''
+  node.replaceChildren()
   const canvas = document.createElement('canvas')
   canvas.width = size
   canvas.height = size

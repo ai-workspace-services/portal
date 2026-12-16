@@ -1,3 +1,4 @@
+import { sanitizeBlockedBots } from "../policy";
 import type {
   CloudflarePlanTier,
   CrawlerPolicyInput,
@@ -45,7 +46,16 @@ export function buildCloudflareCrawlerExpression(
   bots: string[],
   exceptions: string[] = ["/robots.txt"],
 ): string {
-  const cleanBots = bots
+  const { bots: sanitizedBots, rejectedProtected } = sanitizeBlockedBots(bots, {
+    enforceAnthropic: false,
+  });
+  if (rejectedProtected.length > 0) {
+    throw new Error(
+      `禁止将搜索/AI 引用放行白名单写入 WAF 拦截规则: ${rejectedProtected.join(", ")}`,
+    );
+  }
+
+  const cleanBots = sanitizedBots
     .map((b) => b.trim())
     .filter((b) => BOT_TOKEN_PATTERN.test(b));
   if (cleanBots.length === 0) {

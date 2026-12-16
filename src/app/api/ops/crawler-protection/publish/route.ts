@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { requireOpsWafAccess } from "@server/waf/auth";
+import { sanitizeBlockedBots } from "@server/waf/policy";
 import {
   getCloudflareRemoteStatus,
   publishCloudflareCrawlerPolicy,
@@ -78,6 +79,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "missing_bots" }, { status: 400 });
   }
 
+  const { bots: sanitizedBots, rejectedProtected } = sanitizeBlockedBots(bots, {
+    enforceAnthropic: true,
+  });
+  if (rejectedProtected.length > 0) {
+    return NextResponse.json(
+      {
+        error: "protected_search_bot_blocked",
+        rejectedBots: rejectedProtected,
+        message: `禁止将搜索/AI 引用放行白名单加入 WAF 拦截策略: ${rejectedProtected.join(", ")}`,
+      },
+      { status: 400 },
+    );
+  }
+
   const provider = await getProviderRecord(providerId);
   if (!provider) {
     return NextResponse.json(
@@ -96,7 +111,7 @@ export async function POST(request: NextRequest) {
     providerId,
     domain,
     mode,
-    bots,
+    bots: sanitizedBots,
     exceptions,
   };
 

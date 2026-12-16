@@ -6,29 +6,23 @@ import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { AppProviders } from './AppProviders'
 import { SiteAnalyticsBody, SiteAnalyticsScripts } from '@/components/analytics/SiteAnalytics'
+import {
+  BRAND_ORIGIN,
+  SVC_PLUS_ORIGIN,
+  XCONNECT_ORIGIN,
+  type SiteHostProfile,
+  isNoindexHost,
+  normalizeHost,
+  resolveCanonicalOrigin,
+  resolveHostProfile,
+} from '@/lib/seoHostPolicy'
 import { resolveWebReleaseMetadata } from '@/lib/webReleaseMetadata'
 import { getConsoleIntegrationDefaults } from '@/server/consoleIntegrations'
 
-const PLATFORM_SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://console.svc.plus'
-const LLC_SITE_URL = 'https://xworktech.com'
-const LLC_HOSTS = new Set(['xworktech.com', 'www.xworktech.com'])
 const DEFAULT_TITLE = 'XWorkmate · XConnect · AI Workspace | XWork Technologies'
 const DEFAULT_DESCRIPTION =
   'XWork Technologies 打造开放的 AI 工作空间平台:XWorkmate 让 AI 真正参与你的工作,XConnect 提供稳定安全的连接能力,Open Platform 提供开源、可控、可扩展的基础设施支撑。支持托管使用,也支持自建部署。'
 const DEFAULT_OG_IMAGE = '/marketing/xworkmate-suite-hero.png'
-
-function normalizeHost(rawHost: string | null | undefined): string {
-  return (rawHost || '').split(',')[0].trim().split(':')[0].toLowerCase()
-}
-
-function isBrandHost(requestHost: string): boolean {
-  return LLC_HOSTS.has(normalizeHost(requestHost))
-}
-
-function isPlatformServiceHost(requestHost: string): boolean {
-  const normalized = normalizeHost(requestHost)
-  return normalized === 'svc.plus' || normalized.endsWith('.svc.plus')
-}
 
 async function resolveRequestHost(): Promise<string> {
   const requestHeaders = await headers()
@@ -36,15 +30,135 @@ async function resolveRequestHost(): Promise<string> {
   return normalizeHost(forwardedHost || requestHeaders.get('host'))
 }
 
-async function siteUrlForRequest(requestHost?: string): Promise<string> {
-  const host = requestHost ?? (await resolveRequestHost())
-  return isBrandHost(host) ? LLC_SITE_URL : PLATFORM_SITE_URL
+function buildOrganizationJsonLd(origin: string, includeId = true) {
+  return {
+    '@type': 'Organization',
+    ...(includeId ? { '@id': `${origin}#organization` } : {}),
+    name: 'XWork Technologies LLC',
+    url: origin,
+    logo: `${origin}/icons/cloudnative_32.png`,
+    description: DEFAULT_DESCRIPTION,
+    sameAs: [
+      'https://github.com/ai-workspace-lab',
+      'https://x.com/manbuzhe2026',
+      'https://www.linkedin.com/in/haitaopan/',
+    ],
+    contactPoint: {
+      '@type': 'ContactPoint',
+      email: 'support@xworktech.com',
+      contactType: 'customer support',
+    },
+  }
+}
+
+function buildJsonLdGraph(profile: SiteHostProfile, siteUrl: string) {
+  switch (profile) {
+    case 'brand':
+      return [
+        buildOrganizationJsonLd(BRAND_ORIGIN),
+        {
+          '@type': 'WebSite',
+          '@id': `${BRAND_ORIGIN}#website`,
+          name: 'XWork Technologies',
+          url: BRAND_ORIGIN,
+          description: DEFAULT_DESCRIPTION,
+          publisher: {
+            '@id': `${BRAND_ORIGIN}#organization`,
+          },
+        },
+        {
+          '@type': 'SoftwareApplication',
+          name: 'XWorkmate',
+          applicationCategory: 'BusinessApplication',
+          operatingSystem: 'macOS, Windows, Linux, Android, Web',
+          offers: {
+            '@type': 'Offer',
+            price: '0',
+            priceCurrency: 'USD',
+          },
+          description:
+            'Unified AI workspace connecting models, autonomous agents, tools, and enterprise data.',
+        },
+      ]
+
+    case 'svc-plus':
+      return [
+        {
+          '@type': 'WebSite',
+          '@id': `${SVC_PLUS_ORIGIN}#website`,
+          name: 'SVC Plus',
+          url: SVC_PLUS_ORIGIN,
+          description: DEFAULT_DESCRIPTION,
+          publisher: {
+            '@type': 'Organization',
+            '@id': `${BRAND_ORIGIN}#organization`,
+            name: 'XWork Technologies LLC',
+            url: BRAND_ORIGIN,
+          },
+        },
+        buildOrganizationJsonLd(BRAND_ORIGIN),
+      ]
+
+    case 'xconnect':
+      return [
+        {
+          '@type': 'WebSite',
+          '@id': `${XCONNECT_ORIGIN}#website`,
+          name: 'XConnect',
+          url: XCONNECT_ORIGIN,
+          description: DEFAULT_DESCRIPTION,
+          publisher: {
+            '@id': `${BRAND_ORIGIN}#organization`,
+          },
+        },
+        buildOrganizationJsonLd(BRAND_ORIGIN),
+        {
+          '@type': 'SoftwareApplication',
+          name: 'XConnect',
+          url: XCONNECT_ORIGIN,
+          applicationCategory: 'NetworkingApplication',
+          operatingSystem: 'macOS, Windows, Linux, iOS, Android',
+          offers: {
+            '@type': 'Offer',
+            price: '0',
+            priceCurrency: 'USD',
+          },
+          description:
+            'Open-source global AI connectivity accelerator with real-time diagnostics and repair guidance.',
+        },
+      ]
+
+    case 'console':
+    case 'internal':
+      return [
+        buildOrganizationJsonLd(siteUrl, false),
+        {
+          '@type': 'SoftwareApplication',
+          name: 'XWorkmate',
+          applicationCategory: 'BusinessApplication',
+          operatingSystem: 'macOS, Windows, Linux, Android, Web',
+          offers: {
+            '@type': 'Offer',
+            price: '0',
+            priceCurrency: 'USD',
+          },
+          description:
+            'Unified AI workspace connecting models, autonomous agents, tools, and enterprise data.',
+        },
+        {
+          '@type': 'WebSite',
+          name: 'XWork Technologies',
+          url: siteUrl,
+          description: DEFAULT_DESCRIPTION,
+        },
+      ]
+  }
 }
 
 export async function generateMetadata(): Promise<Metadata> {
   const requestHost = await resolveRequestHost()
-  const siteUrl = await siteUrlForRequest(requestHost)
-  const platformServiceHost = isPlatformServiceHost(requestHost)
+  const siteUrl = resolveCanonicalOrigin(requestHost)
+  const noindexHost = isNoindexHost(requestHost)
 
   return {
     metadataBase: new URL(siteUrl),
@@ -85,7 +199,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description: DEFAULT_DESCRIPTION,
       images: [DEFAULT_OG_IMAGE],
     },
-    robots: platformServiceHost
+    robots: noindexHost
       ? {
           index: false,
           follow: false,
@@ -110,7 +224,9 @@ const bodyClassName = 'bg-[var(--color-background)] text-[var(--color-text)]'
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const assistantDefaults = getConsoleIntegrationDefaults()
   const releaseMetadata = resolveWebReleaseMetadata()
-  const siteUrl = await siteUrlForRequest()
+  const requestHost = await resolveRequestHost()
+  const hostProfile = resolveHostProfile(requestHost)
+  const siteUrl = resolveCanonicalOrigin(requestHost)
 
   return (
     <html {...htmlAttributes} style={{ colorScheme: 'light' }} suppressHydrationWarning>
@@ -126,44 +242,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               '@context': 'https://schema.org',
-              '@graph': [
-                {
-                  '@type': 'Organization',
-                  name: 'XWork Technologies LLC',
-                  url: siteUrl,
-                  logo: `${siteUrl}/icons/cloudnative_32.png`,
-                  description: DEFAULT_DESCRIPTION,
-                  sameAs: [
-                    'https://github.com/ai-workspace-lab',
-                    'https://x.com/manbuzhe2026',
-                    'https://www.linkedin.com/in/haitaopan/',
-                  ],
-                  contactPoint: {
-                    '@type': 'ContactPoint',
-                    email: 'support@xworktech.com',
-                    contactType: 'customer support',
-                  },
-                },
-                {
-                  '@type': 'SoftwareApplication',
-                  name: 'XWorkmate',
-                  applicationCategory: 'BusinessApplication',
-                  operatingSystem: 'macOS, Windows, Linux, Android, Web',
-                  offers: {
-                    '@type': 'Offer',
-                    price: '0',
-                    priceCurrency: 'USD',
-                  },
-                  description:
-                    'Unified AI workspace connecting models, autonomous agents, tools, and enterprise data.',
-                },
-                {
-                  '@type': 'WebSite',
-                  name: 'XWork Technologies',
-                  url: siteUrl,
-                  description: DEFAULT_DESCRIPTION,
-                },
-              ],
+              '@graph': buildJsonLdGraph(hostProfile, siteUrl),
             }).replace(/</g, '\\u003c'),
           }}
         />
