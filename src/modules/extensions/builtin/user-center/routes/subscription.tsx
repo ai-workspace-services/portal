@@ -196,6 +196,30 @@ export default function UserCenterSubscriptionRoute() {
     }).catch(() => undefined);
   }, [mutate, refreshCachedData, user?.id, user?.proxyUuid]);
   const previousRefundStatus = useRef<string | undefined>(undefined);
+  const triggerSubscriptionCacheRefresh = useCallback(async () => {
+    await fetch("/api/auth/subscriptions/refresh", {
+      method: "POST",
+      cache: "no-store",
+    }).catch(() => undefined);
+    await revalidateSubscriptionViews();
+  }, [revalidateSubscriptionViews]);
+  const handledCheckoutSuccess = useRef(false);
+  const checkoutStatus = searchParams.get("checkout");
+  useEffect(() => {
+    if (checkoutStatus !== "success") {
+      handledCheckoutSuccess.current = false;
+      return;
+    }
+    if (handledCheckoutSuccess.current) return;
+    handledCheckoutSuccess.current = true;
+    void triggerSubscriptionCacheRefresh();
+    const timer = window.setTimeout(() => {
+      void triggerSubscriptionCacheRefresh();
+    }, 3000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [checkoutStatus, triggerSubscriptionCacheRefresh]);
   useEffect(() => {
     const status = refundReview?.status;
     if (!status || previousRefundStatus.current === status) return;
@@ -320,7 +344,7 @@ export default function UserCenterSubscriptionRoute() {
           );
           return;
         }
-        await revalidateSubscriptionViews();
+        await triggerSubscriptionCacheRefresh();
         setNotice(
           zh
             ? "已重启开启订阅，当前周期结束后将继续自动续费。"
@@ -337,7 +361,7 @@ export default function UserCenterSubscriptionRoute() {
         setResumingId(null);
       }
     },
-    [revalidateSubscriptionViews, zh],
+    [revalidateSubscriptionViews, triggerSubscriptionCacheRefresh, zh],
   );
 
   const handleOpenPortal = useCallback(async () => {
@@ -733,7 +757,11 @@ export default function UserCenterSubscriptionRoute() {
                     record.provider === "stripe" &&
                     record.kind === "subscription" &&
                     record.status === "active",
-                ) && <RenewalPlanChange />}
+                ) && (
+                  <RenewalPlanChange
+                    onApplied={triggerSubscriptionCacheRefresh}
+                  />
+                )}
                 <XdsAlert
                   tone="info"
                   icon={<Info className="h-4 w-4" />}

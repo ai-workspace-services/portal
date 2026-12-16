@@ -29,7 +29,11 @@ async function request<T>(url: string, body?: unknown): Promise<T> {
     throw new Error(data.message || data.error || "无法读取续费变更");
   return data;
 }
-export default function RenewalPlanChange() {
+export default function RenewalPlanChange({
+  onApplied,
+}: {
+  onApplied?: () => Promise<void> | void;
+} = {}) {
   const catalog = useBillingCatalog();
   const [planId, setPlanId] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -57,6 +61,7 @@ export default function RenewalPlanChange() {
         await request(BASE, { previewToken: quote.previewToken });
         setQuote(null);
         setStatus(await request<Status>(BASE));
+        await onApplied?.();
       } else setQuote(await request<Quote>(`${BASE}/preview`, { planId }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "续费变更失败");
