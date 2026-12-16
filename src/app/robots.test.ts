@@ -69,6 +69,10 @@ describe("dynamic robots.txt route", () => {
       "ChatGPT-User",
       "GPTBot",
       "PerplexityBot",
+      "Perplexity-User",
+      "Applebot",
+      "DuckAssistBot",
+      "GrokBot",
       "*",
     ]) {
       const rule = rules.find((entry) => entry.userAgent === agent);
@@ -110,6 +114,94 @@ describe("dynamic robots.txt route", () => {
     ]);
   });
 
+  it.each(["www.svc.plus", "svc.plus"])(
+    "exposes public platform routes on %s while blocking Anthropic and private paths",
+    async (host) => {
+      mockRequestHeaders({ host });
+
+      const result = await robots();
+      const rules = Array.isArray(result.rules) ? result.rules : [result.rules];
+
+      expect(rules[0]).toEqual({
+        userAgent: anthropicAgents,
+        disallow: "/*",
+      });
+
+      for (const agent of [
+        "Googlebot",
+        "Bingbot",
+        "OAI-SearchBot",
+        "ChatGPT-User",
+        "PerplexityBot",
+        "Perplexity-User",
+        "Applebot",
+        "DuckAssistBot",
+        "GrokBot",
+        "*",
+      ]) {
+        const rule = rules.find((entry) => entry.userAgent === agent);
+        expect(rule, agent).toBeDefined();
+        expect(rule?.allow).toEqual(["/", "/_next/static/", "/_next/image"]);
+        expect(rule?.disallow).toEqual([
+          "/admin/",
+          "/api/",
+          "/internal/",
+          "/panel/",
+          "/login",
+          "/register",
+          "/_next/data/",
+        ]);
+      }
+
+      expect(result.sitemap).toBe("https://www.svc.plus/sitemap.xml");
+    },
+  );
+
+  it("exposes public landing and referral on xconnect.svc.plus", async () => {
+    mockRequestHeaders({ host: "xconnect.svc.plus" });
+
+    const result = await robots();
+    const rules = Array.isArray(result.rules) ? result.rules : [result.rules];
+
+    expect(rules[0]).toEqual({
+      userAgent: anthropicAgents,
+      disallow: "/*",
+    });
+
+    for (const agent of [
+      "Googlebot",
+      "Bingbot",
+      "OAI-SearchBot",
+      "ChatGPT-User",
+      "PerplexityBot",
+      "Perplexity-User",
+      "Applebot",
+      "DuckAssistBot",
+      "GrokBot",
+      "*",
+    ]) {
+      const rule = rules.find((entry) => entry.userAgent === agent);
+      expect(rule, agent).toBeDefined();
+      expect(rule?.allow).toEqual([
+        "/",
+        "/referral",
+        "/_next/static/",
+        "/_next/image",
+      ]);
+      expect(rule?.disallow).toEqual([
+        "/panel/",
+        "/admin/",
+        "/api/",
+        "/internal/",
+        "/login",
+        "/register",
+        "/_next/data/",
+      ]);
+    }
+
+    expect(result.sitemap).toBe("https://xconnect.svc.plus/sitemap.xml");
+  });
+
   it("opens docs and blogs on the console alias while brand-only routes stay canonical", async () => {
     mockRequestHeaders({
       "x-forwarded-host": " Console.SVC.plus:443, proxy.local",
@@ -132,8 +224,8 @@ describe("dynamic robots.txt route", () => {
     expect(result.sitemap).toBe("https://console.svc.plus/blogs/sitemap.xml");
   });
 
-  it.each(["svc.plus", "account.svc.plus", "console-preview.svc.plus"])(
-    "leaves platform host %s closed to crawlers",
+  it.each(["account.svc.plus", "console-preview.svc.plus"])(
+    "leaves internal host %s closed to crawlers",
     async (host) => {
       mockRequestHeaders({ host });
 

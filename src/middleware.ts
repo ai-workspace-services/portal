@@ -8,6 +8,31 @@ import { XCONNECT_HOST } from "./lib/xconnect-site";
 
 const MARKETING_HOSTS = new Set(["xworktech.com", "www.xworktech.com"]);
 
+const NOINDEX_PATH_PREFIXES = [
+  "/panel",
+  "/admin",
+  "/login",
+  "/register",
+  "/referrals",
+  "/internal",
+] as const;
+
+function isNoindexPath(pathname: string): boolean {
+  return NOINDEX_PATH_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
+function applyNoindexHeader(
+  response: NextResponse,
+  pathname: string,
+): NextResponse {
+  if (isNoindexPath(pathname)) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
+  return response;
+}
+
 function isWorkspacePath(pathname: string): boolean {
   return (
     pathname === "/ai-workspace" ||
@@ -44,21 +69,26 @@ export function middleware(request: NextRequest) {
   }
 
   if (
+    CONSOLE_ORIGIN &&
     MARKETING_HOSTS.has(request.nextUrl.hostname) &&
     isConsolePath(pathname)
   ) {
     const target = new URL(`${CONSOLE_ORIGIN}${pathname}`);
     target.search = request.nextUrl.search;
-    return NextResponse.redirect(target);
+    return applyNoindexHeader(NextResponse.redirect(target), pathname);
   }
 
   if (!isProtectedPath(pathname)) {
-    return undefined;
+    return isNoindexPath(pathname)
+      ? applyNoindexHeader(NextResponse.next(), pathname)
+      : undefined;
   }
 
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value?.trim();
   if (token) {
-    return undefined;
+    return isNoindexPath(pathname)
+      ? applyNoindexHeader(NextResponse.next(), pathname)
+      : undefined;
   }
 
   const loginUrl = new URL("/login", request.url);
@@ -67,7 +97,7 @@ export function middleware(request: NextRequest) {
     loginUrl.searchParams.set("redirect", redirect);
   }
 
-  return NextResponse.redirect(loginUrl);
+  return applyNoindexHeader(NextResponse.redirect(loginUrl), pathname);
 }
 
 export const config = {

@@ -12,7 +12,23 @@ import {
 } from "../../src/lib/company"
 import { StaticProviders } from "./StaticProviders"
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || COMPANY_SITE_URL
+function resolveStaticSiteUrl(rawUrl: string | undefined): string {
+  const trimmed = rawUrl?.trim()
+  if (!trimmed) {
+    return COMPANY_SITE_URL
+  }
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.hostname.toLowerCase() === "console.svc.plus") {
+      return COMPANY_SITE_URL
+    }
+    return trimmed.replace(/\/$/, "")
+  } catch {
+    return COMPANY_SITE_URL
+  }
+}
+
+const siteUrl = resolveStaticSiteUrl(process.env.NEXT_PUBLIC_SITE_URL)
 const defaultTitle = "XWorkmate · XConnect · AI Workspace | XWork Technologies"
 const description =
   "XWork Technologies 打造开放的 AI 工作空间平台，支持托管使用和自建部署。"

@@ -589,9 +589,9 @@ export const capabilities = {
           }
         },
         {
-          "id": "ops-crawler-protection",
-          "path": "/panel/ops/crawler-protection",
-          "label": "爬虫防护",
+          "id": "ops-ai-bot-policy",
+          "path": "/panel/ops/ai-bot-policy",
+          "label": "AI Bot 与 SEO/GEO 策略",
           "description": "运营工作台子模块",
           "match": "startsWith",
           "guard": {
@@ -1468,9 +1468,9 @@ export const capabilities = {
         }
       },
       {
-        "id": "ops-crawler-protection",
-        "path": "/panel/ops/crawler-protection",
-        "label": "爬虫防护",
+        "id": "ops-ai-bot-policy",
+        "path": "/panel/ops/ai-bot-policy",
+        "label": "AI Bot 与 SEO/GEO 策略",
         "description": "运营工作台子模块",
         "match": "startsWith",
         "guard": {

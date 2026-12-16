@@ -3,6 +3,10 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  isProtectedSearchOrAiBot,
+  sanitizeBlockedBots,
+} from "@server/waf/policy";
+import {
   buildCloudflareCrawlerExpression,
   mapModeToCloudflareAction,
   publishCloudflareCrawlerPolicy,
@@ -30,6 +34,15 @@ describe("Cloudflare WAF adapter", () => {
     expect(expr).toBe(
       '(http.user_agent contains "ClaudeBot" or http.user_agent contains "Baiduspider") and not (http.request.uri.path eq "/robots.txt" or http.request.uri.path eq "/.well-known/acme-challenge")',
     );
+  });
+
+  it("throws when protected search/AI bots are passed to buildCloudflareCrawlerExpression", () => {
+    expect(() =>
+      buildCloudflareCrawlerExpression(["ClaudeBot", "Googlebot"]),
+    ).toThrow(/禁止将搜索\/AI 引用放行白名单写入 WAF 拦截规则/);
+    expect(() =>
+      buildCloudflareCrawlerExpression(["Mozilla/5.0 (compatible; OAI-SearchBot/1.0)"]),
+    ).toThrow(/OAI-SearchBot/);
   });
 
   it("maps action modes according to Cloudflare plan tier", () => {
@@ -232,5 +245,43 @@ describe("WAF provider store", () => {
 
     const delCustom = await deleteProvider(saved.id);
     expect(delCustom.deleted).toBe(true);
+  });
+});
+
+describe("WAF crawler policy guardrails", () => {
+  it("enforces all 4 Anthropic UAs and rejects protected search/AI bots", () => {
+    expect(isProtectedSearchOrAiBot("googlebot")).toBe(true);
+    expect(isProtectedSearchOrAiBot("Claude-SearchBot")).toBe(false);
+
+    const result = sanitizeBlockedBots(
+      [
+        "Baiduspider",
+        "ClaudeBot",
+        "Baiduspider",
+        "Googlebot",
+        "OAI-SearchBot",
+        "PerplexityBot",
+        "ChatGPT-User",
+        "Applebot",
+        "DuckAssistBot",
+      ],
+      { enforceAnthropic: true },
+    );
+
+    expect(result.bots).toEqual([
+      "ClaudeBot",
+      "Claude-SearchBot",
+      "Claude-User",
+      "Claude-Agent",
+      "Baiduspider",
+    ]);
+    expect(result.rejectedProtected).toEqual([
+      "Googlebot",
+      "OAI-SearchBot",
+      "PerplexityBot",
+      "ChatGPT-User",
+      "Applebot",
+      "DuckAssistBot",
+    ]);
   });
 });

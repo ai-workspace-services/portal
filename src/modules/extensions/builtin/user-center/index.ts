@@ -255,7 +255,7 @@ export const userCenterExtension: DashboardExtension = {
       "billing/ledger",
       "audit",
       "system",
-      "crawler-protection",
+      "ai-bot-policy",
       "traffic-dispatch",
       "tracing",
     ].map((suffix) => ({
@@ -268,8 +268,8 @@ export const userCenterExtension: DashboardExtension = {
             ? "系统管理"
             : suffix === "billing/plans"
               ? "套餐与订阅"
-              : suffix === "crawler-protection"
-                ? "爬虫防护"
+              : suffix === "ai-bot-policy"
+                ? "AI Bot 与 SEO/GEO 策略"
                 : suffix === "traffic-dispatch"
                   ? "流量调度"
                   : suffix === "tracing"

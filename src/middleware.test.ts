@@ -20,7 +20,12 @@ describe("middleware public route policy", () => {
     );
     const authenticated = new NextRequest("https://console.svc.plus/referrals");
     authenticated.cookies.set("xc_session", "test-session");
-    expect(middleware(authenticated)).toBeUndefined();
+    const authenticatedResponse = middleware(authenticated);
+    expect(authenticatedResponse?.status).toBe(200);
+    expect(authenticatedResponse?.headers.get("location")).toBeNull();
+    expect(authenticatedResponse?.headers.get("x-robots-tag")).toBe(
+      "noindex, nofollow",
+    );
   });
   it("keeps homepage public", () => {
     const response = middleware(new NextRequest("https://console.svc.plus/"));
@@ -99,13 +104,31 @@ describe("middleware public route policy", () => {
     );
   });
 
-  it("allows panel pages when a session cookie exists", () => {
+  it("allows panel pages when a session cookie exists and marks them noindex", () => {
     const request = new NextRequest("https://console.svc.plus/panel");
     request.cookies.set("xc_session", "token");
 
     const response = middleware(request);
 
-    expect(response).toBeUndefined();
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get("location")).toBeNull();
+    expect(response?.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+  });
+
+  it.each([
+    "/panel",
+    "/panel/management",
+    "/admin",
+    "/admin/users",
+    "/login",
+    "/register",
+    "/referrals",
+    "/internal",
+    "/internal/status",
+  ])("sets X-Robots-Tag noindex, nofollow on private/auth path %s", (path) => {
+    const response = middleware(new NextRequest(`https://xworktech.com${path}`));
+
+    expect(response?.headers.get("x-robots-tag")).toBe("noindex, nofollow");
   });
 });
 
