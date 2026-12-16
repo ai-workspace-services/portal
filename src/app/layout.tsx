@@ -246,7 +246,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             }).replace(/</g, '\\u003c'),
           }}
         />
-        <SiteAnalyticsScripts />
+        <SiteAnalyticsScripts hostProfile={hostProfile} />
       </head>
       <body className={bodyClassName}>
         <AppProviders assistantDefaults={assistantDefaults}>{children}</AppProviders>
