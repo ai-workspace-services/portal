@@ -1,6 +1,11 @@
+import type { SiteHostProfile } from "./seoHostPolicy";
+
 /**
- * 站点分析工具的开关与凭据，全部由环境变量下发（GitOps → CI 构建环境 → 这里），
- * 源码里不再写死任何 measurement id / token / 厂商假设。
+ * 站点分析工具的开关与凭据：
+ * - 非品牌主站由环境变量下发（GitOps → CI 构建环境 → 这里），不在源码里写死通用厂商凭据。
+ * - xworktech.com (`brand` profile) 默认绑定专属 Google Tag Manager (GTM-MZRZN4V9) 与 GA4 (G-8VDD1HV3XP)，
+ *   并支持通过 NEXT_PUBLIC_ANALYTICS_BRAND_GOOGLE_ID / NEXT_PUBLIC_ANALYTICS_BRAND_GTM_ID 覆盖或关闭；
+ *   不回退到通用 NEXT_PUBLIC_ANALYTICS_GOOGLE_ID，避免与 svc.plus 等独立站点混淆。
  *
  * 为什么用 NEXT_PUBLIC_：公共 boundary 的首页等页面是静态预渲染的，layout 在
  * **构建期**执行，Worker 运行时的 vars 影响不到已经渲染好的 HTML。所以这些值必须
@@ -8,11 +13,14 @@
  * 不能用 process.env[key] 动态取，否则 Next 不会替换。）
  *
  * 取值语义：
- *   未设置        → 关闭该项
+ *   未设置        → 使用站点默认值（非 brand 为关闭）
  *   空串/off/false/0 → 关闭该项
  *   其它          → 作为 id/token 使用
  * 另有总开关 NEXT_PUBLIC_ANALYTICS_DISABLED=1，一把全关（预发、私有化部署用）。
  */
+
+export const XWORKTECH_GOOGLE_ANALYTICS_ID = "G-8VDD1HV3XP";
+export const XWORKTECH_GTM_ID = "GTM-MZRZN4V9";
 
 const DISABLED_VALUES = new Set(["", "off", "false", "0", "no"]);
 
@@ -46,6 +54,8 @@ function resolveFlag(raw: string | undefined, fallback: boolean): boolean {
 export type SiteAnalyticsConfig = {
   /** Google Analytics measurement id */
   googleId?: string;
+  /** Google Tag Manager container id */
+  googleTagManagerId?: string;
   /** Cloudflare Web Analytics beacon token */
   cloudflareToken?: string;
   /**
@@ -56,15 +66,28 @@ export type SiteAnalyticsConfig = {
   vercel: boolean;
 };
 
-export function resolveSiteAnalytics(): SiteAnalyticsConfig {
+export function resolveSiteAnalytics(
+  hostProfile?: SiteHostProfile,
+): SiteAnalyticsConfig {
   if (resolveFlag(process.env.NEXT_PUBLIC_ANALYTICS_DISABLED, false)) {
     return { vercel: false };
   }
 
+  const isBrandHost = hostProfile === "brand";
+
   return {
-    googleId: resolve(
-      process.env.NEXT_PUBLIC_ANALYTICS_GOOGLE_ID,
-    ),
+    googleId: isBrandHost
+      ? resolve(
+          process.env.NEXT_PUBLIC_ANALYTICS_BRAND_GOOGLE_ID,
+          XWORKTECH_GOOGLE_ANALYTICS_ID,
+        )
+      : resolve(process.env.NEXT_PUBLIC_ANALYTICS_GOOGLE_ID),
+    googleTagManagerId: isBrandHost
+      ? resolve(
+          process.env.NEXT_PUBLIC_ANALYTICS_BRAND_GTM_ID,
+          XWORKTECH_GTM_ID,
+        )
+      : resolve(process.env.NEXT_PUBLIC_ANALYTICS_GTM_ID),
     cloudflareToken: resolve(
       process.env.NEXT_PUBLIC_ANALYTICS_CLOUDFLARE_TOKEN,
     ),

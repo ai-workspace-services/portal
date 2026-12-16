@@ -1,5 +1,6 @@
+export const dynamic = "force-dynamic";
+
 export {
-  dynamic,
   GET,
   POST,
   PUT,
