@@ -5,8 +5,7 @@ import {
   publicDiscovery,
   publicProductRoutes,
 } from "@/data/content/public-discovery";
-import { getDocCollections } from "@/lib/docsServiceClient";
-import { docCatalogEntries } from "@/lib/public-sitemap";
+import { staticSitemapEntries } from "@/lib/public-sitemap";
 import {
   BRAND_ORIGIN,
   SVC_PLUS_ORIGIN,
@@ -14,8 +13,10 @@ import {
   resolveHostProfile,
 } from "@/lib/seoHostPolicy";
 
-// Runtime credentials for content-service are not necessarily present during
-// the image build. Never bake an empty build-time catalog into the sitemap.
+// Host comes from the request, so this cannot be a build-time static file.
+// Keep the handler free of content-service calls: Google Search Console
+// reports "Couldn't fetch" when /sitemap.xml waits on that catalog or 504s.
+// Doc URLs are already published at /docs/sitemap.xml.
 export const dynamic = "force-dynamic";
 
 const SVC_PLUS_PUBLIC_ROUTES = [
@@ -44,16 +45,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   if (profile === "xconnect") {
-    return [
-      { url: `${XCONNECT_ORIGIN}/` },
-      { url: `${XCONNECT_ORIGIN}/referral` },
-    ];
+    return staticSitemapEntries(XCONNECT_ORIGIN, ["/", "/referral"]);
   }
 
   if (profile === "svc-plus") {
-    return [...new Set(SVC_PLUS_PUBLIC_ROUTES)].map((route) => ({
-      url: `${SVC_PLUS_ORIGIN}${route}`,
-    }));
+    return staticSitemapEntries(SVC_PLUS_ORIGIN, SVC_PLUS_PUBLIC_ROUTES);
   }
 
   const paths = [
@@ -63,19 +59,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...publicDiscovery.resources.map(({ href }) => href),
     ...publicProductRoutes,
   ];
-  // Content-service publishes the canonical blog sitemap on the console host.
-  const entries: MetadataRoute.Sitemap = [...new Set(paths)]
-    .filter((route) => route !== "/blogs")
-    .map((route) => ({ url: `${BRAND_ORIGIN}${route}` }));
-  const collections = await Promise.all([
-    getDocCollections("zh", { summary: true }),
-    getDocCollections("en", { summary: true }),
-  ])
-    .then((results) => results.flat())
-    .catch((error) => {
-      console.warn("Sitemap documentation catalog unavailable", error);
-      return [];
-    });
-  entries.push(...docCatalogEntries(BRAND_ORIGIN, collections));
-  return [...new Map(entries.map((entry) => [entry.url, entry])).values()];
+  // Blogs stay on the console host sitemap. Docs stay on /docs/sitemap.xml.
+  return staticSitemapEntries(
+    BRAND_ORIGIN,
+    [...new Set(paths)].filter((route) => route !== "/blogs"),
+  );
 }
