@@ -98,7 +98,7 @@ function buildJsonLdGraph(profile: SiteHostProfile, siteUrl: string) {
                 operatingSystem: 'macOS, Windows, Linux, iOS, Android',
                 offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
                 description:
-                  'Open-source cross-platform AI connectivity accelerator with real-time link diagnostics.',
+                  'Open-source cross-platform AI connectivity and real-time link diagnostics client.',
               },
             },
             {
@@ -174,7 +174,7 @@ function buildJsonLdGraph(profile: SiteHostProfile, siteUrl: string) {
             priceCurrency: 'USD',
           },
           description:
-            'Open-source global AI connectivity accelerator with real-time diagnostics and repair guidance.',
+            'Open-source cross-platform AI connectivity client with real-time diagnostics and repair guidance.',
         },
       ]
 
