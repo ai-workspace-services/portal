@@ -28,6 +28,7 @@ const HOME_LABEL = { zh: "首页", en: "Home" } as const;
 // 导航内容里没有、但需要面包屑的公开页。
 const EXTRA_LABELS: Record<string, { zh: string; en: string }> = {
   "/products": { zh: "产品与服务", en: "Products" },
+  "/products/xconnect-zero": { zh: "XConnect Zero", en: "XConnect Zero" },
   // 定价页已从导航撤下（入口让给 GitHub），但页面仍在，面包屑得留个正式名字。
   "/prices": { zh: "定价", en: "Pricing" },
   "/services": { zh: "服务目录", en: "Services" },

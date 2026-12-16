@@ -1,0 +1,154 @@
+{
+  "zh": {
+    "hero": {
+      "badge": "APACHE-2.0 · ZERO-TRUST OVERLAY",
+      "title": "XConnect Zero：可私有化自建的零信任内网互联",
+      "subtitle": "由单二进制终端 XConnect-One、Linux 中继 XConnect-Gateway 与控制面组成，基于 VLESS/XHTTP TLS（443）承载加密 WireGuard 隧道，打通开发机、无 systemd 容器与私有集群。",
+      "cta": {
+        "label": "阅读架构与控制面文档",
+        "href": "/docs/reference/xconnect-zero-control-data-plane-readme"
+      }
+    },
+    "wizard": {
+      "title": "三步建立零信任内网隧道",
+      "description": "面向研发团队与自建基础设施，支持桌面主机、Linux 服务器及无 systemd 容器环境。",
+      "steps": [
+        {
+          "step": 1,
+          "title": "部署或接入网关中继",
+          "description": "在自有 Linux 节点启动 XConnect-Gateway，或接入受控的零信任控制面。"
+        },
+        {
+          "step": 2,
+          "title": "单二进制终端准入",
+          "description": "在 macOS、Linux、Windows 或 Docker 容器运行 XConnect-One 完成签名注册。"
+        },
+        {
+          "step": 3,
+          "title": "拉起 TLS 443 加密内网",
+          "description": "通过 VLESS/XHTTP TLS（443）承载 WireGuard 隧道，并可作为内置插件与 XWorkmate 协同。"
+        }
+      ]
+    },
+    "showcases": [
+      {
+        "title": "单二进制跨端终端 XConnect-One",
+        "description": "单文件运行于 macOS、Linux、Windows 与无 systemd 的轻量 Docker 容器，部署零外部依赖。",
+        "icon": "layers",
+        "image": ""
+      },
+      {
+        "title": "TLS 443 承载零信任 WireGuard",
+        "description": "基于 VLESS/XHTTP TLS 传输内网 WireGuard 数据面，适配严格防火墙与跨云网络边界。",
+        "icon": "shield-check",
+        "image": ""
+      },
+      {
+        "title": "全链路开源可私有化自建",
+        "description": "XConnect-One 与 XConnect-Gateway 均在 GitHub 公开，可配合 Open Platform 在自有环境部署。",
+        "icon": "activity",
+        "image": ""
+      }
+    ],
+    "solutions": [
+      {
+        "title": "架构与实现仓库",
+        "description": "查看 XConnect Zero 终端、Linux 中继与 XWorkmate 内置集成的相关文档与代码仓库。",
+        "links": [
+          {
+            "label": "XConnect-One 源码与 Release",
+            "href": "https://github.com/ai-workspace-xstream/xconnect-one"
+          },
+          {
+            "label": "XConnect-Gateway 中继源码",
+            "href": "https://github.com/ai-workspace-xstream/xconnect-gateway"
+          },
+          {
+            "label": "XWorkmate（内置 XConnect-One 插件）",
+            "href": "/products/xworkmate"
+          },
+          {
+            "label": "Open Platform 自建治理方案",
+            "href": "/products/open-platform"
+          }
+        ]
+      }
+    ]
+  },
+  "en": {
+    "hero": {
+      "badge": "APACHE-2.0 · ZERO-TRUST OVERLAY",
+      "title": "XConnect Zero: Self-Hostable Zero-Trust Overlay Network",
+      "subtitle": "Built from the single-binary XConnect-One peer, XConnect-Gateway Linux relay, and control plane—carrying encrypted WireGuard tunnels over VLESS/XHTTP TLS (443) for workstations, systemd-free containers, and private clusters.",
+      "cta": {
+        "label": "Read Architecture Docs",
+        "href": "/docs/reference/xconnect-zero-control-data-plane-readme"
+      }
+    },
+    "wizard": {
+      "title": "Launch a Zero-Trust Overlay in Three Steps",
+      "description": "Designed for engineering teams and self-hosted infrastructure across desktops, Linux servers, and container runtimes.",
+      "steps": [
+        {
+          "step": 1,
+          "title": "Deploy or select a gateway relay",
+          "description": "Run XConnect-Gateway on a Linux host or connect to your managed control plane."
+        },
+        {
+          "step": 2,
+          "title": "Enroll with the single binary",
+          "description": "Run XConnect-One on macOS, Linux, Windows, or systemd-free Docker containers for signed enrollment."
+        },
+        {
+          "step": 3,
+          "title": "Establish TLS 443 WireGuard tunnels",
+          "description": "Operate private internal networking over TLS 443 and pair natively with XWorkmate's built-in connectivity plugin."
+        }
+      ]
+    },
+    "showcases": [
+      {
+        "title": "Single-Binary XConnect-One Client",
+        "description": "Runs cleanly on macOS, Linux, Windows, and rootless/systemd-free Docker containers with zero heavy runtime dependencies.",
+        "icon": "layers",
+        "image": ""
+      },
+      {
+        "title": "WireGuard Over VLESS/XHTTP TLS 443",
+        "description": "Carries encrypted WireGuard overlay traffic across NAT boundaries and strict enterprise egress firewalls.",
+        "icon": "shield-check",
+        "image": ""
+      },
+      {
+        "title": "Open Source & Fully Self-Hostable",
+        "description": "Public GitHub repositories paired with Open Platform IaC and GitOps recipes for complete infrastructure ownership.",
+        "icon": "activity",
+        "image": ""
+      }
+    ],
+    "solutions": [
+      {
+        "title": "Repositories & Related Products",
+        "description": "Inspect the XConnect-One peer, XConnect-Gateway relay, and XWorkmate integration.",
+        "links": [
+          {
+            "label": "XConnect-One Source & Releases",
+            "href": "https://github.com/ai-workspace-xstream/xconnect-one"
+          },
+          {
+            "label": "XConnect-Gateway Relay",
+            "href": "https://github.com/ai-workspace-xstream/xconnect-gateway"
+          },
+          {
+            "label": "XWorkmate (Built-in XConnect-One Plugin)",
+            "href": "/products/xworkmate"
+          },
+          {
+            "label": "Open Platform Governance",
+            "href": "/products/open-platform"
+          }
+        ]
+      }
+    ]
+  }
+}

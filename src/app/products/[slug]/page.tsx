@@ -11,6 +11,7 @@ import {
 import ProductPageTemplate from "@/components/products/ProductPageTemplate";
 
 import xconnectData from "@/data/content/xconnect.json";
+import xconnectZeroData from "@/data/content/xconnect-zero.json";
 import xworkmateData from "@/data/content/xworkmate.json";
 import openPlatformData from "@/data/content/open-platform.json";
 import aiWorkspaceData from "@/data/content/ai-workspace.json";
@@ -18,6 +19,7 @@ import globalMeshData from "@/data/content/global-mesh.json";
 
 const STATIC_FALLBACKS: Record<string, any> = {
   xconnect: xconnectData,
+  "xconnect-zero": xconnectZeroData,
   xworkmate: xworkmateData,
   "open-platform": openPlatformData,
   "ai-workspace": aiWorkspaceData,

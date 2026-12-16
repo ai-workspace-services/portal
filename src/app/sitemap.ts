@@ -18,9 +18,59 @@ import {
 // the image build. Never bake an empty build-time catalog into the sitemap.
 export const dynamic = "force-dynamic";
 
+const SITEMAP_DOCS_CACHE_TTL_MS = 5 * 60 * 1000;
+let cachedDocsEntries: MetadataRoute.Sitemap | null = null;
+let cachedDocsExpiresAt = 0;
+let inflightDocsPromise: Promise<MetadataRoute.Sitemap> | null = null;
+
+async function resolveCachedDocCatalogEntries(): Promise<MetadataRoute.Sitemap> {
+  if (process.env.VITEST) {
+    const collections = await Promise.all([
+      getDocCollections("zh", { summary: true }),
+      getDocCollections("en", { summary: true }),
+    ])
+      .then((results) => results.flat())
+      .catch((error) => {
+        console.warn("Sitemap documentation catalog unavailable", error);
+        return [];
+      });
+    return docCatalogEntries(BRAND_ORIGIN, collections);
+  }
+
+  const now = Date.now();
+  if (cachedDocsEntries && now < cachedDocsExpiresAt) {
+    return cachedDocsEntries;
+  }
+
+  if (!inflightDocsPromise) {
+    inflightDocsPromise = Promise.all([
+      getDocCollections("zh", { summary: true }),
+      getDocCollections("en", { summary: true }),
+    ])
+      .then((results) => {
+        const entries = docCatalogEntries(BRAND_ORIGIN, results.flat());
+        if (entries.length > 0) {
+          cachedDocsEntries = entries;
+          cachedDocsExpiresAt = Date.now() + SITEMAP_DOCS_CACHE_TTL_MS;
+        }
+        return entries;
+      })
+      .catch((error) => {
+        console.warn("Sitemap documentation catalog unavailable", error);
+        return cachedDocsEntries ?? [];
+      })
+      .finally(() => {
+        inflightDocsPromise = null;
+      });
+  }
+
+  return inflightDocsPromise;
+}
+
 const SVC_PLUS_PUBLIC_ROUTES = [
   "/",
   "/products",
+  "/products/xconnect-zero",
   ...publicProductRoutes,
   "/prices",
   "/download",
@@ -58,6 +108,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const paths = [
     "/",
+    "/products/xconnect-zero",
     "/products/xconnect/referral",
     "/ebooks",
     ...publicDiscovery.resources.map(({ href }) => href),
@@ -67,15 +118,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [...new Set(paths)]
     .filter((route) => route !== "/blogs")
     .map((route) => ({ url: `${BRAND_ORIGIN}${route}` }));
-  const collections = await Promise.all([
-    getDocCollections("zh", { summary: true }),
-    getDocCollections("en", { summary: true }),
-  ])
-    .then((results) => results.flat())
-    .catch((error) => {
-      console.warn("Sitemap documentation catalog unavailable", error);
-      return [];
-    });
-  entries.push(...docCatalogEntries(BRAND_ORIGIN, collections));
+  entries.push(...(await resolveCachedDocCatalogEntries()));
   return [...new Map(entries.map((entry) => [entry.url, entry])).values()];
 }

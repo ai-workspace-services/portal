@@ -1,8 +1,9 @@
 const BRAND_HOST = "xworktech.com";
 export const BRAND_ORIGIN = `https://${BRAND_HOST}`;
 
-const SVC_PLUS_HOSTS = new Set(["svc.plus", "www.svc.plus"]);
-export const SVC_PLUS_ORIGIN = "https://www.svc.plus";
+const SVC_PLUS_CANONICAL_HOST = "www.svc.plus";
+const SVC_PLUS_HOSTS = new Set(["svc.plus", SVC_PLUS_CANONICAL_HOST]);
+export const SVC_PLUS_ORIGIN = `https://${SVC_PLUS_CANONICAL_HOST}`;
 
 export const XCONNECT_HOST = "xconnect.svc.plus";
 export const XCONNECT_ORIGIN = `https://${XCONNECT_HOST}`;
@@ -26,8 +27,11 @@ export const ANTHROPIC_BLOCKED_AGENTS = [
 
 export const VISIBLE_SEARCH_AND_AI_AGENTS = [
   "Googlebot",
+  "AdsBot-Google",
+  "AdsBot-Google-Mobile",
   "Bingbot",
   "OAI-SearchBot",
+  "OAI-AdsBot",
   "ChatGPT-User",
   "PerplexityBot",
   "Perplexity-User",

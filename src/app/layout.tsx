@@ -19,9 +19,9 @@ import {
 import { resolveWebReleaseMetadata } from '@/lib/webReleaseMetadata'
 import { getConsoleIntegrationDefaults } from '@/server/consoleIntegrations'
 
-const DEFAULT_TITLE = 'XWorkmate · XConnect · AI Workspace | XWork Technologies'
+const DEFAULT_TITLE = 'XWorkmate · XConnect · XConnect Zero & Open Platform | XWork Technologies'
 const DEFAULT_DESCRIPTION =
-  'XWork Technologies 打造开放的 AI 工作空间平台:XWorkmate 让 AI 真正参与你的工作,XConnect 提供稳定安全的连接能力,Open Platform 提供开源、可控、可扩展的基础设施支撑。支持托管使用,也支持自建部署。'
+  'XWork Technologies LLC 提供三个开源产品与一套平台解决方案：XWorkmate（基于 DeepSeek Harness 的 AI 工作空间）、XConnect（跨端 AI 连接与诊断）、XConnect Zero（可自建零信任内网互联）及 Open Platform（开源基础设施与多云治理）。'
 const DEFAULT_OG_IMAGE = '/marketing/xworkmate-suite-hero.png'
 
 async function resolveRequestHost(): Promise<string> {
@@ -40,6 +40,8 @@ function buildOrganizationJsonLd(origin: string, includeId = true) {
     description: DEFAULT_DESCRIPTION,
     sameAs: [
       'https://github.com/ai-workspace-lab',
+      'https://github.com/ai-workspace-xstream',
+      'https://github.com/ai-workspace-infra',
       'https://x.com/manbuzhe2026',
       'https://www.linkedin.com/in/haitaopan/',
     ],
@@ -67,17 +69,65 @@ function buildJsonLdGraph(profile: SiteHostProfile, siteUrl: string) {
           },
         },
         {
-          '@type': 'SoftwareApplication',
-          name: 'XWorkmate',
-          applicationCategory: 'BusinessApplication',
-          operatingSystem: 'macOS, Windows, Linux, Android, Web',
-          offers: {
-            '@type': 'Offer',
-            price: '0',
-            priceCurrency: 'USD',
-          },
-          description:
-            'Unified AI workspace connecting models, autonomous agents, tools, and enterprise data.',
+          '@type': 'ItemList',
+          '@id': `${BRAND_ORIGIN}#catalog`,
+          name: 'XWork Technologies Products & Open Platform',
+          itemListElement: [
+            {
+              '@type': 'ListItem',
+              position: 1,
+              item: {
+                '@type': 'SoftwareApplication',
+                name: 'XWorkmate',
+                url: `${BRAND_ORIGIN}/products/xworkmate`,
+                applicationCategory: 'BusinessApplication',
+                operatingSystem: 'macOS, Windows, Linux, iOS, Android, Web',
+                offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+                description:
+                  'Open-source DeepSeek Harness (DSH) AI workspace distribution with built-in XConnect-One remote connectivity plugin.',
+              },
+            },
+            {
+              '@type': 'ListItem',
+              position: 2,
+              item: {
+                '@type': 'SoftwareApplication',
+                name: 'XConnect',
+                url: `${BRAND_ORIGIN}/products/xconnect`,
+                applicationCategory: 'NetworkingApplication',
+                operatingSystem: 'macOS, Windows, Linux, iOS, Android',
+                offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+                description:
+                  'Open-source cross-platform AI connectivity accelerator with real-time link diagnostics.',
+              },
+            },
+            {
+              '@type': 'ListItem',
+              position: 3,
+              item: {
+                '@type': 'SoftwareApplication',
+                name: 'XConnect Zero',
+                url: `${BRAND_ORIGIN}/products/xconnect-zero`,
+                applicationCategory: 'SecurityApplication',
+                operatingSystem: 'Linux, macOS, Docker, Windows',
+                offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+                description:
+                  'Self-hostable zero-trust overlay network built from XConnect-One and XConnect-Gateway over TLS 443.',
+              },
+            },
+            {
+              '@type': 'ListItem',
+              position: 4,
+              item: {
+                '@type': 'SoftwareSourceCode',
+                name: 'Open Platform',
+                url: `${BRAND_ORIGIN}/products/open-platform`,
+                codeRepository: 'https://github.com/ai-workspace-infra/platform-ops-toolkit',
+                description:
+                  'Self-managed open infrastructure and multi-cloud governance solution combining IaC, GitOps, Vault, and observability.',
+              },
+            },
+          ],
         },
       ]
 

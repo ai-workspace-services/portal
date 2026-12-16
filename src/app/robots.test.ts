@@ -64,8 +64,11 @@ describe("dynamic robots.txt route", () => {
 
     for (const agent of [
       "Googlebot",
+      "AdsBot-Google",
+      "AdsBot-Google-Mobile",
       "Bingbot",
       "OAI-SearchBot",
+      "OAI-AdsBot",
       "ChatGPT-User",
       "GPTBot",
       "PerplexityBot",

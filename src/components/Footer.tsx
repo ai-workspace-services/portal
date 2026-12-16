@@ -26,10 +26,11 @@ const COLUMNS: Record<"zh" | "en", FooterColumn[]> = {
     {
       title: "产品",
       items: [
-        { label: "XConnect", href: "/products/xconnect" },
         { label: "XWorkmate", href: "/products/xworkmate" },
+        { label: "XConnect", href: "/products/xconnect" },
+        { label: "XConnect Zero", href: "/products/xconnect-zero" },
+        { label: "开放平台 Open Platform", href: "/products/open-platform" },
         { label: "AI Workspace", href: "/products/ai-workspace" },
-        { label: "开放平台", href: "/products/open-platform" },
       ],
     },
     {
@@ -64,10 +65,11 @@ const COLUMNS: Record<"zh" | "en", FooterColumn[]> = {
     {
       title: "Products",
       items: [
-        { label: "XConnect", href: "/products/xconnect" },
         { label: "XWorkmate", href: "/products/xworkmate" },
+        { label: "XConnect", href: "/products/xconnect" },
+        { label: "XConnect Zero", href: "/products/xconnect-zero" },
+        { label: "Open Platform", href: "/products/open-platform" },
         { label: "AI Workspace", href: "/products/ai-workspace" },
-        { label: "Open platform", href: "/products/open-platform" },
       ],
     },
     {
@@ -101,12 +103,12 @@ const COLUMNS: Record<"zh" | "en", FooterColumn[]> = {
 };
 
 const TAGLINE = {
-  zh: "AI 加速 · 开源 AI 加速客户端，支持 Android、iOS、macOS、Windows 和 Linux。",
-  en: "AI acceleration · Open-source AI acceleration client for Android, iOS, macOS, Windows, and Linux.",
+  zh: "打造开放的 AI 工作空间（XWorkmate）、跨端 AI 连接（XConnect）、零信任互联（XConnect Zero）与自建平台方案（Open Platform）。",
+  en: "Building XWorkmate (AI workspace), XConnect (AI connectivity), XConnect Zero (zero-trust overlay), and Open Platform.",
 };
 
 export default function Footer({
-  brand = "XWorkmate",
+  brand = "XWork Technologies",
   catalogMode = false,
 }: FooterProps) {
   const isDark = useThemeStore((state) => state.isDark);
@@ -196,7 +198,7 @@ export default function Footer({
           className="mt-6 flex flex-wrap items-center justify-between gap-4 text-xs text-text-muted"
         >
           <span>
-            © {new Date().getFullYear()} {COMPANY_LEGAL_NAME}
+            © {new Date().getFullYear()} {COMPANY_LEGAL_NAME} · xworktech.com
           </span>
           <div className="flex items-center gap-3">
             <LanguageToggle size="sm" />

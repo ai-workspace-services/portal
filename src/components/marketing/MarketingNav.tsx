@@ -87,7 +87,80 @@ function NavLink({
 
 export default function MarketingNav() {
   const { language } = useLanguage();
-  const content = homeMarketingContent[language] ?? homeMarketingContent.zh;
+  const baseContent = homeMarketingContent[language] ?? homeMarketingContent.zh;
+  const isEn = language === "en";
+  const content = {
+    ...baseContent,
+    nav: {
+      ...baseContent.nav,
+      dropdowns: baseContent.nav.dropdowns.map((dropdown, idx) =>
+        idx === 0
+          ? {
+              ...dropdown,
+              columns: isEn
+                ? [
+                    {
+                      label: "XWorkmate",
+                      description:
+                        "DSH / AI Workspace · Unified multi-model & agent workflows",
+                      href: "/products/xworkmate",
+                    },
+                    {
+                      label: "XConnect",
+                      description:
+                        "AI Connectivity · Cross-platform access & live diagnostics",
+                      href: "/products/xconnect",
+                    },
+                    {
+                      label: "XConnect Zero",
+                      description:
+                        "Zero-Trust Overlay · Self-hostable WireGuard over TLS 443",
+                      href: "/products/xconnect-zero",
+                    },
+                    {
+                      label: "Open Platform",
+                      description:
+                        "Open Infrastructure · IaC, GitOps & multi-cloud governance",
+                      href: "/products/open-platform",
+                    },
+                  ]
+                : [
+                    {
+                      label: "XWorkmate",
+                      description:
+                        "DSH / AI 工作空间 · 统一连接模型、Agent 与项目交付",
+                      href: "/products/xworkmate",
+                    },
+                    {
+                      label: "XConnect",
+                      description:
+                        "AI 连接与诊断 · 五端开源客户端与实时链路检测",
+                      href: "/products/xconnect",
+                    },
+                    {
+                      label: "XConnect Zero",
+                      description:
+                        "零信任内网互联 · 基于 TLS 443 可自建加密组网",
+                      href: "/products/xconnect-zero",
+                    },
+                    {
+                      label: "Open Platform",
+                      description:
+                        "开源底座方案 · IaC、GitOps、身份与可观测治理",
+                      href: "/products/open-platform",
+                    },
+                  ],
+            }
+          : dropdown,
+      ),
+    },
+    hero: {
+      ...baseContent.hero,
+      primaryCta: isEn
+        ? { label: "Downloads", href: "/download" }
+        : { label: "下载中心", href: "/download" },
+    },
+  };
   const [openDropdown, setOpenDropdown] = useState<number | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);

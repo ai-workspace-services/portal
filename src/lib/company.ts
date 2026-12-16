@@ -57,6 +57,18 @@ export const PRODUCT_SOURCES: Record<string, ProductSources> = {
       latestRelease("ai-workspace-xstream/xconnect-one", "XConnect One"),
     ],
   },
+  "xconnect-zero": {
+    repositories: [
+      repo("ai-workspace-xstream/xconnect-one"),
+      repo("ai-workspace-xstream/xconnect-gateway"),
+    ],
+    downloads: [
+      latestRelease(
+        "ai-workspace-xstream/xconnect-one",
+        "XConnect-One (macOS / Linux / Docker / Windows)",
+      ),
+    ],
+  },
   "ai-workspace": {
     repositories: [
       repo("ai-workspace-services/portal"),
@@ -86,4 +98,22 @@ export const PRODUCT_SOURCES: Record<string, ProductSources> = {
     repositories: [repo("ai-workspace-infra/global-mesh")],
     downloads: [],
   },
+};
+
+export type ProductServiceDomain = {
+  domain: string;
+  live: boolean;
+};
+
+// Dedicated service runtime domains paired with xworktech.com product pages.
+// Keep `live: false` until DNS, TLS, and edge Ingress are active so public pages
+// never emit broken external links during crawler or ad-destination checks.
+export const PRODUCT_SERVICE_DOMAINS: Record<
+  "xworkmate" | "xconnect" | "xconnect-zero" | "open-platform",
+  ProductServiceDomain
+> = {
+  xworkmate: { domain: "xworkmate.svc.plus", live: false },
+  xconnect: { domain: "xconnect.svc.plus", live: true },
+  "xconnect-zero": { domain: "xconnect-zero.svc.plus", live: false },
+  "open-platform": { domain: "openplatform.svc.plus", live: false },
 };
