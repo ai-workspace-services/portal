@@ -52,9 +52,14 @@ describe("generated public sitemap", () => {
     expect(
       urls.some((url) => /\/(login|register|panel|api)(\/|$)/.test(url)),
     ).toBe(false);
+    for (const entry of entries) {
+      if (!entry.url.includes("/docs/xworkmate/")) {
+        expect(entry.lastModified).toBeInstanceOf(Date);
+      }
+    }
   });
 
-  it("returns public platform routes with www.svc.plus origin on www.svc.plus", async () => {
+  it("returns public platform routes with www.svc.plus origin and lastModified on www.svc.plus", async () => {
     mockRequestHeaders({ host: "www.svc.plus" });
 
     const entries = await sitemap();
@@ -76,18 +81,37 @@ describe("generated public sitemap", () => {
     expect(urls.every((url) => url.startsWith("https://www.svc.plus/"))).toBe(
       true,
     );
+    expect(
+      entries.every(
+        (entry) =>
+          entry.lastModified instanceof Date &&
+          Number.isFinite(entry.lastModified.getTime()),
+      ),
+    ).toBe(true);
     expect(new Set(urls).size).toBe(urls.length);
   });
 
-  it("returns landing and referral routes on xconnect.svc.plus", async () => {
+  it("returns aligned xconnect public routes with lastModified on xconnect.svc.plus", async () => {
     mockRequestHeaders({ host: "xconnect.svc.plus" });
 
     const entries = await sitemap();
 
-    expect(entries).toEqual([
-      { url: "https://xconnect.svc.plus/" },
-      { url: "https://xconnect.svc.plus/referral" },
+    expect(entries.map(({ url }) => url)).toEqual([
+      "https://xconnect.svc.plus/",
+      "https://xconnect.svc.plus/referral",
+      "https://xconnect.svc.plus/download",
+      "https://xconnect.svc.plus/prices",
+      "https://xconnect.svc.plus/support",
+      "https://xconnect.svc.plus/privacy",
+      "https://xconnect.svc.plus/terms",
     ]);
+    expect(
+      entries.every(
+        (entry) =>
+          entry.lastModified instanceof Date &&
+          Number.isFinite(entry.lastModified.getTime()),
+      ),
+    ).toBe(true);
   });
 
   it("returns empty sitemap on console.svc.plus", async () => {

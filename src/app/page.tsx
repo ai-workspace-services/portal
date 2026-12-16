@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import HomePageView from "@/components/home/HomePageView";
-import { resolveCanonicalOrigin } from "@/lib/seoHostPolicy";
+import {
+  buildLanguageAlternates,
+  resolveCanonicalOrigin,
+} from "@/lib/seoHostPolicy";
 
 export async function generateMetadata(): Promise<Metadata> {
   const requestHeaders = await headers();
@@ -10,9 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   );
 
   return {
-    alternates: {
-      canonical: origin,
-    },
+    alternates: buildLanguageAlternates(origin),
     openGraph: {
       url: origin,
     },

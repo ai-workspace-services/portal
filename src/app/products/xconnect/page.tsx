@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import content from "@/data/content/xconnect.json";
 import XConnectProductView from "@/components/products/XConnectProductView";
+import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import type { XConnectContent } from "@/lib/xconnectContent";
 import referralContent from "@/data/content/referral.json";
 import type { ReferralContent } from "@/lib/referral-content";
 import {
-  BRAND_ORIGIN,
-  SVC_PLUS_ORIGIN,
-  XCONNECT_ORIGIN,
+  buildLanguageAlternates,
   resolveHostProfile,
+  resolvePublicOrigin,
 } from "@/lib/seoHostPolicy";
 
 const copy = content as XConnectContent;
@@ -19,19 +19,14 @@ export async function generateMetadata(): Promise<Metadata> {
   const requestHost =
     requestHeaders.get("x-forwarded-host") || requestHeaders.get("host");
   const profile = resolveHostProfile(requestHost);
-  const origin =
-    profile === "xconnect"
-      ? XCONNECT_ORIGIN
-      : profile === "svc-plus"
-        ? SVC_PLUS_ORIGIN
-        : BRAND_ORIGIN;
+  const origin = resolvePublicOrigin(requestHost);
   const url = profile === "xconnect" ? origin : `${origin}/products/xconnect`;
   const imageUrl = `${origin}${copy.zh.sharing.image}`;
 
   return {
     title: copy.zh.sharing.title,
     description: copy.zh.sharing.description,
-    alternates: { canonical: url },
+    alternates: buildLanguageAlternates(url),
     openGraph: {
       type: "website",
       url,
@@ -54,5 +49,16 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function XConnectPage() {
-  return <XConnectProductView content={copy} referralContent={referralContent as ReferralContent} />;
+  return (
+    <>
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Home", path: "/" },
+          { name: "Products", path: "/products" },
+          { name: "XConnect", path: "/products/xconnect" },
+        ]}
+      />
+      <XConnectProductView content={copy} referralContent={referralContent as ReferralContent} />
+    </>
+  );
 }

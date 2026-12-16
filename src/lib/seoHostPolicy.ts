@@ -10,6 +10,18 @@ export const XCONNECT_ORIGIN = `https://${XCONNECT_HOST}`;
 export const CONSOLE_HOST = "console.svc.plus";
 export const CONSOLE_ORIGIN = `https://${CONSOLE_HOST}`;
 
+export const CONSOLE_CONTENT_ROUTES = ["/docs", "/blogs"] as const;
+
+export const XCONNECT_PUBLIC_ROUTES = [
+  "/",
+  "/referral",
+  "/download",
+  "/prices",
+  "/support",
+  "/privacy",
+  "/terms",
+] as const;
+
 export type SiteHostProfile =
   | "brand"
   | "svc-plus"
@@ -120,4 +132,28 @@ export function resolveCanonicalOrigin(
 export function isNoindexHost(rawHost: string | null | undefined): boolean {
   const profile = resolveHostProfile(rawHost);
   return profile === "console" || profile === "internal";
+}
+
+export function resolvePublicOrigin(
+  rawHost: string | null | undefined,
+): string {
+  const profile = resolveHostProfile(rawHost);
+  if (profile === "xconnect") {
+    return XCONNECT_ORIGIN;
+  }
+  if (profile === "svc-plus") {
+    return SVC_PLUS_ORIGIN;
+  }
+  return BRAND_ORIGIN;
+}
+
+export function buildLanguageAlternates(canonicalUrl: string) {
+  return {
+    canonical: canonicalUrl,
+    languages: {
+      zh: canonicalUrl,
+      en: canonicalUrl,
+      "x-default": canonicalUrl,
+    },
+  };
 }

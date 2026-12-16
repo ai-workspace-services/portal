@@ -34,7 +34,10 @@ describe("discovery generation", () => {
       );
     }
     await generatePublicDiscovery(content, root);
-    const first = await readFile(path.join(root, "public/llms.txt"), "utf8");
+    const first = await readFile(
+      path.join(root, "static-dashboard/llms.txt"),
+      "utf8",
+    );
     expect(first).toContain(
       "[Markdown index](https://xworktech.com/docs/llms.txt)",
     );
@@ -59,9 +62,9 @@ describe("discovery generation", () => {
       await readFile(path.join(root, "public/llms-full.txt"), "utf8"),
     ).toContain("## Current availability");
     await generatePublicDiscovery(content, root);
-    expect(await readFile(path.join(root, "public/llms.txt"), "utf8")).toBe(
-      first,
-    );
+    expect(
+      await readFile(path.join(root, "static-dashboard/llms.txt"), "utf8"),
+    ).toBe(first);
     const unreviewed = path.join(root, "src/app/products/unreviewed");
     await mkdir(unreviewed);
     await writeFile(

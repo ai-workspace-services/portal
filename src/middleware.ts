@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { SESSION_COOKIE_NAME } from "./lib/authGateway";
 import { CONSOLE_ORIGIN, isConsolePath } from "./lib/consoleNavigation";
+import { normalizeHost } from "./lib/seoHostPolicy";
 
 import { XCONNECT_HOST } from "./lib/xconnect-site";
 
@@ -60,8 +61,11 @@ function buildRedirectTarget(request: NextRequest): string {
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  const host =
-    request.headers.get("host")?.split(":")[0] ?? request.nextUrl.hostname;
+  const host = normalizeHost(
+    request.headers.get("x-forwarded-host") ||
+      request.headers.get("host") ||
+      request.nextUrl.hostname,
+  );
   if (host === XCONNECT_HOST && pathname === "/") {
     const target = request.nextUrl.clone();
     target.pathname = "/products/xconnect";

@@ -4,6 +4,8 @@ import { headers } from "next/headers"
 
 export type ContentLanguage = "zh" | "en"
 
+export const LANGUAGE_COOKIE_NAME = "cloudnative-suite.language"
+
 // `LanguageProvider` renders the first pass as `zh` on every runtime and only
 // applies the visitor's stored/browser preference after hydration. When content
 // is pinned to that same default, the document is identical for every visitor,
@@ -11,8 +13,8 @@ export type ContentLanguage = "zh" | "en"
 const DEFAULT_LANGUAGE: ContentLanguage =
   (process.env.NEXT_PUBLIC_DEFAULT_LANGUAGE || "").trim().toLowerCase() === "en" ? "en" : "zh"
 
-// `request` — negotiate per request via `x-language` / `accept-language`. The
-//             default, because the VPS/Node runtime is the baseline deployment
+// `request` — negotiate per request via `x-language` / `cookie` / `accept-language`.
+//             The default, because the VPS/Node runtime is the baseline deployment
 //             and a render costs nothing there.
 // `static`   — one cacheable document per URL. Required for ISR/SSG and for
 //              `output: export`, so the Workers and static-export builds pin it
@@ -23,8 +25,75 @@ export function getDefaultContentLanguage(): ContentLanguage {
   return DEFAULT_LANGUAGE
 }
 
-function normalize(raw: string | null | undefined): ContentLanguage {
-  return (raw || "").toLowerCase().includes("zh") ? "zh" : "en"
+function parseExplicitLanguage(raw: string | null | undefined): ContentLanguage | null {
+  const value = (raw || "").trim().toLowerCase()
+  if (!value) return null
+  if (value === "zh" || value.startsWith("zh-") || value.startsWith("zh_")) return "zh"
+  if (value === "en" || value.startsWith("en-") || value.startsWith("en_")) return "en"
+  return null
+}
+
+function parseLanguageCookie(cookieHeader: string | null | undefined): ContentLanguage | null {
+  if (!cookieHeader) return null
+  const pairs = cookieHeader.split(";")
+  const candidateNames = new Set([LANGUAGE_COOKIE_NAME, "NEXT_LOCALE", "lang"])
+  for (const pair of pairs) {
+    const idx = pair.indexOf("=")
+    if (idx <= 0) continue
+    const key = pair.slice(0, idx).trim()
+    if (!candidateNames.has(key)) continue
+    let rawValue = pair.slice(idx + 1).trim()
+    try {
+      rawValue = decodeURIComponent(rawValue)
+    } catch {
+      // Keep raw cookie value if malformed URI encoding
+    }
+    const parsed = parseExplicitLanguage(rawValue)
+    if (parsed) return parsed
+  }
+  return null
+}
+
+function parseAcceptLanguage(header: string | null | undefined): ContentLanguage | null {
+  if (!header) return null
+  const entries = header
+    .split(",")
+    .map((part, index) => {
+      const [rawTag, ...params] = part.trim().split(";")
+      const tag = rawTag?.trim().toLowerCase() || ""
+      let q = 1
+      for (const param of params) {
+        const [k, v] = param.trim().split("=")
+        if (k?.trim().toLowerCase() === "q" && v !== undefined) {
+          const parsedQ = Number.parseFloat(v.trim())
+          if (Number.isFinite(parsedQ)) q = parsedQ
+        }
+      }
+      return { tag, q, index }
+    })
+    .filter((entry) => entry.tag && entry.q > 0)
+    .sort((a, b) => b.q - a.q || a.index - b.index)
+
+  for (const entry of entries) {
+    const parsed = parseExplicitLanguage(entry.tag)
+    if (parsed) return parsed
+  }
+  return null
+}
+
+export function resolveRequestLanguageFromHeaders(store: {
+  get(name: string): string | null
+}): ContentLanguage {
+  const fromHeader = parseExplicitLanguage(store.get("x-language"))
+  if (fromHeader) return fromHeader
+
+  const fromCookie = parseLanguageCookie(store.get("cookie"))
+  if (fromCookie) return fromCookie
+
+  const fromAccept = parseAcceptLanguage(store.get("accept-language"))
+  if (fromAccept) return fromAccept
+
+  return DEFAULT_LANGUAGE
 }
 
 /**
@@ -34,9 +103,7 @@ function normalize(raw: string | null | undefined): ContentLanguage {
  */
 export async function getRequestContentLanguage(): Promise<ContentLanguage> {
   const store = await headers()
-  const preferred = store.get("x-language") ?? store.get("accept-language")
-  if (!preferred) return DEFAULT_LANGUAGE
-  return normalize(preferred)
+  return resolveRequestLanguageFromHeaders(store)
 }
 
 /**
