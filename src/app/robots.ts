@@ -16,8 +16,11 @@ export const dynamic = "force-dynamic";
 
 const BRAND_ALLOWED_AGENTS = [
   "Googlebot",
+  "AdsBot-Google",
+  "AdsBot-Google-Mobile",
   "Bingbot",
   "OAI-SearchBot",
+  "OAI-AdsBot",
   "ChatGPT-User",
   "GPTBot",
   "PerplexityBot",
@@ -30,8 +33,11 @@ const BRAND_ALLOWED_AGENTS = [
 
 const PUBLIC_PLATFORM_ALLOWED_AGENTS = [
   "Googlebot",
+  "AdsBot-Google",
+  "AdsBot-Google-Mobile",
   "Bingbot",
   "OAI-SearchBot",
+  "OAI-AdsBot",
   "ChatGPT-User",
   "PerplexityBot",
   "Perplexity-User",

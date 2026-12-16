@@ -39,7 +39,13 @@ describe("company identity", () => {
   });
 
   it("publishes repositories and downloads for every product page", () => {
-    for (const slug of ["xworkmate", "xconnect", "ai-workspace", "open-platform"]) {
+    for (const slug of [
+      "xworkmate",
+      "xconnect",
+      "xconnect-zero",
+      "ai-workspace",
+      "open-platform",
+    ]) {
       const sources = PRODUCT_SOURCES[slug];
       expect(sources, slug).toBeDefined();
       expect(sources.repositories.length, slug).toBeGreaterThan(0);

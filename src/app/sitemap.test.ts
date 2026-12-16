@@ -38,6 +38,7 @@ describe("generated public sitemap", () => {
     for (const route of [
       "/products",
       "/products/xworkmate",
+      "/products/xconnect-zero",
       "/products/cloud-hub",
       "/contact",
       "/prices",

@@ -1,9 +1,10 @@
 import type { Metadata } from "next"
 import { COMPANY_SITE_URL } from "../../src/lib/company"
 
-const title = "XWorkmate · XConnect · AI Workspace | XWork Technologies"
+const title =
+  "XWorkmate · XConnect · XConnect Zero & Open Platform | XWork Technologies"
 const description =
-  "XWork Technologies 打造开放的 AI 工作空间平台：XWorkmate 让 AI 真正参与你的工作，XConnect 提供稳定安全的连接能力，Open Platform 提供开源、可控、可扩展的基础设施支撑。"
+  "XWork Technologies LLC 提供三个开源产品与一套平台解决方案：XWorkmate（DSH / AI Workspace）、XConnect（跨端 AI 连接与诊断）、XConnect Zero（可自建零信任内网互联）及 Open Platform（开源基础设施与多云治理）。"
 
 export const metadata: Metadata = {
   title: {

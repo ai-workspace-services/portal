@@ -30,9 +30,10 @@ function resolveStaticSiteUrl(rawUrl: string | undefined): string {
 }
 
 const siteUrl = resolveStaticSiteUrl(process.env.NEXT_PUBLIC_SITE_URL)
-const defaultTitle = "XWorkmate · XConnect · AI Workspace | XWork Technologies"
+const defaultTitle =
+  "XWorkmate · XConnect · XConnect Zero & Open Platform | XWork Technologies"
 const description =
-  "XWork Technologies 打造开放的 AI 工作空间平台，支持托管使用和自建部署。"
+  "XWork Technologies LLC 提供三个开源产品与一套平台解决方案：XWorkmate（DSH / AI Workspace）、XConnect、XConnect Zero 与 Open Platform。"
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -47,6 +48,8 @@ const jsonLd = {
       description,
       sameAs: [
         COMPANY_GITHUB_URL,
+        "https://github.com/ai-workspace-xstream",
+        "https://github.com/ai-workspace-infra",
         "https://x.com/manbuzhe2026",
         "https://www.linkedin.com/in/haitaopan/",
       ],
@@ -67,22 +70,58 @@ const jsonLd = {
       },
     },
     {
-      "@type": "SoftwareApplication",
-      "@id": `${COMPANY_SITE_URL}#software`,
-      name: "XWorkmate",
-      applicationCategory: "BusinessApplication",
-      operatingSystem: "macOS, Windows, Linux, Android, Web",
-      url: COMPANY_SITE_URL,
-      author: {
-        "@id": `${COMPANY_SITE_URL}#organization`,
-      },
-      offers: {
-        "@type": "Offer",
-        price: "0",
-        priceCurrency: "USD",
-      },
-      description:
-        "Unified AI workspace connecting models, autonomous agents, tools, and enterprise data.",
+      "@type": "ItemList",
+      "@id": `${COMPANY_SITE_URL}#catalog`,
+      name: "XWork Technologies Products & Open Platform",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          item: {
+            "@type": "SoftwareApplication",
+            name: "XWorkmate",
+            url: `${COMPANY_SITE_URL}/products/xworkmate`,
+            applicationCategory: "BusinessApplication",
+            operatingSystem: "macOS, Windows, Linux, iOS, Android, Web",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+          },
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          item: {
+            "@type": "SoftwareApplication",
+            name: "XConnect",
+            url: `${COMPANY_SITE_URL}/products/xconnect`,
+            applicationCategory: "NetworkingApplication",
+            operatingSystem: "macOS, Windows, Linux, iOS, Android",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+          },
+        },
+        {
+          "@type": "ListItem",
+          position: 3,
+          item: {
+            "@type": "SoftwareApplication",
+            name: "XConnect Zero",
+            url: `${COMPANY_SITE_URL}/products/xconnect-zero`,
+            applicationCategory: "SecurityApplication",
+            operatingSystem: "Linux, macOS, Docker, Windows",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+          },
+        },
+        {
+          "@type": "ListItem",
+          position: 4,
+          item: {
+            "@type": "SoftwareSourceCode",
+            name: "Open Platform",
+            url: `${COMPANY_SITE_URL}/products/open-platform`,
+            codeRepository:
+              "https://github.com/ai-workspace-infra/platform-ops-toolkit",
+          },
+        },
+      ],
     },
   ],
 }
