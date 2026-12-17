@@ -107,7 +107,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
         tabLabel: "全球 AI 连接",
         name: "XConnect",
         role: "跨平台 AI 连接与链路诊断",
-        headline: "面向五大主流终端的开源 AI 连接加速与实时网络诊断客户端。",
+        headline: "面向五大主流终端的开源 AI 服务端点连接与实时链路诊断客户端。",
         audience:
           "适合需要稳定访问全球 AI 模型端点，并直观排查握手延迟、丢包率与路由健康状态的多设备用户。",
         platforms: "iOS · Android (Google Play) · Windows (Store) · macOS · Linux",
@@ -205,7 +205,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
         {
           num: "02",
           name: "连接层 · XConnect",
-          desc: "五端全球 AI 连接加速，提供延迟、丢包与路由实时诊断",
+          desc: "五端 AI 服务端点连接稳定性保障，提供延迟、丢包与路由实时诊断",
         },
         {
           num: "03",
