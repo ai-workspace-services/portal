@@ -130,7 +130,9 @@ type SegmentId =
   | "monthly"
   | "yearly"
   | "unlimited"
-  | "internal";
+  | "internal"
+  | "paused"
+  | "archived";
 type Segment = {
   id: SegmentId;
   label: string;
@@ -228,6 +230,18 @@ const SEGMENTS: Segment[] = [
     value: "segment:internal",
     description: "公司内部员工及协作者",
   },
+  {
+    id: "paused",
+    label: "暂停用户",
+    value: "segment:paused",
+    description: "代理或账户访问已暂停的用户",
+  },
+  {
+    id: "archived",
+    label: "归档（黑名单）",
+    value: "segment:archived",
+    description: "已归档或列入黑名单的用户",
+  },
 ];
 const LEGACY: Record<SegmentId, string[]> = {
   free: ["segment:registered"],
@@ -237,6 +251,8 @@ const LEGACY: Record<SegmentId, string[]> = {
   yearly: ["segment:yearly"],
   unlimited: [],
   internal: ["segment:operations", "segment:beta"],
+  paused: [],
+  archived: [],
 };
 
 const parseGroupList = (input: string): string[] =>
@@ -275,6 +291,8 @@ const hasSegment = (user: ManagedUser, segment: Segment): boolean => {
       return ["month", "year"].includes(record.subscriptionType);
   }
   if (segment.id === "unlimited") return user.temporaryUnlimited === true;
+  if (segment.id === "paused") return user.proxyAccessState === "paused";
+  if (segment.id === "archived") return Boolean(user.archivedAt?.trim());
   return (
     (user.groups ?? []).includes(segment.value) ||
     LEGACY[segment.id].some((value) => (user.groups ?? []).includes(value))
@@ -352,6 +370,38 @@ function UserGroupManagement({
   const pending = pendingGroupUserIds ?? new Set<string>();
   const importInputRef = useRef<HTMLInputElement>(null);
   const [segmentId, setSegmentId] = useState<SegmentId | "all">(initialUserId ? "all" : "subscribed");
+  const [hiddenSegmentIds, setHiddenSegmentIds] = useState<Set<SegmentId>>(() => {
+    if (typeof window === "undefined") return new Set();
+    try {
+      const raw = window.localStorage.getItem("xworkmate.userGroupManagement.hiddenSegments");
+      if (!raw) return new Set();
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? new Set(parsed as SegmentId[]) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+  const [showSegmentFilter, setShowSegmentFilter] = useState(false);
+  const toggleSegmentVisibility = (id: SegmentId) => {
+    setHiddenSegmentIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      try {
+        window.localStorage.setItem(
+          "xworkmate.userGroupManagement.hiddenSegments",
+          JSON.stringify(Array.from(next)),
+        );
+      } catch {
+        // ignore storage errors
+      }
+      if (next.has(id) && segmentId === id) {
+        setSegmentId("all");
+      }
+      return next;
+    });
+  };
+  const visibleSegments = SEGMENTS.filter((item) => !hiddenSegmentIds.has(item.id));
   const [selectedUserId, setSelectedUserId] = useState(initialUserId);
   const [query, setQuery] = useState("");
   const [quotaQuery, setQuotaQuery] = useState("");
@@ -1010,20 +1060,72 @@ function UserGroupManagement({
               <span className="text-sm font-semibold text-[var(--color-heading)]">
                 用户分组
               </span>
-              <button
-                type="button"
-                className="text-xs font-medium text-[var(--color-primary)]"
-              >
-                福利与特权
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowSegmentFilter((prev) => !prev)}
+                  aria-expanded={showSegmentFilter}
+                  className="text-xs font-medium text-[var(--color-text-muted)] hover:text-[var(--color-primary)]"
+                >
+                  显示设置{hiddenSegmentIds.size > 0 ? ` (${hiddenSegmentIds.size}隐藏)` : ""}
+                </button>
+                <button
+                  type="button"
+                  className="text-xs font-medium text-[var(--color-primary)]"
+                >
+                  福利与特权
+                </button>
+              </div>
             </div>
+            {showSegmentFilter ? (
+              <div
+                aria-label="分组显示设置"
+                className="mb-3 space-y-1.5 rounded-lg border border-[color:var(--color-surface-border)] bg-[var(--color-surface-muted)] p-2.5 text-xs"
+              >
+                <div className="flex items-center justify-between pb-1 text-[11px] text-[var(--color-text-muted)]">
+                  <span>取消勾选即可隐藏分组</span>
+                  {hiddenSegmentIds.size > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHiddenSegmentIds(new Set());
+                        try {
+                          window.localStorage.removeItem(
+                            "xworkmate.userGroupManagement.hiddenSegments",
+                          );
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      className="font-medium text-[var(--color-primary)] hover:underline"
+                    >
+                      全部显示
+                    </button>
+                  ) : null}
+                </div>
+                {SEGMENTS.map((item) => (
+                  <label
+                    key={item.id}
+                    className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 hover:bg-white/60"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={!hiddenSegmentIds.has(item.id)}
+                      onChange={() => toggleSegmentVisibility(item.id)}
+                      className="h-3.5 w-3.5 rounded border-slate-300"
+                    />
+                    <span className="text-[var(--color-heading)]">{item.label}</span>
+                  </label>
+                ))}
+              </div>
+            ) : null}
             <nav aria-label="用户组标签" className="space-y-1">
               <button type="button" onClick={() => setSegmentId("all")}
                 aria-pressed={segmentId === "all"}
                 className="rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--color-surface-muted)]">
                 全部用户
               </button>
-              {SEGMENTS.map((item) => (
+              {visibleSegments.map((item) => (
                 <button
                   key={item.id}
                   type="button"
