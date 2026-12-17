@@ -264,4 +264,62 @@ describe("file import compatibility", () => {
     expect(status).toHaveTextContent("变化 0 条");
     expect(status).toHaveTextContent("无需更新");
   });
+
+  it("aligns all, free, subscribed, paused, and archived counts with backend metrics", () => {
+    render(
+      <UserGroupManagement
+        canEditRoles={false}
+        users={[
+          {
+            id: "free-empty-groups",
+            email: "free-empty@example.invalid",
+            active: true,
+            groups: [],
+            subscriptionActive: false,
+            proxyAccessState: "active",
+          },
+          {
+            id: "paused-active",
+            email: "paused-active@example.invalid",
+            active: true,
+            groups: [],
+            subscriptionActive: false,
+            proxyAccessState: "paused",
+          },
+          {
+            id: "archived-and-paused",
+            email: "archived@example.invalid",
+            active: false,
+            archivedAt: "2026-12-01T00:00:00Z",
+            proxyAccessState: "paused",
+            subscriptionActive: false,
+          },
+          {
+            id: "sub-backend-month",
+            email: "sub-month@example.invalid",
+            active: true,
+            groups: [],
+            subscriptionActive: true,
+            subscriptionKind: "month",
+          },
+          {
+            id: "sub-backend-year",
+            email: "sub-year@example.invalid",
+            active: true,
+            groups: [],
+            subscriptionActive: true,
+            subscriptionKind: "year",
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: /全部用户/ })).toHaveTextContent("5");
+    expect(screen.getByRole("button", { name: /Free 用户/ })).toHaveTextContent("2");
+    expect(screen.getByRole("button", { name: /订阅用户/ })).toHaveTextContent("2");
+    expect(screen.getByRole("button", { name: /月付/ })).toHaveTextContent("1");
+    expect(screen.getByRole("button", { name: /年付/ })).toHaveTextContent("1");
+    expect(screen.getByRole("button", { name: /暂停用户/ })).toHaveTextContent("1");
+    expect(screen.getByRole("button", { name: /归档（黑名单）/ })).toHaveTextContent("1");
+  });
 });

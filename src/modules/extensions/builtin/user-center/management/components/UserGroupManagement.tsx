@@ -38,6 +38,8 @@ export type ManagedUser = {
   subscriptionValidUntil?: string | null;
   subscriptionRecord?: SubscriptionRecord;
   temporaryUnlimited?: boolean;
+  subscriptionActive?: boolean;
+  subscriptionKind?: string;
 };
 export type CreateManagedUserInput = {
   email: string;
@@ -266,36 +268,99 @@ const parseGroupList = (input: string): string[] =>
   );
 const nameOf = (user: ManagedUser): string =>
   user.username?.trim() || user.name?.trim() || user.email?.trim() || "—";
-const hasSegment = (user: ManagedUser, segment: Segment): boolean => {
-  // Existing/newly registered Free users carry the managed quota tag rather
-  // than a manual label. Derive their segment from the persisted assignment.
-  if (
-    segment.id === "free" &&
-    (user.groups ?? []).includes(MONTHLY_FREE_QUOTA_LIMIT_GROUP)
-  )
-    return true;
+const isArchivedUser = (user: ManagedUser): boolean =>
+  Boolean(user.archivedAt?.trim()) || user.active === false;
+
+const isInternalUser = (user: ManagedUser): boolean => {
+  const groups = user.groups ?? [];
+  return (
+    groups.includes("segment:internal") ||
+    LEGACY.internal.some((value) => groups.includes(value))
+  );
+};
+
+const hasExplicitOrRecordSubscription = (user: ManagedUser): boolean => {
+  const groups = user.groups ?? [];
   const record = user.subscriptionRecord;
   if (
     record &&
-    ((user.groups ?? []).includes("segment:subscription:listed") ||
+    (groups.includes("segment:subscription:listed") ||
+      groups.includes(MONTHLY_PLUS_QUOTA_LIMIT_GROUP) ||
+      record.planCode === "CUSTOM") &&
+    (!record.validFrom || Date.parse(record.validFrom) <= Date.now()) &&
+    (!record.validUntil ||
+      Date.parse(record.validUntil.slice(0, 10)) + 86400000 > Date.now()) &&
+    ["paid", "已付费", "已支付"].includes(
+      record.paymentStatus.trim().toLowerCase(),
+    ) &&
+    ["month", "year", "payg"].includes(record.subscriptionType)
+  ) {
+    return true;
+  }
+  return (
+    groups.includes("segment:subscribed") ||
+    LEGACY.subscribed.some((value) => groups.includes(value)) ||
+    groups.includes("segment:subscription:monthly") ||
+    LEGACY.monthly.some((value) => groups.includes(value)) ||
+    groups.includes("segment:subscription:yearly") ||
+    LEGACY.yearly.some((value) => groups.includes(value)) ||
+    groups.includes("segment:subscription:payg") ||
+    LEGACY.payg.some((value) => groups.includes(value))
+  );
+};
+
+const isSubscribedUser = (user: ManagedUser): boolean =>
+  typeof user.subscriptionActive === "boolean"
+    ? user.subscriptionActive
+    : hasExplicitOrRecordSubscription(user);
+
+const hasSegment = (user: ManagedUser, segment: Segment): boolean => {
+  const groups = user.groups ?? [];
+  if (segment.id === "archived") return isArchivedUser(user);
+  if (segment.id === "paused")
+    return !isArchivedUser(user) && user.proxyAccessState === "paused";
+  if (segment.id === "internal") return isInternalUser(user);
+  if (segment.id === "unlimited")
+    return (
+      user.temporaryUnlimited === true ||
+      groups.includes(SUBSCRIPTION_UNLIMITED_OVERRIDE_GROUP)
+    );
+  if (segment.id === "subscribed") return isSubscribedUser(user);
+  if (segment.id === "free") {
+    return (
+      !isArchivedUser(user) &&
+      !isSubscribedUser(user) &&
+      !isInternalUser(user) &&
+      user.temporaryUnlimited !== true
+    );
+  }
+  const kind = user.subscriptionKind?.trim().toLowerCase();
+  if (isSubscribedUser(user) && kind) {
+    if (segment.id === "monthly" && kind === "month") return true;
+    if (segment.id === "yearly" && kind === "year") return true;
+    if (segment.id === "payg" && kind === "payg") return true;
+  }
+  const record = user.subscriptionRecord;
+  if (
+    record &&
+    (groups.includes("segment:subscription:listed") ||
+      groups.includes(MONTHLY_PLUS_QUOTA_LIMIT_GROUP) ||
       (record.planCode === "CUSTOM" &&
         (!record.validFrom || Date.parse(record.validFrom) <= Date.now()) &&
         (!record.validUntil ||
           Date.parse(record.validUntil.slice(0, 10)) + 86400000 >
             Date.now()))) &&
-    ["paid", "已付费", "已支付"].includes(record.paymentStatus)
+    ["paid", "已付费", "已支付"].includes(
+      record.paymentStatus.trim().toLowerCase(),
+    )
   ) {
     if (segment.id === "monthly") return record.subscriptionType === "month";
     if (segment.id === "yearly") return record.subscriptionType === "year";
-    if (segment.id === "subscribed")
-      return ["month", "year"].includes(record.subscriptionType);
+    if (segment.id === "payg") return record.subscriptionType === "payg";
   }
-  if (segment.id === "unlimited") return user.temporaryUnlimited === true;
-  if (segment.id === "paused") return user.proxyAccessState === "paused";
-  if (segment.id === "archived") return Boolean(user.archivedAt?.trim());
   return (
-    (user.groups ?? []).includes(segment.value) ||
-    LEGACY[segment.id].some((value) => (user.groups ?? []).includes(value))
+    groups.includes(segment.value) ||
+    LEGACY[segment.id].some((value) => groups.includes(value))
   );
 };
 const monthlyQuotaGroupOf = (user: ManagedUser): MonthlyQuotaGroup =>
@@ -369,7 +434,7 @@ function UserGroupManagement({
   const data = useMemo(() => users ?? [], [users]);
   const pending = pendingGroupUserIds ?? new Set<string>();
   const importInputRef = useRef<HTMLInputElement>(null);
-  const [segmentId, setSegmentId] = useState<SegmentId | "all">(initialUserId ? "all" : "subscribed");
+  const [segmentId, setSegmentId] = useState<SegmentId | "all">("all");
   const [hiddenSegmentIds, setHiddenSegmentIds] = useState<Set<SegmentId>>(() => {
     if (typeof window === "undefined") return new Set();
     try {
@@ -1120,10 +1185,16 @@ function UserGroupManagement({
               </div>
             ) : null}
             <nav aria-label="用户组标签" className="space-y-1">
-              <button type="button" onClick={() => setSegmentId("all")}
+              <button
+                type="button"
+                onClick={() => setSegmentId("all")}
                 aria-pressed={segmentId === "all"}
-                className="rounded-md px-3 py-2 text-left text-sm hover:bg-[var(--color-surface-muted)]">
-                全部用户
+                className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition ${segmentId === "all" ? "bg-[color:color-mix(in_srgb,var(--color-primary)_10%,white)] font-semibold text-[var(--color-primary)]" : "text-[var(--color-heading)] hover:bg-[var(--color-surface-muted)]"}`}
+              >
+                <span>全部用户</span>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
+                  {data.length}
+                </span>
               </button>
               {visibleSegments.map((item) => (
                 <button
