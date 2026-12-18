@@ -1,5 +1,4 @@
 import type { MetadataRoute } from "next";
-import { headers } from "next/headers";
 
 import {
   ANTHROPIC_BLOCKED_AGENTS,
@@ -10,9 +9,17 @@ import {
   XCONNECT_ORIGIN,
   normalizeHost,
   resolveHostProfile,
+  type SiteHostProfile,
 } from "@/lib/seoHostPolicy";
 
-export const dynamic = "force-dynamic";
+export const ROBOTS_CONTENT_SIGNAL =
+  "search=yes, ai-input=yes, ai-train=no";
+
+const PUBLIC_INDEXABLE_PROFILES = new Set<SiteHostProfile>([
+  "brand",
+  "svc-plus",
+  "xconnect",
+]);
 
 const BRAND_ALLOWED_AGENTS = [
   "Googlebot",
@@ -55,6 +62,7 @@ const CONSOLE_CONTENT_PATHS = [
   "/blogs$",
   "/blogs/",
 ];
+
 const BRAND_CONTENT_PATHS = [
   ...CONSOLE_CONTENT_PATHS,
   "/ebooks$",
@@ -94,12 +102,17 @@ const XCONNECT_DISALLOW_PATHS = [
   "/_next/data/",
 ];
 
-export default async function robots(): Promise<MetadataRoute.Robots> {
-  const requestHeaders = await headers();
-  const forwardedHost = requestHeaders.get("x-forwarded-host");
-  const requestHost = normalizeHost(
-    forwardedHost || requestHeaders.get("host"),
-  );
+function toStringList(value: string | string[] | undefined): string[] {
+  if (!value) {
+    return [];
+  }
+  return Array.isArray(value) ? value : [value];
+}
+
+export function buildRobotsConfig(
+  rawHost: string | null | undefined,
+): MetadataRoute.Robots {
+  const requestHost = normalizeHost(rawHost);
   const profile = resolveHostProfile(requestHost);
 
   switch (profile) {
@@ -172,4 +185,50 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         rules: [{ userAgent: "*", disallow: "/" }],
       };
   }
+}
+
+/**
+ * Renders RFC 9309 robots.txt text from `buildRobotsConfig` and appends
+ * `Content-Signal` preferences for public indexable profiles.
+ */
+export function renderRobotsTxt(rawHost: string | null | undefined): string {
+  const profile = resolveHostProfile(normalizeHost(rawHost));
+  const includeContentSignal = PUBLIC_INDEXABLE_PROFILES.has(profile);
+  const config = buildRobotsConfig(rawHost);
+  const rules = Array.isArray(config.rules) ? config.rules : [config.rules];
+
+  const blocks = rules.map((rule) => {
+    const lines: string[] = [];
+    const userAgents = toStringList(rule.userAgent);
+
+    for (const agent of userAgents) {
+      lines.push(`User-agent: ${agent}`);
+    }
+    for (const allowPath of toStringList(rule.allow)) {
+      lines.push(`Allow: ${allowPath}`);
+    }
+    for (const disallowPath of toStringList(rule.disallow)) {
+      lines.push(`Disallow: ${disallowPath}`);
+    }
+    if (typeof rule.crawlDelay === "number") {
+      lines.push(`Crawl-delay: ${rule.crawlDelay}`);
+    }
+    if (includeContentSignal && userAgents.includes("*")) {
+      lines.push(`Content-Signal: ${ROBOTS_CONTENT_SIGNAL}`);
+    }
+
+    return lines.join("\n");
+  });
+
+  const sections = blocks.filter(Boolean);
+  const sitemaps = toStringList(config.sitemap);
+
+  if (sitemaps.length > 0) {
+    sections.push(sitemaps.map((url) => `Sitemap: ${url}`).join("\n"));
+  }
+  if (config.host) {
+    sections.push(`Host: ${config.host}`);
+  }
+
+  return `${sections.join("\n\n")}\n`;
 }

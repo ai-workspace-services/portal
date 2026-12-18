@@ -417,7 +417,7 @@ describe("/agent-markdown route handler", () => {
       "search=yes, ai-train=no, ai-input=yes",
     );
     expect(getResponse.headers.get("cache-control")).toBe(
-      "public, s-maxage=300, stale-while-revalidate=3600",
+      "public, max-age=0, must-revalidate",
     );
     expect(getResponse.headers.get("link")).toBe(
       buildAgentDiscoveryLinkHeader(SVC_PLUS_ORIGIN),

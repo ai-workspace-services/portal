@@ -28,7 +28,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       "x-markdown-tokens": String(estimateMarkdownTokens(markdown)),
       "Content-Signal": "search=yes, ai-train=no, ai-input=yes",
       Link: buildAgentDiscoveryLinkHeader(origin),
-      "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
+      "Cache-Control": "public, max-age=0, must-revalidate",
     },
   });
 }

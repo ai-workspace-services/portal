@@ -8,6 +8,7 @@ import {
 } from "@/lib/seoHostPolicy";
 
 import * as agentCardRoute from "./agent.json/route";
+import * as a2aAgentCardRoute from "./agent-card.json/route";
 import * as skillsIndexRoute from "./agent-skills/index.json/route";
 import * as mcpServerCardRoute from "./mcp/server-card.json/route";
 
@@ -36,6 +37,7 @@ describe(".well-known agent discovery routes", () => {
   describe("route handler export contract", () => {
     it.each([
       ["agent.json", agentCardRoute],
+      ["agent-card.json", a2aAgentCardRoute],
       ["agent-skills/index.json", skillsIndexRoute],
       ["mcp/server-card.json", mcpServerCardRoute],
     ])(
@@ -66,6 +68,12 @@ describe(".well-known agent discovery routes", () => {
         url: BRAND_ORIGIN,
         version: "1.0.0",
         documentationUrl: `${BRAND_ORIGIN}/llms.txt`,
+        supportedInterfaces: [
+          {
+            url: BRAND_ORIGIN,
+            protocolBinding: "HTTP+JSON",
+          },
+        ],
         provider: {
           organization: "XWork Technologies LLC",
           url: BRAND_ORIGIN,
@@ -131,6 +139,58 @@ describe(".well-known agent discovery routes", () => {
 
     it("supports HEAD with empty body and discovery headers", async () => {
       const response = await agentCardRoute.HEAD();
+      expectDiscoveryHeaders(response);
+      expect(await response.text()).toBe("");
+    });
+  });
+
+  describe("/.well-known/agent-card.json", () => {
+    it.each([
+      {
+        label: "brand origin",
+        headers: { host: "xworktech.com" },
+        expectedOrigin: BRAND_ORIGIN,
+      },
+      {
+        label: "svc.plus via x-forwarded-host",
+        headers: {
+          "x-forwarded-host": "svc.plus:443, proxy.local",
+          host: "xworktech.com",
+        },
+        expectedOrigin: SVC_PLUS_ORIGIN,
+      },
+      {
+        label: "xconnect.svc.plus",
+        headers: { host: "xconnect.svc.plus" },
+        expectedOrigin: XCONNECT_ORIGIN,
+      },
+    ])(
+      "returns identical A2A agent card payload to /.well-known/agent.json for $label",
+      async ({ headers, expectedOrigin }) => {
+        const legacyResponse = await agentCardRoute.GET(
+          createRequest("/.well-known/agent.json", "GET", headers),
+        );
+        const cardResponse = await a2aAgentCardRoute.GET(
+          createRequest("/.well-known/agent-card.json", "GET", headers),
+        );
+
+        expectDiscoveryHeaders(legacyResponse);
+        expectDiscoveryHeaders(cardResponse);
+
+        const legacyBody = await legacyResponse.json();
+        const cardBody = await cardResponse.json();
+        expect(cardBody).toEqual(legacyBody);
+        expect(cardBody.supportedInterfaces).toEqual([
+          {
+            url: expectedOrigin,
+            protocolBinding: "HTTP+JSON",
+          },
+        ]);
+      },
+    );
+
+    it("supports HEAD with empty body and discovery headers", async () => {
+      const response = await a2aAgentCardRoute.HEAD();
       expectDiscoveryHeaders(response);
       expect(await response.text()).toBe("");
     });
