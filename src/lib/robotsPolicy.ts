@@ -15,11 +15,16 @@ import {
 export const ROBOTS_CONTENT_SIGNAL =
   "search=yes, ai-input=yes, ai-train=no";
 
-const PUBLIC_INDEXABLE_PROFILES = new Set<SiteHostProfile>([
+const CONTENT_SIGNAL_PROFILES = new Set<SiteHostProfile>([
   "brand",
   "svc-plus",
   "xconnect",
+  "console",
 ]);
+
+export function hasRobotsContentSignal(profile: SiteHostProfile): boolean {
+  return CONTENT_SIGNAL_PROFILES.has(profile);
+}
 
 const BRAND_ALLOWED_AGENTS = [
   "Googlebot",
@@ -193,7 +198,7 @@ export function buildRobotsConfig(
  */
 export function renderRobotsTxt(rawHost: string | null | undefined): string {
   const profile = resolveHostProfile(normalizeHost(rawHost));
-  const includeContentSignal = PUBLIC_INDEXABLE_PROFILES.has(profile);
+  const includeContentSignal = hasRobotsContentSignal(profile);
   const config = buildRobotsConfig(rawHost);
   const rules = Array.isArray(config.rules) ? config.rules : [config.rules];
 

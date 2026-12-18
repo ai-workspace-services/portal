@@ -235,8 +235,14 @@ describe("dynamic robots.txt policy and route", () => {
         host: "xconnect.svc.plus",
         expectedSitemaps: ["Sitemap: https://xconnect.svc.plus/sitemap.xml"],
       },
+      {
+        host: "console.svc.plus",
+        expectedSitemaps: [
+          "Sitemap: https://console.svc.plus/blogs/sitemap.xml",
+        ],
+      },
     ])(
-      "serves RFC 9309 robots.txt with Content-Signal on public profile $host",
+      "serves RFC 9309 robots.txt with Content-Signal on core domain $host",
       async ({ host, expectedSitemaps }) => {
         const getResponse = await robotsRoute.GET(
           new Request(`https://${host}/robots.txt`, {
@@ -260,8 +266,8 @@ describe("dynamic robots.txt policy and route", () => {
         const text = await getResponse.text();
         expect(text).toBe(renderRobotsTxt(host));
         expect(text).toContain("User-agent: *");
-        expect(text).toContain("Allow: /");
-        expect(text).toContain("Disallow: /admin/");
+        expect(text).toContain("Allow: ");
+        expect(text).toContain("Disallow: /");
         expect(text).toContain(`Content-Signal: ${ROBOTS_CONTENT_SIGNAL}`);
         for (const sitemapLine of expectedSitemaps) {
           expect(text).toContain(sitemapLine);
@@ -284,7 +290,7 @@ describe("dynamic robots.txt policy and route", () => {
       },
     );
 
-    it("omits Content-Signal on console and internal hosts", async () => {
+    it("includes Content-Signal on console via x-forwarded-host and omits it on internal hosts", async () => {
       const consoleResponse = await robotsRoute.GET(
         new Request("https://console.svc.plus/robots.txt", {
           headers: { "x-forwarded-host": "console.svc.plus:443, proxy.local" },
@@ -292,9 +298,11 @@ describe("dynamic robots.txt policy and route", () => {
       );
       expect(consoleResponse.status).toBe(200);
       expect(consoleResponse.headers.get("x-robots-tag")).toBeNull();
-      expect(consoleResponse.headers.get("content-signal")).toBeNull();
+      expect(consoleResponse.headers.get("content-signal")).toBe(
+        ROBOTS_CONTENT_SIGNAL,
+      );
       const consoleText = await consoleResponse.text();
-      expect(consoleText).not.toContain("Content-Signal:");
+      expect(consoleText).toContain(`Content-Signal: ${ROBOTS_CONTENT_SIGNAL}`);
       expect(consoleText).toContain(
         "Sitemap: https://console.svc.plus/blogs/sitemap.xml",
       );
