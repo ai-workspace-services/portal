@@ -8,7 +8,7 @@ import {
   getRequestHostProfile,
   getRequestOrigin,
   normalizeAgentMarkdownPath,
-} from "../../lib/agentReadiness";
+} from "@/lib/agentReadiness";
 
 export const dynamic = "force-dynamic";
 
