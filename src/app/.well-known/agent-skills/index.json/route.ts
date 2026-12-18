@@ -18,42 +18,49 @@ const CORE_SKILLS = [
     name: "Multi-Domain SEO, GEO, and AI Bot Governance",
     description:
       "Multi-domain canonical host policy, search engine visibility, GEO structure, and AI crawler governance specification.",
+    path: "skills/growth-web-seo-ads/multi-domain-seo-geo-ai-bot-governance/SKILL.md",
   },
   {
     id: "paid-ads-platform-onboarding",
     name: "Paid Ads Platform Onboarding",
     description:
       "Multi-platform paid ads onboarding, UTM tracking isolation, and conversion tracking verification playbook.",
+    path: "skills/growth-web-seo-ads/paid-ads-platform-onboarding/SKILL.md",
   },
   {
     id: "geo-seo-audit",
     name: "GEO & SEO Audit",
     description:
       "Generative engine optimization (GEO) and technical SEO audit guidelines for public web properties.",
+    path: "skills/growth-web-seo-ads/geo-seo-audit/SKILL.md",
   },
   {
-    id: "cloudflare-agent-readiness",
-    name: "Cloudflare Agent Readiness",
+    id: "web-agent-readiness",
+    name: "Web Agent Readiness",
     description:
-      "Standards for public AI agent discovery endpoints, machine-readable catalogs, and HTTP interoperability on Cloudflare.",
+      "Vendor-neutral open web standards for AI agent readiness, markdown content negotiation, discovery headers, and HTTP interoperability.",
+    path: "skills/growth-web-seo-ads/web-agent-readiness/SKILL.md",
   },
   {
     id: "store-and-startup-homepage-spec",
     name: "Store and Startup Homepage Spec",
     description:
       "Homepage structure, product messaging, and conversion readiness specification for startup storefronts.",
+    path: "skills/engineering-standards/store-and-startup-homepage-spec/SKILL.md",
   },
   {
     id: "gitops-canonical-resource-delivery",
     name: "GitOps Canonical Resource Delivery",
     description:
       "GitOps single-source-of-truth declaration and canonical multi-cloud resource delivery specification.",
+    path: "skills/engineering-standards/gitops-canonical-resource-delivery/SKILL.md",
   },
   {
     id: "network-dns-tls-edge-management",
     name: "Network, DNS, and TLS Edge Management",
     description:
       "DNS, TLS certificate automation, edge reverse proxy routing, cutover validation, and rollback governance.",
+    path: "skills/operations-management/network-dns-tls-edge-management/SKILL.md",
   },
 ] as const;
 
@@ -76,7 +83,7 @@ export async function GET(request: Request): Promise<Response> {
       name: skill.name,
       description: skill.description,
       license: "MIT",
-      url: `${SKILLS_REPOSITORY}/blob/main/skills/${skill.id}/SKILL.md`,
+      url: `${SKILLS_REPOSITORY}/blob/main/${skill.path}`,
     })),
   };
 

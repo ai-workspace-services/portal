@@ -160,7 +160,7 @@ describe(".well-known agent discovery routes", () => {
         "multi-domain-seo-geo-ai-bot-governance",
         "paid-ads-platform-onboarding",
         "geo-seo-audit",
-        "cloudflare-agent-readiness",
+        "web-agent-readiness",
         "store-and-startup-homepage-spec",
         "gitops-canonical-resource-delivery",
         "network-dns-tls-edge-management",
@@ -169,8 +169,10 @@ describe(".well-known agent discovery routes", () => {
         expect(skill.license).toBe("MIT");
         expect(skill.name).toBeTruthy();
         expect(skill.description).toBeTruthy();
-        expect(skill.url).toBe(
-          `https://github.com/ai-workspace-lab/xworkspace-core-skills/blob/main/skills/${skill.id}/SKILL.md`,
+        expect(skill.url).toMatch(
+          new RegExp(
+            `^https://github\\.com/ai-workspace-lab/xworkspace-core-skills/blob/main/skills/.+/${skill.id}/SKILL\\.md$`,
+          ),
         );
       }
     });
