@@ -166,6 +166,27 @@ describe("api-catalog & auth.md routes", () => {
         const markdown = await getResponse.text();
         expect(markdown).toContain("# Auth.md");
         expect(markdown).toContain("# Auth.md — Authentication & Access Guide");
+        expect(markdown).toContain(
+          `You are an agent interacting with ${expectedOrigin} (\`audience: ${expectedOrigin}\`)`,
+        );
+        expect(markdown).toContain("## Registration & Provisioning Flow");
+        expect(markdown).toContain(
+          "POST https://accounts.svc.plus/api/auth/register/send",
+        );
+        expect(markdown).toContain(
+          "POST https://accounts.svc.plus/api/auth/register",
+        );
+        expect(markdown).toContain(
+          "POST https://accounts.svc.plus/api/auth/login",
+        );
+        expect(markdown).toContain(
+          "POST https://accounts.svc.plus/api/auth/token/exchange",
+        );
+        expect(markdown).toContain("## Supported Methods");
+        expect(markdown).toContain("verified_email");
+        expect(markdown).toContain("authorization_code");
+        expect(markdown).toContain("S256");
+        expect(markdown).toContain("## Credential Use & Access Surface");
         expect(markdown).toContain(expectedOrigin);
         expect(markdown).toContain("https://accounts.svc.plus");
         expect(markdown).toContain(
