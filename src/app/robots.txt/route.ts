@@ -1,4 +1,8 @@
-import { ROBOTS_CONTENT_SIGNAL, renderRobotsTxt } from "@/lib/robotsPolicy";
+import {
+  ROBOTS_CONTENT_SIGNAL,
+  hasRobotsContentSignal,
+  renderRobotsTxt,
+} from "@/lib/robotsPolicy";
 import { normalizeHost, resolveHostProfile } from "@/lib/seoHostPolicy";
 
 export const dynamic = "force-dynamic";
@@ -16,11 +20,7 @@ function buildHeaders(rawHost: string | null): Headers {
     Vary: "Host",
   });
 
-  if (
-    profile === "brand" ||
-    profile === "svc-plus" ||
-    profile === "xconnect"
-  ) {
+  if (hasRobotsContentSignal(profile)) {
     headers.set("Content-Signal", ROBOTS_CONTENT_SIGNAL);
   }
 
