@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { resolveIncrementalCacheTarget } from "./incremental-cache-target.mjs";
+import { patchOpenNextMiddlewareForwardedHost } from "./open-next-forwarded-host.mjs";
 import { buildBoundaryRoutes, resolveBoundaryForPath, routeUrlPath } from "./ssr-boundary-routes.mjs";
 import { bffBoundaryForRoute } from "./ssr-bff-boundaries.mjs";
 
@@ -299,6 +300,9 @@ await run(
     "wrangler.jsonc",
   ],
   boundaryRoot,
+);
+await patchOpenNextMiddlewareForwardedHost(
+  path.join(boundaryRoot, ".open-next", "middleware", "handler.mjs"),
 );
 await namespaceStaticAssets(boundaryRoot, boundary);
 
