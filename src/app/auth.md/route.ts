@@ -26,7 +26,7 @@ function buildHeaders(request: Request): Headers {
 }
 
 function buildAuthMarkdown(origin: string): string {
-  return `# Authentication & Access Guide
+  return `# Auth.md — Authentication & Access Guide
 
 ## Overview
 

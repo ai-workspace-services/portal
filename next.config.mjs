@@ -88,7 +88,11 @@ const nextConfig = {
     return [
       {
         // 首页与全站公共营销页开启 Cloudflare 边缘 1 小时缓存 (s-maxage=3600)
+        // Markdown 内容协商请求走 /agent-markdown，避免边缘将 HTML 与 text/markdown 混存
         source: "/",
+        missing: [
+          { type: "header", key: "accept", value: ".*text/markdown.*" },
+        ],
         headers: [
           {
             key: "Cache-Control",
@@ -98,6 +102,9 @@ const nextConfig = {
       },
       {
         source: "/products/:path*",
+        missing: [
+          { type: "header", key: "accept", value: ".*text/markdown.*" },
+        ],
         headers: [
           {
             key: "Cache-Control",
@@ -107,6 +114,9 @@ const nextConfig = {
       },
       {
         source: "/download/:path*",
+        missing: [
+          { type: "header", key: "accept", value: ".*text/markdown.*" },
+        ],
         headers: [
           {
             key: "Cache-Control",
@@ -116,6 +126,9 @@ const nextConfig = {
       },
       {
         source: "/docs/:path*",
+        missing: [
+          { type: "header", key: "accept", value: ".*text/markdown.*" },
+        ],
         headers: [
           {
             key: "Cache-Control",
@@ -125,6 +138,9 @@ const nextConfig = {
       },
       {
         source: "/blogs/:path*",
+        missing: [
+          { type: "header", key: "accept", value: ".*text/markdown.*" },
+        ],
         headers: [
           {
             key: "Cache-Control",

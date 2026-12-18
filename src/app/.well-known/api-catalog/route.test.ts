@@ -164,6 +164,8 @@ describe("api-catalog & auth.md routes", () => {
         );
 
         const markdown = await getResponse.text();
+        expect(markdown).toContain("# Auth.md");
+        expect(markdown).toContain("# Auth.md — Authentication & Access Guide");
         expect(markdown).toContain(expectedOrigin);
         expect(markdown).toContain("https://accounts.svc.plus");
         expect(markdown).toContain(

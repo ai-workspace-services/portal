@@ -1,105 +1,14 @@
 import {
-  BRAND_ORIGIN,
-  resolveCanonicalOrigin,
-  resolveHostProfile,
-} from "@/lib/seoHostPolicy";
+  createAgentCardGetResponse,
+  createAgentCardHeadResponse,
+} from "@/lib/agentDiscovery";
 
 export const dynamic = "force-dynamic";
 
-const RESPONSE_HEADERS = {
-  "Content-Type": "application/json; charset=utf-8",
-  "Cache-Control": "public, max-age=300",
-  "Access-Control-Allow-Origin": "*",
-  Vary: "Host",
-} as const;
-
 export async function GET(request: Request): Promise<Response> {
-  const rawHost =
-    request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  const origin = resolveCanonicalOrigin(rawHost);
-  const profile = resolveHostProfile(rawHost);
-
-  const name =
-    profile === "svc-plus"
-      ? "SVC Plus Platform Agent Interface"
-      : profile === "xconnect"
-        ? "XConnect Product Agent Interface"
-        : "XWork Technologies Agent Interface";
-
-  const description =
-    profile === "svc-plus"
-      ? "Public agent discovery card for the SVC Plus platform, providing product catalog discovery, documentation lookup, and authentication status guidance."
-      : profile === "xconnect"
-        ? "Public agent discovery card for XConnect, providing product discovery, documentation lookup, and authentication status guidance."
-        : "Public agent discovery card for XWork Technologies LLC, providing product and platform catalog discovery, documentation lookup, and authentication status guidance.";
-
-  const payload = {
-    name,
-    description,
-    url: origin,
-    version: "1.0.0",
-    documentationUrl: `${origin}/llms.txt`,
-    provider: {
-      organization: "XWork Technologies LLC",
-      url: BRAND_ORIGIN,
-    },
-    capabilities: {
-      streaming: false,
-      pushNotifications: false,
-      stateTransitionHistory: false,
-    },
-    authentication: {
-      schemes: ["Bearer"],
-      credentials: `${origin}/auth.md`,
-    },
-    defaultInputModes: ["text/plain", "text/markdown"],
-    defaultOutputModes: ["text/plain", "text/markdown", "application/json"],
-    skills: [
-      {
-        id: "catalog-discovery",
-        name: "Public Catalog Discovery",
-        description:
-          "Discover public products, APIs, MCP server endpoints, and machine-readable service metadata.",
-        tags: ["discovery", "catalog", "api", "mcp"],
-        examples: [
-          "Discover available APIs and MCP endpoints",
-          "Inspect the public API catalog and agent skills index",
-        ],
-      },
-      {
-        id: "docs-lookup",
-        name: "Documentation Lookup",
-        description:
-          "Retrieve public platform documentation, architecture references, and LLM-ready site summaries.",
-        tags: ["documentation", "guides", "llms-txt"],
-        examples: [
-          "Read the machine-readable documentation index at /llms.txt",
-          "Look up public product and platform integration guides",
-        ],
-      },
-      {
-        id: "auth-discovery",
-        name: "Authentication Discovery",
-        description:
-          "Inspect OAuth 2.0 protected resource metadata and Bearer token authentication instructions.",
-        tags: ["authentication", "oauth2", "bearer", "status"],
-        examples: [
-          "Read Bearer authentication requirements at /auth.md",
-          "Resolve OAuth protected resource discovery metadata",
-        ],
-      },
-    ],
-  };
-
-  return new Response(JSON.stringify(payload, null, 2), {
-    status: 200,
-    headers: RESPONSE_HEADERS,
-  });
+  return createAgentCardGetResponse(request);
 }
 
 export async function HEAD(): Promise<Response> {
-  return new Response(null, {
-    status: 200,
-    headers: RESPONSE_HEADERS,
-  });
+  return createAgentCardHeadResponse();
 }

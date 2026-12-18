@@ -1,14 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
 
-const { headersMock } = vi.hoisted(() => ({
-  headersMock: vi.fn(),
-}));
-
-vi.mock("next/headers", () => ({
-  headers: headersMock,
-}));
-
-import robots from "./robots";
+import {
+  ROBOTS_CONTENT_SIGNAL,
+  buildRobotsConfig,
+  renderRobotsTxt,
+} from "@/lib/robotsPolicy";
+import * as robotsRoute from "./robots.txt/route";
 
 const consoleContentPaths = [
   "/docs$",
@@ -40,26 +38,18 @@ const restrictedContentAgents = [
   "TencentBot",
 ];
 
-function mockRequestHeaders(values: Record<string, string>) {
-  const normalized = Object.fromEntries(
-    Object.entries(values).map(([key, value]) => [key.toLowerCase(), value]),
-  );
-  headersMock.mockResolvedValue({
-    get: (name: string) => normalized[name.toLowerCase()] ?? null,
-  });
-}
-
-describe("dynamic robots.txt route", () => {
-  beforeEach(() => {
-    headersMock.mockReset();
+describe("dynamic robots.txt policy and route", () => {
+  it("exports only Next.js route config and GET/HEAD handlers", () => {
+    expect(Object.keys(robotsRoute).sort()).toEqual([
+      "GET",
+      "HEAD",
+      "dynamic",
+    ]);
+    expect(robotsRoute.dynamic).toBe("force-dynamic");
   });
 
-  it("keeps the public brand available to search and permitted AI crawlers", async () => {
-    mockRequestHeaders({
-      "x-forwarded-host": "xworktech.com:443, proxy.local",
-    });
-
-    const result = await robots();
+  it("keeps the public brand available to search and permitted AI crawlers", () => {
+    const result = buildRobotsConfig("xworktech.com:443, proxy.local");
     const rules = Array.isArray(result.rules) ? result.rules : [result.rules];
 
     for (const agent of [
@@ -119,10 +109,8 @@ describe("dynamic robots.txt route", () => {
 
   it.each(["www.svc.plus", "svc.plus"])(
     "exposes public platform routes on %s while blocking Anthropic and private paths",
-    async (host) => {
-      mockRequestHeaders({ host });
-
-      const result = await robots();
+    (host) => {
+      const result = buildRobotsConfig(host);
       const rules = Array.isArray(result.rules) ? result.rules : [result.rules];
 
       expect(rules[0]).toEqual({
@@ -160,10 +148,8 @@ describe("dynamic robots.txt route", () => {
     },
   );
 
-  it("exposes public landing and referral on xconnect.svc.plus", async () => {
-    mockRequestHeaders({ host: "xconnect.svc.plus" });
-
-    const result = await robots();
+  it("exposes public landing and referral on xconnect.svc.plus", () => {
+    const result = buildRobotsConfig("xconnect.svc.plus");
     const rules = Array.isArray(result.rules) ? result.rules : [result.rules];
 
     expect(rules[0]).toEqual({
@@ -205,13 +191,8 @@ describe("dynamic robots.txt route", () => {
     expect(result.sitemap).toBe("https://xconnect.svc.plus/sitemap.xml");
   });
 
-  it("opens docs and blogs on the console alias while brand-only routes stay canonical", async () => {
-    mockRequestHeaders({
-      "x-forwarded-host": " Console.SVC.plus:443, proxy.local",
-      host: "proxy.local",
-    });
-
-    const result = await robots();
+  it("opens docs and blogs on the console alias while brand-only routes stay canonical", () => {
+    const result = buildRobotsConfig(" Console.SVC.plus:443, proxy.local");
 
     expect(result.rules).toEqual([
       {
@@ -229,13 +210,106 @@ describe("dynamic robots.txt route", () => {
 
   it.each(["account.svc.plus", "console-preview.svc.plus"])(
     "leaves internal host %s closed to crawlers",
-    async (host) => {
-      mockRequestHeaders({ host });
-
-      const result = await robots();
+    (host) => {
+      const result = buildRobotsConfig(host);
 
       expect(result.rules).toEqual([{ userAgent: "*", disallow: "/" }]);
       expect(result.sitemap).toBeUndefined();
     },
   );
+
+  describe("GET / HEAD /robots.txt", () => {
+    it.each([
+      {
+        host: "xworktech.com",
+        expectedSitemaps: [
+          "Sitemap: https://xworktech.com/sitemap.xml",
+          "Sitemap: https://xworktech.com/docs/sitemap.xml",
+        ],
+      },
+      {
+        host: "www.svc.plus",
+        expectedSitemaps: ["Sitemap: https://www.svc.plus/sitemap.xml"],
+      },
+      {
+        host: "xconnect.svc.plus",
+        expectedSitemaps: ["Sitemap: https://xconnect.svc.plus/sitemap.xml"],
+      },
+    ])(
+      "serves RFC 9309 robots.txt with Content-Signal on public profile $host",
+      async ({ host, expectedSitemaps }) => {
+        const getResponse = await robotsRoute.GET(
+          new Request(`https://${host}/robots.txt`, {
+            headers: { host },
+          }),
+        );
+
+        expect(getResponse.status).toBe(200);
+        expect(getResponse.headers.get("content-type")).toBe(
+          "text/plain; charset=utf-8",
+        );
+        expect(getResponse.headers.get("cache-control")).toBe(
+          "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+        );
+        expect(getResponse.headers.get("vary")).toBe("Host");
+        expect(getResponse.headers.get("x-robots-tag")).toBeNull();
+        expect(getResponse.headers.get("content-signal")).toBe(
+          ROBOTS_CONTENT_SIGNAL,
+        );
+
+        const text = await getResponse.text();
+        expect(text).toBe(renderRobotsTxt(host));
+        expect(text).toContain("User-agent: *");
+        expect(text).toContain("Allow: /");
+        expect(text).toContain("Disallow: /admin/");
+        expect(text).toContain(`Content-Signal: ${ROBOTS_CONTENT_SIGNAL}`);
+        for (const sitemapLine of expectedSitemaps) {
+          expect(text).toContain(sitemapLine);
+        }
+
+        const headResponse = await robotsRoute.HEAD(
+          new Request(`https://${host}/robots.txt`, {
+            method: "HEAD",
+            headers: { host },
+          }),
+        );
+        expect(headResponse.status).toBe(200);
+        expect(headResponse.headers.get("content-type")).toBe(
+          "text/plain; charset=utf-8",
+        );
+        expect(headResponse.headers.get("content-signal")).toBe(
+          ROBOTS_CONTENT_SIGNAL,
+        );
+        expect(await headResponse.text()).toBe("");
+      },
+    );
+
+    it("omits Content-Signal on console and internal hosts", async () => {
+      const consoleResponse = await robotsRoute.GET(
+        new Request("https://console.svc.plus/robots.txt", {
+          headers: { "x-forwarded-host": "console.svc.plus:443, proxy.local" },
+        }),
+      );
+      expect(consoleResponse.status).toBe(200);
+      expect(consoleResponse.headers.get("x-robots-tag")).toBeNull();
+      expect(consoleResponse.headers.get("content-signal")).toBeNull();
+      const consoleText = await consoleResponse.text();
+      expect(consoleText).not.toContain("Content-Signal:");
+      expect(consoleText).toContain(
+        "Sitemap: https://console.svc.plus/blogs/sitemap.xml",
+      );
+
+      const internalResponse = await robotsRoute.GET(
+        new Request("https://account.svc.plus/robots.txt", {
+          headers: { host: "account.svc.plus" },
+        }),
+      );
+      expect(internalResponse.status).toBe(200);
+      expect(internalResponse.headers.get("x-robots-tag")).toBe("noindex");
+      expect(internalResponse.headers.get("content-signal")).toBeNull();
+      expect(await internalResponse.text()).toBe(
+        "User-agent: *\nDisallow: /\n",
+      );
+    });
+  });
 });
