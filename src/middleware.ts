@@ -1,9 +1,16 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
+import {
+  appendVaryHeader,
+  buildAgentDiscoveryLinkHeader,
+  getRequestOrigin,
+  isAgentMarkdownEligiblePath,
+  prefersMarkdown,
+} from "./lib/agentReadiness";
 import { SESSION_COOKIE_NAME } from "./lib/authGateway";
 import { CONSOLE_ORIGIN, isConsolePath } from "./lib/consoleNavigation";
-
+import { normalizeHost } from "./lib/seoHostPolicy";
 import { XCONNECT_HOST } from "./lib/xconnect-site";
 
 const MARKETING_HOSTS = new Set(["xworktech.com", "www.xworktech.com"]);
@@ -57,15 +64,46 @@ function buildRedirectTarget(request: NextRequest): string {
   return `${request.nextUrl.pathname}${query}`;
 }
 
+function attachAgentDiscoveryHeaders(
+  response: NextResponse,
+  origin: string,
+): NextResponse {
+  appendVaryHeader(response.headers, "Accept");
+  response.headers.append("Link", buildAgentDiscoveryLinkHeader(origin));
+  return response;
+}
+
+function rewriteToAgentMarkdown(
+  request: NextRequest,
+  targetPath: string,
+  origin: string,
+): NextResponse {
+  const target = request.nextUrl.clone();
+  target.pathname = "/agent-markdown";
+  target.search = "";
+  target.searchParams.set("path", targetPath);
+  return attachAgentDiscoveryHeaders(NextResponse.rewrite(target), origin);
+}
+
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const rawHost =
+    request.headers.get("x-forwarded-host")?.trim() ||
+    request.headers.get("host")?.trim();
+  const host = normalizeHost(rawHost) || request.nextUrl.hostname;
+  const canNegotiateMarkdown =
+    (request.method === "GET" || request.method === "HEAD") &&
+    prefersMarkdown(request.headers.get("accept"));
 
-  const host =
-    request.headers.get("host")?.split(":")[0] ?? request.nextUrl.hostname;
   if (host === XCONNECT_HOST && pathname === "/") {
+    const origin = getRequestOrigin(request);
+    if (canNegotiateMarkdown) {
+      return rewriteToAgentMarkdown(request, "/products/xconnect", origin);
+    }
+
     const target = request.nextUrl.clone();
     target.pathname = "/products/xconnect";
-    return NextResponse.rewrite(target);
+    return attachAgentDiscoveryHeaders(NextResponse.rewrite(target), origin);
   }
 
   if (
@@ -79,9 +117,20 @@ export function middleware(request: NextRequest) {
   }
 
   if (!isProtectedPath(pathname)) {
-    return isNoindexPath(pathname)
-      ? applyNoindexHeader(NextResponse.next(), pathname)
-      : undefined;
+    if (isNoindexPath(pathname)) {
+      return applyNoindexHeader(NextResponse.next(), pathname);
+    }
+
+    if (isAgentMarkdownEligiblePath(pathname)) {
+      const origin = getRequestOrigin(request);
+      if (canNegotiateMarkdown) {
+        return rewriteToAgentMarkdown(request, pathname, origin);
+      }
+
+      return attachAgentDiscoveryHeaders(NextResponse.next(), origin);
+    }
+
+    return undefined;
   }
 
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value?.trim();
