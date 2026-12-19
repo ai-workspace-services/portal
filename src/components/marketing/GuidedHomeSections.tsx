@@ -1,57 +1,63 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 
 import BoundaryLink from "@/components/common/BoundaryLink";
 import { useLanguage, type Language } from "@/i18n/LanguageProvider";
-import {
-  COMPANY_LEGAL_NAME,
-  PRODUCT_SERVICE_DOMAINS,
-} from "@/lib/company";
+import { COMPANY_LEGAL_NAME } from "@/lib/company";
 
 type OfferingId = "xworkmate" | "xconnect" | "xconnect-zero" | "open-platform";
 
 type GuidedOffering = {
   id: OfferingId;
-  tabLabel: string;
+  goal: string;
   name: string;
   role: string;
-  headline: string;
-  audience: string;
+  /** Two-line description used in the expanded row and product cards. */
+  summary: string;
+  /** One-line description used in collapsed rows. */
+  short: string;
   platforms: string;
   repo: string;
   license: string;
-  primaryCta: { label: string; href: string };
-  secondaryCta: { label: string; href: string };
-  steps: ReadonlyArray<{ title: string; desc: string }>;
+  guideLabel: string;
+  downloadLabel: string;
+  steps: ReadonlyArray<{ title: string; caption: string }>;
+};
+
+type ArchLayer = {
+  id: "model" | "agent" | "tool" | "platform";
+  name: string;
+  desc: string;
 };
 
 type GuidedLocaleContent = {
   hero: {
-    eyebrow: string;
+    title: ReactNode;
+    subtitle: string;
+  };
+  finder: { title: string; stepsLabel: string };
+  items: ReadonlyArray<GuidedOffering>;
+  arch: {
+    title: string;
+    desc: string;
+    layers: ReadonlyArray<ArchLayer>;
+  };
+  products: {
     title: string;
     subtitle: string;
-    promptLabel: string;
-    stepsHeading: string;
     platformsKey: string;
     sourceKey: string;
-    domainKey: string;
-    comingSoon: string;
   };
-  items: ReadonlyArray<GuidedOffering>;
-  directory: {
-    title: string;
-    subtitle: string;
-    actionLabel: string;
-  };
-  arch: {
-    leftTitle: string;
-    leftDesc: string;
-    layers: ReadonlyArray<{ num: string; name: string; desc: string }>;
-    rightTitle: string;
-    rightDesc: string;
-    facts: ReadonlyArray<{ label: string; value: string; href: string }>;
+  verify: {
+    label: string;
+    company: string;
+    prices: string;
+    download: string;
+    ebooks: string;
+    contact: string;
   };
   faq: {
     title: string;
@@ -59,206 +65,135 @@ type GuidedLocaleContent = {
   };
 };
 
+const AI_GRADIENT_CLASS =
+  "bg-gradient-to-r from-[#2F45E6] to-[#4F46E5] bg-clip-text text-transparent";
+
 const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
   zh: {
     hero: {
-      eyebrow: COMPANY_LEGAL_NAME,
-      title: "面向真实交付的开放 AI 工作与互联栈",
-      subtitle:
-        "从多模型智能体协同、跨端 AI 连接诊断，到私有零信任组网与多云自主部署。按你的目标选择起点，三步即可投入使用。",
-      promptLabel: "按当前目标选择起点",
-      stepsHeading: "三步快速开始",
-      platformsKey: "支持环境",
-      sourceKey: "开源仓库",
-      domainKey: "在线服务域",
-      comingSoon: "即将开放",
+      title: (
+        <>
+          开放的 <span className={AI_GRADIENT_CLASS}>AI</span> 工作空间与互联工具
+        </>
+      ),
+      subtitle: "从 AI 协同、连接诊断到私有部署，按目标找到合适的产品。",
     },
+    finder: { title: "你想完成什么？", stepsLabel: "三步快速开始" },
     items: [
       {
         id: "xworkmate",
-        tabLabel: "AI 协同工作台",
+        goal: "用 AI 协同工作",
         name: "XWorkmate",
-        role: "DeepSeek Harness (DSH) 发行版",
-        headline: "在一个工作空间内连接大模型、智能体、本地工具与项目上下文。",
-        audience:
-          "适合个人开发者与工程团队推进日常研发、文档写作与可追溯任务交付，内置 XConnect-One 零信任远程连接插件。",
+        role: "AI 协同工作台",
+        summary: "在一个工作空间内连接大模型、智能体、工具与项目上下文。",
+        short: "在一个工作空间内连接大模型、智能体、工具与项目上下文。",
         platforms: "macOS · Windows · Linux · iOS · Android · Web",
         repo: "ai-workspace-lab/xworkmate-app",
         license: "Apache-2.0",
-        primaryCta: { label: "查看 XWorkmate 指南", href: "/products/xworkmate" },
-        secondaryCta: { label: "下载客户端", href: "/download?product=xworkmate" },
+        guideLabel: "查看 XWorkmate 指南",
+        downloadLabel: "下载客户端",
         steps: [
-          {
-            title: "获取桌面或移动客户端",
-            desc: "从下载中心安装对应系统版本，或先浏览产品说明与架构。",
-          },
-          {
-            title: "连接模型与 MCP 工具",
-            desc: "接入常用大模型 API、本地代码仓库与团队扩展技能。",
-          },
-          {
-            title: "持续推进并沉淀产物",
-            desc: "在同一会话上下文中完成规划、执行与代码文档交付。",
-          },
+          { title: "下载客户端", caption: "获取桌面或移动客户端" },
+          { title: "接入模型与工具", caption: "连接常用模型 API 与本地工具" },
+          { title: "开始第一个任务", caption: "在工作空间中执行并获得结果" },
         ],
       },
       {
         id: "xconnect",
-        tabLabel: "全球 AI 连接",
+        goal: "诊断 AI 连接",
         name: "XConnect",
-        role: "跨平台 AI 连接与链路诊断",
-        headline: "面向五大主流终端的开源 AI 服务端点连接与实时链路诊断客户端。",
-        audience:
-          "适合需要稳定访问全球 AI 模型端点，并直观排查握手延迟、丢包率与路由健康状态的多设备用户。",
+        role: "AI 连接与链路诊断",
+        summary:
+          "面向五大主流终端的开源 AI 服务端点连接与实时链路诊断客户端，排查延迟、丢包与路由状态。",
+        short: "检查并排查模型访问、网络与服务连通性问题。",
         platforms: "iOS · Android (Google Play) · Windows (Store) · macOS · Linux",
         repo: "ai-workspace-xstream/xconnect-app",
         license: "Apache-2.0",
-        primaryCta: { label: "查看 XConnect 指南", href: "/products/xconnect" },
-        secondaryCta: { label: "前往下载页", href: "/download?product=xconnect" },
+        guideLabel: "查看 XConnect 指南",
+        downloadLabel: "前往下载页",
         steps: [
-          {
-            title: "安装对应平台客户端",
-            desc: "支持 Google Play、Microsoft Store、TestFlight 与 GitHub 直装包。",
-          },
-          {
-            title: "运行实时链路诊断",
-            desc: "一键测量 TLS 握手延迟、网络抖动与当前路由丢包状态。",
-          },
-          {
-            title: "启用稳定 AI 访问",
-            desc: "跟随客户端引导完成连接设置，保障长对话与流式响应稳定。",
-          },
+          { title: "安装客户端", caption: "选择对应平台的应用商店或安装包" },
+          { title: "运行链路诊断", caption: "测量握手延迟、抖动与丢包" },
+          { title: "按提示修复", caption: "跟随引导保持 AI 响应稳定" },
         ],
       },
       {
         id: "xconnect-zero",
-        tabLabel: "私有零信任组网",
+        goal: "连接私有内网",
         name: "XConnect Zero",
         role: "可自建零信任内网互联",
-        headline: "基于单二进制终端与 Linux 中继的私有零信任内网隧道。",
-        audience:
-          "适合将开发工作站、无 systemd 容器与私有 K3s / GPU 算力节点安全组网的工程团队，支持全链路私有化部署。",
+        summary:
+          "基于单二进制终端与 Linux 中继的私有零信任内网隧道，支持全链路私有化部署。",
+        short: "在企业内网安全接入模型与工具，满足合规与数据边界要求。",
         platforms: "Linux · macOS · Docker (无 systemd) · Windows",
         repo: "ai-workspace-xstream/xconnect-one",
         license: "Apache-2.0",
-        primaryCta: { label: "查看 XConnect Zero 指南", href: "/products/xconnect-zero" },
-        secondaryCta: { label: "阅读架构文档", href: "/docs/reference/xconnect-zero-control-data-plane-readme" },
+        guideLabel: "查看 XConnect Zero 指南",
+        downloadLabel: "下载终端",
         steps: [
-          {
-            title: "部署或接入中继控制面",
-            desc: "在自有 Linux 节点启动 XConnect-Gateway 或连接受控网关。",
-          },
-          {
-            title: "单二进制签名准入",
-            desc: "在主机或容器中运行 XConnect-One 完成设备身份注册。",
-          },
-          {
-            title: "拉起 TLS 443 加密隧道",
-            desc: "建立最小权限 WireGuard 内网通道，可直接联动 XWorkmate。",
-          },
+          { title: "部署网关", caption: "在自有 Linux 节点启动中继" },
+          { title: "终端准入", caption: "运行 One 完成设备身份注册" },
+          { title: "建立内网通道", caption: "最小权限接入私有资源" },
         ],
       },
       {
         id: "open-platform",
-        tabLabel: "全栈开源自建",
+        goal: "自建整套平台",
         name: "Open Platform",
         role: "自主部署与多云治理方案",
-        headline: "把开放 AI 工作台与零信任底座完整部署到你自己的基础设施。",
-        audience:
-          "适合对代码、密钥与数据主权有严格要求的团队，整合 IaC、GitOps 金丝雀发布、Vault 身份与统一可观测性。",
+        summary:
+          "把开放 AI 工作台与零信任底座完整部署到自己的基础设施，整合 IaC、GitOps、Vault 与可观测性。",
+        short: "基于开放架构构建企业级 AI 工作平台，灵活扩展与集成。",
         platforms: "Kubernetes / K3s · Terraform / OpenTofu · Flux + Flagger · Vault",
         repo: "ai-workspace-infra/platform-ops-toolkit",
         license: "Open Source",
-        primaryCta: { label: "了解 Open Platform 方案", href: "/products/open-platform" },
-        secondaryCta: { label: "浏览实践方案集", href: "/ebooks" },
+        guideLabel: "查看 Open Platform 指南",
+        downloadLabel: "获取部署资源",
         steps: [
-          {
-            title: "声明多云或本地拓扑",
-            desc: "使用公开 IaC 模块与 GitOps 目录定义环境与访问边界。",
-          },
-          {
-            title: "接入身份与可观测底座",
-            desc: "配置 Vault OIDC 动态凭据与 VictoriaStack 遥测告警。",
-          },
-          {
-            title: "渐进式金丝雀交付",
-            desc: "通过 Flagger 自动指标门禁完成生产平滑升级与回滚。",
-          },
+          { title: "声明拓扑", caption: "用 IaC 与 GitOps 定义环境" },
+          { title: "接入身份与观测", caption: "配置 Vault 凭据与遥测告警" },
+          { title: "渐进式发布", caption: "金丝雀交付，指标门禁与回滚" },
         ],
       },
     ],
-    directory: {
-      title: "三个核心产品与一套开源方案",
-      subtitle: "既可单独选用任一工具解决眼前问题，也可随团队成长组合成完整技术栈。",
-      actionLabel: "了解详情",
-    },
     arch: {
-      leftTitle: "分层解耦，按需组合",
-      leftDesc:
-        "每一层均采用公开协议与清晰边界设计，不绑定单一云厂商，从个人桌面平滑扩展至企业私有集群。",
+      title: "开放架构",
+      desc: "模块化、可组合的四层架构，灵活连接模型、智能体、工具，并向上构建完整的平台。",
       layers: [
-        {
-          num: "01",
-          name: "工作层 · XWorkmate",
-          desc: "统一模型、Agent 与工具上下文，内置 XConnect-One 远程插件",
-        },
-        {
-          num: "02",
-          name: "连接层 · XConnect",
-          desc: "五端 AI 服务端点连接稳定性保障，提供延迟、丢包与路由实时诊断",
-        },
-        {
-          num: "03",
-          name: "组网层 · XConnect Zero",
-          desc: "One 终端 + Gateway 中继，TLS 443 承载零信任 WireGuard 隧道",
-        },
-        {
-          num: "04",
-          name: "治理层 · Open Platform",
-          desc: "IaC、GitOps 渐进发布、Vault 凭据治理与统一可观测性底座",
-        },
+        { id: "model", name: "模型层", desc: "接入多种大模型" },
+        { id: "agent", name: "智能体层", desc: "编排与执行任务" },
+        { id: "tool", name: "工具层", desc: "集成企业常用工具" },
+        { id: "platform", name: "平台层", desc: "开放、可扩展的 AI 工作平台" },
       ],
-      rightTitle: "开源仓库与工程实践",
-      rightDesc:
-        "所有核心客户端与基础设施组件均在 GitHub 公开源码与签名 Release 制品，并附有经过生产验证的实施分册。",
-      facts: [
-        { label: "开发与运营主体", value: COMPANY_LEGAL_NAME, href: "/about" },
-        {
-          label: "工作台与技能开源组",
-          value: "github.com/ai-workspace-lab",
-          href: "https://github.com/ai-workspace-lab",
-        },
-        {
-          label: "连接与零信任开源组",
-          value: "github.com/ai-workspace-xstream",
-          href: "https://github.com/ai-workspace-xstream",
-        },
-        {
-          label: "多云底座与实践方案集",
-          value: "电子书与解决方案合集",
-          href: "/ebooks",
-        },
-        {
-          label: "官方支持与商务联系",
-          value: "support@xworktech.com",
-          href: "/contact",
-        },
-      ],
+    },
+    products: {
+      title: "开源产品与快速入口",
+      subtitle: "每个产品均可单独使用，也可随团队成长组合成完整技术栈。",
+      platformsKey: "支持环境",
+      sourceKey: "开源仓库",
+    },
+    verify: {
+      label: "公司与合规信息",
+      company: COMPANY_LEGAL_NAME,
+      prices: "定价",
+      download: "下载中心",
+      ebooks: "电子书",
+      contact: "support@xworktech.com",
     },
     faq: {
       title: "常见问题",
       items: [
         {
           q: "我应该从哪一个产品开始体验？",
-          a: "日常使用多模型与 Agent 写代码、处理工作任务，直接查看或下载 XWorkmate；只需提升跨设备 AI 连接稳定性与排查网络质量，选择 XConnect；需要连接公司内网或私有算力主机，选择 XConnect Zero；需要在自有集群部署整套平台，查看 Open Platform。",
+          a: "日常使用多模型与智能体处理工作任务，选择 XWorkmate；需要提升 AI 服务连接稳定性并排查网络质量，选择 XConnect；需要安全接入公司内网或私有算力，选择 XConnect Zero；需要在自有集群部署整套平台，查看 Open Platform。",
         },
         {
-          q: "xworktech.com 与各产品服务域名是什么关系？",
-          a: "xworktech.com 是 XWork Technologies LLC 的官方网站，提供全部公开产品说明、技术文档、定价与客户端下载；各产品对应的在线工作台与运行域按独立角色划分并提供服务。",
+          q: "xworktech.com 是谁运营的？",
+          a: "xworktech.com 是 XWork Technologies LLC 的官方网站，提供全部公开产品说明、技术文档、定价与客户端下载。",
         },
         {
           q: "软件采用什么开源协议？可以完全私有化部署吗？",
-          a: "核心客户端与组件（xworkmate-app、xconnect-app、xconnect-one）均采用 Apache-2.0 许可证在 GitHub 公开，提供可校验的 Release 安装包，支持结合 Open Platform 在自有服务器或多云环境独立运行。",
+          a: "核心客户端与组件（xworkmate-app、xconnect-app、xconnect-one）均采用 Apache-2.0 许可证在 GitHub 公开，提供可校验的 Release 安装包，并可结合 Open Platform 在自有服务器或多云环境独立运行。",
         },
         {
           q: "如何查看价格方案、隐私说明或申请删除账号？",
@@ -269,217 +204,148 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
   },
   en: {
     hero: {
-      eyebrow: COMPANY_LEGAL_NAME,
-      title: "Open AI Workspace and Zero-Trust Connectivity",
+      title: (
+        <>
+          Open <span className={AI_GRADIENT_CLASS}>AI</span> Workspace &
+          Connectivity Tools
+        </>
+      ),
       subtitle:
-        "From multi-model agent execution and cross-platform AI link diagnostics to private zero-trust networking and self-hosted cloud governance. Pick your starting point in three steps.",
-      promptLabel: "Choose where to start",
-      stepsHeading: "Three steps to start",
-      platformsKey: "Platforms",
-      sourceKey: "Open Source",
-      domainKey: "Service Domain",
-      comingSoon: "Coming soon",
+        "From AI collaboration and connection diagnostics to private deployment—find the right product by goal.",
+    },
+    finder: {
+      title: "What do you want to accomplish?",
+      stepsLabel: "Three steps to start",
     },
     items: [
       {
         id: "xworkmate",
-        tabLabel: "AI Workspace",
+        goal: "Collaborate with AI",
         name: "XWorkmate",
-        role: "DeepSeek Harness (DSH) Distribution",
-        headline:
-          "Unify models, autonomous agents, MCP tools, and project context in one workspace.",
-        audience:
-          "Built for developers and teams shipping verified code and deliverables across desktop, mobile, and web—with a built-in XConnect-One zero-trust remote plugin.",
+        role: "AI Collaboration Workspace",
+        summary:
+          "Connect models, agents, tools, and project context in a single workspace.",
+        short:
+          "Connect models, agents, tools, and project context in a single workspace.",
         platforms: "macOS · Windows · Linux · iOS · Android · Web",
         repo: "ai-workspace-lab/xworkmate-app",
         license: "Apache-2.0",
-        primaryCta: { label: "Read XWorkmate Guide", href: "/products/xworkmate" },
-        secondaryCta: { label: "Download App", href: "/download?product=xworkmate" },
+        guideLabel: "Read XWorkmate Guide",
+        downloadLabel: "Download App",
         steps: [
+          { title: "Download the client", caption: "Get the desktop or mobile app" },
           {
-            title: "Install the native client",
-            desc: "Download for desktop or mobile from the Download Center, or review the guide.",
+            title: "Connect models & tools",
+            caption: "Link common model APIs and local tools",
           },
           {
-            title: "Connect models & MCP tools",
-            desc: "Bind LLM providers, local repositories, and reusable workspace skills.",
-          },
-          {
-            title: "Execute & ship deliverables",
-            desc: "Move from prompt to traceable code, docs, and verified outputs.",
+            title: "Start your first task",
+            caption: "Run it in the workspace and get results",
           },
         ],
       },
       {
         id: "xconnect",
-        tabLabel: "Global AI Connectivity",
+        goal: "Diagnose AI Connectivity",
         name: "XConnect",
         role: "AI Connectivity & Link Diagnostics",
-        headline:
-          "Open-source cross-platform AI connectivity client with real-time link diagnostics.",
-        audience:
-          "Built for users who need reliable AI service access across five operating systems with transparent latency, jitter, and packet-loss visibility.",
+        summary:
+          "Open-source cross-platform client for AI service connectivity with real-time diagnostics for latency, packet loss, and route health.",
+        short: "Check and troubleshoot model access, network, and service reachability.",
         platforms: "iOS · Android (Google Play) · Windows (Store) · macOS · Linux",
         repo: "ai-workspace-xstream/xconnect-app",
         license: "Apache-2.0",
-        primaryCta: { label: "Read XConnect Guide", href: "/products/xconnect" },
-        secondaryCta: { label: "Open Downloads", href: "/download?product=xconnect" },
+        guideLabel: "Read XConnect Guide",
+        downloadLabel: "Open Downloads",
         steps: [
+          { title: "Install the client", caption: "Pick your store or installer" },
           {
-            title: "Install on your device",
-            desc: "Available via Google Play, Microsoft Store, TestFlight, and GitHub Releases.",
+            title: "Run link diagnostics",
+            caption: "Measure handshake latency, jitter, loss",
           },
-          {
-            title: "Run live link diagnostics",
-            desc: "Inspect TLS handshake latency, packet loss, and edge route health.",
-          },
-          {
-            title: "Connect reliably",
-            desc: "Follow guided repair prompts to keep streaming AI responses smooth.",
-          },
+          { title: "Follow the fixes", caption: "Guided steps keep AI responses smooth" },
         ],
       },
       {
         id: "xconnect-zero",
-        tabLabel: "Zero-Trust Overlay",
+        goal: "Connect Private Networks",
         name: "XConnect Zero",
         role: "Self-Hostable Zero-Trust Network",
-        headline:
-          "Private WireGuard overlay tunnels over TLS 443 for hosts and containers.",
-        audience:
-          "Built for engineering teams interconnecting developer machines, systemd-free Docker containers, and private K3s or GPU clusters.",
+        summary:
+          "Private zero-trust overlay tunnels built on a single-binary endpoint and a Linux relay, fully self-hostable.",
+        short:
+          "Reach models and tools inside your network securely, within compliance and data boundaries.",
         platforms: "Linux · macOS · Docker (no-systemd) · Windows",
         repo: "ai-workspace-xstream/xconnect-one",
         license: "Apache-2.0",
-        primaryCta: {
-          label: "Read XConnect Zero Guide",
-          href: "/products/xconnect-zero",
-        },
-        secondaryCta: {
-          label: "Architecture Docs",
-          href: "/docs/reference/xconnect-zero-control-data-plane-readme",
-        },
+        guideLabel: "Read XConnect Zero Guide",
+        downloadLabel: "Download Endpoint",
         steps: [
-          {
-            title: "Deploy or pick a gateway",
-            desc: "Run XConnect-Gateway on Linux or connect to your control plane.",
-          },
-          {
-            title: "Enroll with a single binary",
-            desc: "Register hosts or containers via signed XConnect-One enrollment.",
-          },
-          {
-            title: "Bridge private compute",
-            desc: "Reach internal endpoints over TLS 443 with least-privilege policies.",
-          },
+          { title: "Deploy a gateway", caption: "Start the relay on your Linux node" },
+          { title: "Enroll devices", caption: "Register identity with One" },
+          { title: "Open the tunnel", caption: "Least-privilege access to private resources" },
         ],
       },
       {
         id: "open-platform",
-        tabLabel: "Self-Hosted Platform",
+        goal: "Self-Host the Full Platform",
         name: "Open Platform",
         role: "Open Infrastructure & Governance",
-        headline:
-          "Deploy and govern the entire open AI stack in your own cloud or bare-metal cluster.",
-        audience:
-          "Built for organizations requiring sovereign control over code, secrets, and multi-cloud operations with IaC, GitOps canary delivery, and observability.",
+        summary:
+          "Deploy the open AI workspace and zero-trust foundation on your own infrastructure with IaC, GitOps, Vault, and observability.",
+        short:
+          "Build an enterprise AI workspace platform on an open architecture, extensible and integrable.",
         platforms: "Kubernetes / K3s · Terraform / OpenTofu · Flux + Flagger · Vault",
         repo: "ai-workspace-infra/platform-ops-toolkit",
         license: "Open Source",
-        primaryCta: {
-          label: "Explore Open Platform",
-          href: "/products/open-platform",
-        },
-        secondaryCta: { label: "Solution Playbooks", href: "/ebooks" },
+        guideLabel: "Read Open Platform Guide",
+        downloadLabel: "Get Deployment Resources",
         steps: [
-          {
-            title: "Declare topology in GitOps",
-            desc: "Bootstrap clusters and access boundaries with modular IaC.",
-          },
-          {
-            title: "Wire Vault & observability",
-            desc: "Enable OIDC workload identity and VictoriaStack telemetry.",
-          },
-          {
-            title: "Automate canary releases",
-            desc: "Promote updates safely with Flagger automated metric checks.",
-          },
+          { title: "Declare topology", caption: "Define environments with IaC and GitOps" },
+          { title: "Wire identity & telemetry", caption: "Set up Vault and alerting" },
+          { title: "Release progressively", caption: "Canary delivery with metric gates" },
         ],
       },
     ],
-    directory: {
-      title: "Three Core Products and One Open Solution",
-      subtitle:
-        "Adopt any tool standalone today, or compose the full stack as your infrastructure grows.",
-      actionLabel: "Learn more",
-    },
     arch: {
-      leftTitle: "Modular by Design",
-      leftDesc:
-        "Clean boundaries across every layer—no cloud lock-in, scaling smoothly from a single laptop to self-managed production clusters.",
+      title: "Open Architecture",
+      desc: "A modular, composable four-layer architecture that connects models, agents, and tools, and builds up to a complete platform.",
       layers: [
-        {
-          num: "01",
-          name: "Workspace · XWorkmate",
-          desc: "Multi-model & agent execution with built-in XConnect-One remote plugin",
-        },
-        {
-          num: "02",
-          name: "Connectivity · XConnect",
-          desc: "5-platform AI connectivity with live latency and packet-loss diagnostics",
-        },
-        {
-          num: "03",
-          name: "Overlay · XConnect Zero",
-          desc: "Single-binary One client + Gateway relay over TLS 443 WireGuard",
-        },
-        {
-          num: "04",
-          name: "Governance · Open Platform",
-          desc: "IaC, Flux + Flagger canary delivery, Vault OIDC & unified observability",
-        },
+        { id: "model", name: "Model Layer", desc: "Connect diverse LLMs" },
+        { id: "agent", name: "Agent Layer", desc: "Orchestrate & run tasks" },
+        { id: "tool", name: "Tool Layer", desc: "Integrate enterprise tools" },
+        { id: "platform", name: "Platform Layer", desc: "Open, extensible AI platform" },
       ],
-      rightTitle: "Verifiable Open Source & Playbooks",
-      rightDesc:
-        "Public repositories, signed release checksums, and battle-tested DevOps & AI AgentTeams playbooks.",
-      facts: [
-        { label: "Operated By", value: COMPANY_LEGAL_NAME, href: "/about" },
-        {
-          label: "Workspace GitHub Org",
-          value: "github.com/ai-workspace-lab",
-          href: "https://github.com/ai-workspace-lab",
-        },
-        {
-          label: "Connectivity GitHub Org",
-          value: "github.com/ai-workspace-xstream",
-          href: "https://github.com/ai-workspace-xstream",
-        },
-        {
-          label: "Engineering Playbooks",
-          value: "Ebooks & Solution Guides",
-          href: "/ebooks",
-        },
-        {
-          label: "Support & Inquiries",
-          value: "support@xworktech.com",
-          href: "/contact",
-        },
-      ],
+    },
+    products: {
+      title: "Open-Source Products & Quick Access",
+      subtitle:
+        "Adopt any product on its own, or compose the full stack as your team grows.",
+      platformsKey: "Platforms",
+      sourceKey: "Source",
+    },
+    verify: {
+      label: "Company & compliance",
+      company: COMPANY_LEGAL_NAME,
+      prices: "Pricing",
+      download: "Downloads",
+      ebooks: "Ebooks",
+      contact: "support@xworktech.com",
     },
     faq: {
       title: "Frequently Asked Questions",
       items: [
         {
           q: "Which product should I start with?",
-          a: "Start with XWorkmate for daily multi-model and agent workflows; XConnect for cross-device AI connectivity and link diagnostics; XConnect Zero for private internal networking; or Open Platform to self-host and govern the stack on your own servers.",
+          a: "Start with XWorkmate for daily multi-model and agent workflows; XConnect for AI connectivity and link diagnostics; XConnect Zero for secure access to private networks; or Open Platform to self-host and govern the stack on your own infrastructure.",
         },
         {
-          q: "How does xworktech.com relate to each product's runtime domain?",
-          a: "xworktech.com is XWork Technologies LLC's official company site for product documentation, pricing, and downloads. Dedicated runtime domains provide isolated online entry points for each product.",
+          q: "Who operates xworktech.com?",
+          a: "xworktech.com is the official website of XWork Technologies LLC, with all public product documentation, technical docs, pricing, and client downloads.",
         },
         {
           q: "Are the products open source, and can we self-host them?",
-          a: "Yes. Core repositories (xworkmate-app, xconnect-app, xconnect-one) are licensed under Apache-2.0 on GitHub with verifiable release artifacts, and support full self-hosting via Open Platform.",
+          a: "Yes. Core repositories (xworkmate-app, xconnect-app, xconnect-one) are licensed under Apache-2.0 on GitHub with verifiable release artifacts, and can run fully self-hosted with Open Platform.",
         },
         {
           q: "Where can I find pricing, privacy disclosures, or account deletion?",
@@ -490,62 +356,155 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
   },
 };
 
-function OfferingMark({ id }: { id: OfferingId }) {
+const ICON_COLOR = "#3B49DF";
+
+type IconProps = { size?: number; className?: string };
+
+function iconProps({ size = 28, className }: IconProps) {
+  return {
+    width: size,
+    height: size,
+    viewBox: "0 0 28 28",
+    fill: "none",
+    stroke: ICON_COLOR,
+    strokeWidth: 1.75,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true as const,
+    focusable: false as const,
+    className,
+  };
+}
+
+function RobotIcon(props: IconProps) {
+  return (
+    <svg {...iconProps(props)}>
+      <path d="M14 3.5v3" />
+      <circle cx="14" cy="3" r="1.1" />
+      <rect x="5" y="7" width="18" height="14" rx="5" />
+      <circle cx="10.5" cy="14" r="1.3" />
+      <circle cx="17.5" cy="14" r="1.3" />
+      <path d="M2.5 13v3M25.5 13v3" />
+      <path d="M11.5 24.5h5" />
+    </svg>
+  );
+}
+
+function TreeIcon(props: IconProps) {
+  return (
+    <svg {...iconProps(props)}>
+      <rect x="10.5" y="3" width="7" height="6" rx="1.5" />
+      <path d="M14 9v4M7 17v-2.5a1.5 1.5 0 0 1 1.5-1.5h11a1.5 1.5 0 0 1 1.5 1.5V17" />
+      <rect x="3.5" y="17" width="7" height="6" rx="1.5" />
+      <rect x="17.5" y="17" width="7" height="6" rx="1.5" />
+    </svg>
+  );
+}
+
+function ShieldIcon(props: IconProps) {
+  return (
+    <svg {...iconProps(props)}>
+      <path d="M14 3l8 3v6.5c0 5-3.4 8.7-8 10.5-4.6-1.8-8-5.5-8-10.5V6l8-3z" />
+      <rect x="10.5" y="12.5" width="7" height="5.5" rx="1.2" />
+      <path d="M12 12.5V11a2 2 0 0 1 4 0v1.5" />
+    </svg>
+  );
+}
+
+function cubePath(cx: number, cy: number, s: number): string {
+  const w = s * 0.866;
+  const h = s / 2;
+  return [
+    `M${cx} ${cy - s}L${cx + w} ${cy - h}V${cy + h}L${cx} ${cy + s}L${cx - w} ${cy + h}V${cy - h}Z`,
+    `M${cx - w} ${cy - h}L${cx} ${cy}L${cx + w} ${cy - h}`,
+    `M${cx} ${cy}V${cy + s}`,
+  ].join("");
+}
+
+function CubesIcon(props: IconProps) {
+  return (
+    <svg {...iconProps(props)}>
+      <path d={cubePath(14, 8, 5)} />
+      <path d={cubePath(8.5, 18, 5)} />
+      <path d={cubePath(19.5, 18, 5)} />
+    </svg>
+  );
+}
+
+function RingsIcon(props: IconProps) {
+  return (
+    <svg {...iconProps(props)}>
+      <circle cx="14" cy="9.5" r="5" />
+      <circle cx="9" cy="18" r="5" />
+      <circle cx="19" cy="18" r="5" />
+    </svg>
+  );
+}
+
+function WrenchIcon({ size = 28, className }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={ICON_COLOR}
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+    >
+      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+    </svg>
+  );
+}
+
+function GoalIcon({ id, size }: { id: OfferingId; size?: number }) {
   switch (id) {
     case "xworkmate":
-      return (
-        <img
-          src="/marketing/xworkmate/brand-mark.svg"
-          alt="XWorkmate"
-          width={36}
-          height={36}
-          className="h-9 w-9 shrink-0 rounded-xl"
-        />
-      );
+      return <RobotIcon size={size} />;
     case "xconnect":
-      return (
-        <img
-          src="/marketing/xconnect/brand-mark.svg"
-          alt="XConnect"
-          width={36}
-          height={36}
-          className="h-9 w-9 shrink-0 rounded-xl"
-        />
-      );
+      return <TreeIcon size={size} />;
     case "xconnect-zero":
-      return (
-        <svg
-          className="h-9 w-9 shrink-0 rounded-xl"
-          viewBox="0 0 512 512"
-          fill="none"
-          aria-hidden="true"
-        >
-          <rect width="512" height="512" rx="136" fill="#0F172A" />
-          <circle cx="176" cy="256" r="56" stroke="#38BDF8" strokeWidth="32" />
-          <circle cx="336" cy="256" r="56" stroke="#FFFFFF" strokeWidth="32" />
-          <path
-            d="M228 256H284"
-            stroke="#38BDF8"
-            strokeWidth="32"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
+      return <ShieldIcon size={size} />;
     case "open-platform":
-      return (
-        <svg
-          className="h-9 w-9 shrink-0 rounded-xl"
-          viewBox="0 0 512 512"
-          fill="none"
-          aria-hidden="true"
-        >
-          <rect width="512" height="512" rx="136" fill="#EFF6FF" />
-          <rect x="112" y="128" width="288" height="68" rx="22" fill="#0058BD" />
-          <rect x="112" y="222" width="288" height="68" rx="22" fill="#38BDF8" />
-          <rect x="112" y="316" width="288" height="68" rx="22" fill="#0F172A" />
-        </svg>
-      );
+      return <CubesIcon size={size} />;
   }
+}
+
+function LayerIcon({ id }: { id: ArchLayer["id"] }) {
+  switch (id) {
+    case "model":
+      return <RingsIcon size={26} />;
+    case "agent":
+      return <RobotIcon size={26} />;
+    case "tool":
+      return <WrenchIcon size={26} />;
+    case "platform":
+      return <CubesIcon size={26} />;
+  }
+}
+
+function Hexagon({ highlighted }: { highlighted: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 200 176"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+      className="absolute inset-0 h-full w-full"
+    >
+      <polygon
+        points="52,6 148,6 194,88 148,170 52,170 6,88"
+        fill={highlighted ? "#EEF2FF" : "#FFFFFF"}
+        stroke={highlighted ? "#C7D2FE" : "#E2E8F0"}
+        strokeWidth={2}
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 function IntentQuerySync({
@@ -570,8 +529,96 @@ function IntentQuerySync({
   return null;
 }
 
-function isExternalUrl(href: string): boolean {
-  return /^https?:\/\//i.test(href);
+function GoalTitle({ goal, name }: { goal: string; name: string }) {
+  return (
+    <>
+      {goal} — <span className="text-[#3B49DF]">{name}</span>
+    </>
+  );
+}
+
+function ExpandedGoal({
+  item,
+  guideHref,
+  stepsLabel,
+}: {
+  item: GuidedOffering;
+  guideHref: string;
+  stepsLabel: string;
+}) {
+  return (
+    <div
+      id={`goal-panel-${item.id}`}
+      className="relative overflow-hidden rounded-2xl border border-[#DCE3FF] bg-[#F3F5FF] px-5 py-5 shadow-[0_2px_12px_rgba(59,73,223,0.05)] sm:px-7 sm:py-6"
+    >
+      <span
+        aria-hidden="true"
+        className="absolute inset-y-0 left-0 w-1.5 bg-[#3B49DF]"
+      />
+      <div className="grid gap-6 lg:grid-cols-[minmax(250px,1.2fr)_minmax(0,2fr)_auto] lg:items-center">
+        <div className="flex items-start gap-4">
+          <span className="mt-0.5 shrink-0">
+            <GoalIcon id={item.id} />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-lg font-bold tracking-tight text-[#0F172A]">
+              <button
+                type="button"
+                aria-expanded="true"
+                aria-controls={`goal-panel-${item.id}`}
+                className="text-left font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B49DF]"
+              >
+                <GoalTitle goal={item.goal} name={item.name} />
+              </button>
+            </h3>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">
+              {item.summary}
+            </p>
+          </div>
+        </div>
+
+        <div className="min-w-0 lg:border-l lg:border-indigo-200/80 lg:pl-6">
+          <p className="sr-only">{stepsLabel}</p>
+          <ol className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-2">
+            {item.steps.map((step, index) => (
+              <li key={step.title} className="contents">
+                <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#3B49DF] text-xs font-semibold text-[#3B49DF]">
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-[#0F172A]">
+                      {step.title}
+                    </div>
+                    <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                      {step.caption}
+                    </p>
+                  </div>
+                </div>
+                {index < item.steps.length - 1 ? (
+                  <span
+                    aria-hidden="true"
+                    className="hidden shrink-0 self-center text-base text-[#3B49DF]/70 sm:block"
+                  >
+                    ›
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div className="lg:pl-2">
+          <BoundaryLink
+            href={guideHref}
+            className="inline-flex items-center whitespace-nowrap text-sm font-semibold text-[#3B49DF] transition-colors hover:text-[#2835C3]"
+          >
+            {item.guideLabel} →
+          </BoundaryLink>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function GuidedHomeSections() {
@@ -579,10 +626,6 @@ export default function GuidedHomeSections() {
   const locale: Language = language === "en" ? "en" : "zh";
   const t = GUIDED_CONTENT[locale];
   const [selectedId, setSelectedId] = useState<OfferingId>("xworkmate");
-
-  const active =
-    t.items.find((item) => item.id === selectedId) ?? t.items[0];
-  const activeDomain = PRODUCT_SERVICE_DOMAINS[active.id];
 
   const faqJsonLd = {
     "@context": "https://schema.org",
@@ -597,8 +640,11 @@ export default function GuidedHomeSections() {
     })),
   };
 
+  const verifyLinkClass =
+    "font-medium text-slate-700 transition-colors hover:text-[#3B49DF]";
+
   return (
-    <div className="bg-[var(--color-background)] text-[var(--color-text)]">
+    <div className="bg-white text-[#0F172A]">
       <Suspense fallback={null}>
         <IntentQuerySync onSelect={setSelectedId} />
       </Suspense>
@@ -610,387 +656,258 @@ export default function GuidedHomeSections() {
         }}
       />
 
-      {/* Section 1: Hero & Guided Solution Finder */}
-      <section
-        id="finder"
-        className="border-b border-[var(--color-divider)] bg-[var(--color-surface)]"
-      >
-        <div className="mx-auto max-w-5xl px-5 pb-14 pt-12 sm:px-8">
-          <div className="max-w-2xl space-y-3.5">
-            <p
-              data-testid="hero-company-attribution"
-              className="text-xs font-semibold uppercase tracking-wider text-primary"
-            >
-              <BoundaryLink href="/about" className="hover:underline">
-                {t.hero.eyebrow}
-              </BoundaryLink>
-            </p>
-            <h1 className="text-3xl font-bold tracking-tight text-heading sm:text-4xl">
-              {t.hero.title}
-            </h1>
-            <p className="max-w-xl text-base leading-relaxed text-text-muted">
-              {t.hero.subtitle}
-            </p>
-          </div>
-
-          {/* Single-row underline tablist */}
-          <div className="mt-10">
-            <div className="mb-2 text-xs font-medium text-text-muted">
-              {t.hero.promptLabel}
-            </div>
-            <div
-              role="tablist"
-              aria-label={t.hero.promptLabel}
-              className="flex gap-1 overflow-x-auto border-b border-[var(--color-divider)]"
-            >
-              {t.items.map((item, idx) => {
-                const selected = item.id === active.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    id={`tab-${item.id}`}
-                    aria-selected={selected}
-                    onClick={() => setSelectedId(item.id)}
-                    className={`relative shrink-0 whitespace-nowrap px-4 py-3 text-sm transition-colors ${
-                      selected
-                        ? "font-semibold text-heading"
-                        : "font-medium text-text-muted hover:text-heading"
-                    }`}
-                  >
-                    <span className="mr-1.5 font-mono text-xs opacity-60">
-                      0{idx + 1}
-                    </span>
-                    {item.tabLabel}
-                    {selected ? (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary"
-                      />
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Unified Guided Stage */}
-          <div
-            role="tabpanel"
-            aria-labelledby={`tab-${active.id}`}
-            className="mt-6 rounded-2xl border border-[var(--color-surface-border-strong)] bg-[var(--color-background)] p-6 sm:p-8"
+      {/* Hero + goal accordion */}
+      <section id="finder">
+        <div className="mx-auto max-w-6xl px-6 pb-8 pt-12 sm:pb-10 sm:pt-16 lg:px-8">
+          <BoundaryLink
+            href="/about"
+            data-testid="hero-company-attribution"
+            className="inline-flex items-center text-xs font-semibold uppercase tracking-[0.15em] text-[#3B49DF] transition-colors hover:text-[#2835C3]"
           >
-            <div className="grid gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
-              {/* Left: Product overview & CTAs */}
-              <div className="min-w-0 space-y-5 lg:col-span-6">
-                <div className="flex items-center gap-3.5">
-                  <OfferingMark id={active.id} />
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-xl font-bold tracking-tight text-heading">
-                        {active.name}
-                      </h2>
-                      <span className="font-mono text-xs text-text-muted">
-                        {active.license}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-text-muted">
-                      {active.role}
-                    </p>
-                  </div>
-                </div>
+            {COMPANY_LEGAL_NAME}
+          </BoundaryLink>
+          <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-[#0F172A] sm:text-4xl lg:text-5xl">
+            {t.hero.title}
+          </h1>
+          <p className="mt-4 max-w-3xl text-base text-slate-600 sm:text-lg">
+            {t.hero.subtitle}
+          </p>
 
-                <div className="space-y-2">
-                  <p className="text-base font-medium leading-snug text-heading">
-                    {active.headline}
-                  </p>
-                  <p className="text-sm leading-relaxed text-text-muted">
-                    {active.audience}
-                  </p>
-                </div>
-
-                <dl className="divide-y divide-[var(--color-divider)] border-y border-[var(--color-divider)] text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                    <dt className="text-text-muted">{t.hero.platformsKey}</dt>
-                    <dd className="text-right font-medium text-heading">
-                      {active.platforms}
-                    </dd>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                    <dt className="text-text-muted">{t.hero.sourceKey}</dt>
-                    <dd>
-                      <a
-                        href={`https://github.com/${active.repo}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-mono text-heading transition-colors hover:text-primary"
-                      >
-                        github.com/{active.repo} ↗
-                      </a>
-                    </dd>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                    <dt className="text-text-muted">{t.hero.domainKey}</dt>
-                    <dd className="flex items-center gap-2">
-                      {activeDomain.live ? (
-                        <a
-                          href={`https://${activeDomain.domain}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-mono font-medium text-primary underline"
-                        >
-                          {activeDomain.domain} ↗
-                        </a>
-                      ) : (
-                        <>
-                          <span className="font-mono text-heading">
-                            {activeDomain.domain}
-                          </span>
-                          <span className="text-text-muted">
-                            · {t.hero.comingSoon}
-                          </span>
-                        </>
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <BoundaryLink
-                    href={active.primaryCta.href}
-                    className="inline-flex h-11 items-center justify-center rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-[var(--color-primary-hover)] whitespace-nowrap"
-                  >
-                    {active.primaryCta.label} →
-                  </BoundaryLink>
-                  <BoundaryLink
-                    href={active.secondaryCta.href}
-                    className="inline-flex h-11 items-center justify-center rounded-lg border border-[var(--color-surface-border-strong)] bg-[var(--color-surface)] px-4 text-sm font-medium text-heading transition-colors hover:border-primary whitespace-nowrap"
-                  >
-                    {active.secondaryCta.label}
-                  </BoundaryLink>
-                </div>
-              </div>
-
-              {/* Right: Clean 3-step onboarding timeline */}
-              <div className="min-w-0 border-t border-[var(--color-divider)] pt-6 lg:col-span-6 lg:border-l lg:border-t-0 lg:pl-9 lg:pt-0">
-                <div className="mb-4 text-xs font-semibold uppercase tracking-wider text-text-muted">
-                  {t.hero.stepsHeading}
-                </div>
-                <ol className="divide-y divide-[var(--color-divider)]">
-                  {active.steps.map((step, index) => (
-                    <li
-                      key={step.title}
-                      className={`flex items-start gap-3.5 ${
-                        index === 0
-                          ? "pb-4"
-                          : index === active.steps.length - 1
-                            ? "pt-4"
-                            : "py-4"
-                      }`}
-                    >
-                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-primary font-mono text-xs font-semibold text-primary">
-                        {index + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-heading">
-                          {step.title}
-                        </div>
-                        <p className="mt-1 text-xs leading-relaxed text-text-muted">
-                          {step.desc}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Section 2: 3+1 Product & Open Solution Directory (Always SSR visible) */}
-      <section
-        id="directory"
-        className="border-b border-[var(--color-divider)] bg-[var(--color-surface)]"
-      >
-        <div className="mx-auto max-w-5xl px-5 py-14 sm:px-8">
-          <div className="max-w-2xl space-y-2">
-            <h2 className="text-2xl font-bold tracking-tight text-heading">
-              {t.directory.title}
-            </h2>
-            <p className="text-sm leading-relaxed text-text-muted">
-              {t.directory.subtitle}
-            </p>
-          </div>
-
-          <div className="mt-8 divide-y divide-[var(--color-divider)] border-t border-[var(--color-divider)]">
+          <h2 className="mt-10 text-2xl font-bold tracking-tight text-[#0F172A] sm:mt-12">
+            {t.finder.title}
+          </h2>
+          <div className="mt-5 border-t border-slate-200/80">
             {t.items.map((item) => {
-              const serviceDomain = PRODUCT_SERVICE_DOMAINS[item.id];
+              const expanded = item.id === selectedId;
+              const guideHref = `/products/${item.id}`;
+              if (expanded) {
+                return (
+                  <div key={item.id} className="py-3">
+                    <ExpandedGoal
+                      item={item}
+                      guideHref={guideHref}
+                      stepsLabel={t.finder.stepsLabel}
+                    />
+                  </div>
+                );
+              }
               return (
-                <article
-                  key={item.id}
-                  className="grid gap-3 py-5 lg:grid-cols-12 lg:items-center lg:gap-6"
-                >
-                  <div className="flex items-center gap-3 min-w-0 lg:col-span-3">
-                    <OfferingMark id={item.id} />
-                    <div className="min-w-0">
-                      <h3 className="whitespace-nowrap text-base font-semibold tracking-tight text-heading">
-                        {item.name}
-                      </h3>
-                      <div className="truncate text-xs text-text-muted">
-                        {item.role}
-                      </div>
-                    </div>
-                  </div>
-
-                  <p className="min-w-0 text-sm leading-relaxed text-text-muted lg:col-span-5">
-                    {item.headline}
-                  </p>
-
-                  <div className="space-y-0.5 text-xs lg:col-span-2">
-                    <div>
-                      {serviceDomain.live ? (
-                        <a
-                          href={`https://${serviceDomain.domain}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="whitespace-nowrap font-mono text-primary underline"
-                        >
-                          {serviceDomain.domain} ↗
-                        </a>
-                      ) : (
-                        <span className="whitespace-nowrap font-mono text-heading">
-                          {serviceDomain.domain}
-                        </span>
-                      )}
-                    </div>
-                    <div className="font-mono text-text-muted">
-                      {item.license}
-                    </div>
-                  </div>
-
-                  <div className="lg:col-span-2 lg:text-right">
-                    <BoundaryLink
-                      href={item.primaryCta.href}
-                      className="inline-flex items-center whitespace-nowrap text-sm font-semibold text-primary hover:underline"
+                <div key={item.id} id={`goal-panel-${item.id}`}>
+                  <button
+                    type="button"
+                    aria-expanded="false"
+                    aria-controls={`goal-panel-${item.id}`}
+                    onClick={() => setSelectedId(item.id)}
+                    className="flex w-full items-center gap-4 border-b border-slate-200/80 px-5 py-4 text-left transition-colors hover:bg-[#F8FAFF] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#3B49DF] sm:gap-5 sm:px-7 sm:py-5"
+                  >
+                    <span className="shrink-0">
+                      <GoalIcon id={item.id} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-base font-bold text-[#0F172A]">
+                        <GoalTitle goal={item.goal} name={item.name} />
+                      </span>
+                      <span className="mt-0.5 block text-sm text-slate-600">
+                        {item.short}
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 text-xl text-[#3B49DF]"
                     >
-                      {t.directory.actionLabel} →
-                    </BoundaryLink>
-                  </div>
-                </article>
+                      →
+                    </span>
+                  </button>
+                </div>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* Section 3: Modular Architecture & Verified Company / Open-Source Proof */}
-      <section
-        id="architecture"
-        className="border-b border-[var(--color-divider)] bg-[var(--color-background)]"
-      >
-        <div className="mx-auto grid max-w-5xl gap-10 px-5 py-14 sm:px-8 lg:grid-cols-12 lg:gap-14">
-          <div className="min-w-0 lg:col-span-7">
-            <h2 className="text-2xl font-bold tracking-tight text-heading">
-              {t.arch.leftTitle}
-            </h2>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-text-muted">
-              {t.arch.leftDesc}
-            </p>
-
-            <div className="mt-6 divide-y divide-[var(--color-divider)] border-t border-[var(--color-divider)]">
-              {t.arch.layers.map((layer) => (
-                <div
-                  key={layer.num}
-                  className="flex items-baseline gap-3.5 py-3.5"
-                >
-                  <span className="shrink-0 font-mono text-xs font-semibold text-primary">
-                    {layer.num}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-heading">
-                      {layer.name}
-                    </div>
-                    <div className="mt-0.5 text-xs leading-relaxed text-text-muted">
-                      {layer.desc}
-                    </div>
-                  </div>
-                </div>
-              ))}
+      {/* Open architecture */}
+      <section id="architecture">
+        <div className="mx-auto max-w-6xl px-6 py-12 sm:py-16 lg:px-8">
+          <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
+            <div className="min-w-0 lg:col-span-4">
+              <h2 className="text-3xl font-extrabold tracking-tight text-[#0F172A]">
+                {t.arch.title}
+              </h2>
+              <p className="mt-3 max-w-sm text-sm leading-relaxed text-slate-600">
+                {t.arch.desc}
+              </p>
             </div>
-          </div>
-
-          <div className="min-w-0 lg:col-span-5">
-            <h2 className="text-2xl font-bold tracking-tight text-heading">
-              {t.arch.rightTitle}
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-text-muted">
-              {t.arch.rightDesc}
-            </p>
-
-            <dl className="mt-6 divide-y divide-[var(--color-divider)] border-t border-[var(--color-divider)] text-xs">
-              {t.arch.facts.map((fact) => (
-                <div
-                  key={fact.label}
-                  className="flex flex-wrap items-center justify-between gap-2 py-3.5"
-                >
-                  <dt className="text-text-muted">{fact.label}</dt>
-                  <dd className="text-right">
-                    {isExternalUrl(fact.href) ? (
-                      <a
-                        href={fact.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-medium text-heading transition-colors hover:text-primary"
-                      >
-                        {fact.value} →
-                      </a>
-                    ) : (
-                      <BoundaryLink
-                        href={fact.href}
-                        className="font-medium text-heading transition-colors hover:text-primary"
-                      >
-                        {fact.value} →
-                      </BoundaryLink>
-                    )}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <ol className="grid min-w-0 grid-cols-2 gap-4 md:flex md:items-center md:gap-0 lg:col-span-8">
+              {t.arch.layers.map((layer, index) => {
+                const highlighted = layer.id === "platform";
+                return (
+                  <li key={layer.id} className="contents">
+                    <div className="relative mx-auto aspect-[200/176] w-full max-w-[180px] md:w-40 md:max-w-none md:shrink-0">
+                      <Hexagon highlighted={highlighted} />
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-8 text-center">
+                        <LayerIcon id={layer.id} />
+                        <div className="text-base font-bold text-[#0F172A]">
+                          {layer.name}
+                        </div>
+                        <div className="text-xs leading-snug text-slate-600">
+                          {layer.desc}
+                        </div>
+                      </div>
+                    </div>
+                    {index < t.arch.layers.length - 1 ? (
+                      <span
+                        aria-hidden="true"
+                        className="hidden min-w-4 flex-1 border-t-2 border-dashed border-[#818CF8]/70 md:block"
+                      />
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ol>
           </div>
         </div>
       </section>
 
-      {/* Section 4: Borderless Hairline FAQ */}
+      {/* Open-source products (always in SSR HTML) */}
+      <section id="products" className="border-t border-slate-200/80">
+        <div className="mx-auto max-w-6xl px-6 py-12 sm:py-16 lg:px-8">
+          <h2 className="text-2xl font-bold tracking-tight text-[#0F172A]">
+            {t.products.title}
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm text-slate-600">
+            {t.products.subtitle}
+          </p>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {t.items.map((item) => (
+              <article
+                key={item.id}
+                className="flex flex-col rounded-2xl border border-slate-200/80 bg-white p-5 transition-colors hover:border-[#C7D2FE] hover:bg-[#FAFBFF]"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF]">
+                    <GoalIcon id={item.id} size={24} />
+                  </span>
+                  <span className="rounded-full border border-[#DCE3FF] bg-[#F3F5FF] px-2 py-0.5 text-xs font-medium text-[#3B49DF]">
+                    {item.license}
+                  </span>
+                </div>
+                <h3 className="mt-4 text-base font-bold tracking-tight text-[#0F172A]">
+                  <BoundaryLink
+                    href={`/products/${item.id}`}
+                    className="transition-colors hover:text-[#3B49DF]"
+                  >
+                    {item.name}
+                  </BoundaryLink>
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">{item.role}</p>
+                <p className="mt-3 text-sm leading-relaxed text-slate-600">
+                  {item.summary}
+                </p>
+                <dl className="mt-4 space-y-2 text-xs">
+                  <div>
+                    <dt className="text-slate-500">{t.products.platformsKey}</dt>
+                    <dd className="mt-0.5 font-medium text-slate-700">
+                      {item.platforms}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">{t.products.sourceKey}</dt>
+                    <dd className="mt-0.5 break-all">
+                      <a
+                        href={`https://github.com/${item.repo}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mono font-medium text-slate-700 transition-colors hover:text-[#3B49DF]"
+                      >
+                        github.com/{item.repo} ↗
+                      </a>
+                    </dd>
+                  </div>
+                </dl>
+                <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-5 text-sm">
+                  <BoundaryLink
+                    href={`/products/${item.id}`}
+                    className="font-semibold text-[#3B49DF] transition-colors hover:text-[#2835C3]"
+                  >
+                    {item.guideLabel} →
+                  </BoundaryLink>
+                  <BoundaryLink
+                    href={`/download?product=${item.id}`}
+                    className="font-medium text-slate-600 transition-colors hover:text-[#3B49DF]"
+                  >
+                    {item.downloadLabel}
+                  </BoundaryLink>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Company & compliance verification strip */}
+      <section aria-label={t.verify.label}>
+        <div className="mx-auto max-w-6xl px-6 pb-12 lg:px-8">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200/80 bg-[#F8FAFF] px-5 py-3.5 text-sm">
+            <BoundaryLink href="/about" className={verifyLinkClass}>
+              {t.verify.company}
+            </BoundaryLink>
+            <a
+              href="https://github.com/ai-workspace-lab"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={verifyLinkClass}
+            >
+              github.com/ai-workspace-lab
+            </a>
+            <a
+              href="https://github.com/ai-workspace-xstream"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={verifyLinkClass}
+            >
+              github.com/ai-workspace-xstream
+            </a>
+            <BoundaryLink href="/prices" className={verifyLinkClass}>
+              {t.verify.prices}
+            </BoundaryLink>
+            <BoundaryLink href="/download" className={verifyLinkClass}>
+              {t.verify.download}
+            </BoundaryLink>
+            <BoundaryLink href="/ebooks" className={verifyLinkClass}>
+              {t.verify.ebooks}
+            </BoundaryLink>
+            <BoundaryLink href="/contact" className={verifyLinkClass}>
+              {t.verify.contact}
+            </BoundaryLink>
+          </div>
+        </div>
+      </section>
+
+      {/* Hairline FAQ */}
       <section
         aria-labelledby="home-faq-title"
-        className="bg-[var(--color-surface)]"
+        className="border-t border-slate-200/80"
       >
-        <div className="mx-auto max-w-5xl px-5 py-14 sm:px-8">
+        <div className="mx-auto max-w-6xl px-6 py-12 sm:py-16 lg:px-8">
           <h2
             id="home-faq-title"
-            className="text-2xl font-bold tracking-tight text-heading"
+            className="text-2xl font-bold tracking-tight text-[#0F172A]"
           >
             {t.faq.title}
           </h2>
-          <div className="mt-6 max-w-3xl divide-y divide-[var(--color-divider)] border-t border-[var(--color-divider)]">
+          <div className="mt-6 max-w-3xl divide-y divide-slate-200/80 border-y border-slate-200/80">
             {t.faq.items.map((item, idx) => (
-              <details
-                key={item.q}
-                className="group py-4"
-                open={idx === 0}
-              >
-                <summary className="flex cursor-pointer list-none items-center gap-2.5 text-sm font-semibold text-heading select-none">
+              <details key={item.q} className="group py-4" open={idx === 0}>
+                <summary className="flex cursor-pointer list-none select-none items-center gap-2.5 text-sm font-semibold text-[#0F172A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B49DF]">
                   <span
                     aria-hidden="true"
-                    className="inline-block shrink-0 font-mono text-xs text-primary transition-transform group-open:rotate-90"
+                    className="inline-block shrink-0 text-xs text-[#3B49DF] transition-transform group-open:rotate-90"
                   >
                     ▸
                   </span>
                   <span>{item.q}</span>
                 </summary>
-                <p className="mt-2.5 pl-5 text-sm leading-relaxed text-text-muted">
+                <p className="mt-2.5 pl-5 text-sm leading-relaxed text-slate-600">
                   {item.a}
                 </p>
               </details>

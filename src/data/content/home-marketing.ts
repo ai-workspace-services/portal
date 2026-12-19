@@ -11,23 +11,28 @@ export const homeMarketingContentData = {
           "columns": [
             {
               "label": "XWorkmate",
-              "description": "AI Workspace · 让 AI 真正参与你的工作，而不是停留在对话中",
+              "description": "AI Workspace · 统一连接模型、Agent 与项目交付",
               "href": "/products/xworkmate"
             },
             {
               "label": "XConnect",
-              "description": "AI Connectivity · 为 AI Workspace 提供稳定、安全的连接能力",
+              "description": "AI 连接与诊断 · 检查并排查模型访问、网络与服务连通性问题",
               "href": "/products/xconnect"
             },
             {
-              "label": "AI Workspace",
-              "description": "立即进入你的智能工作空间，开始对话、任务与交付",
-              "href": "/products/ai-workspace"
+              "label": "XConnect Zero",
+              "description": "零信任内网互联 · 在企业内网安全接入模型与工具",
+              "href": "/products/xconnect-zero"
             },
             {
               "label": "Open Platform",
               "description": "开源、可控、可扩展的基础设施支撑，支持自建部署",
               "href": "/products/open-platform"
+            },
+            {
+              "label": "AI Workspace",
+              "description": "立即进入你的智能工作空间，开始对话、任务与交付",
+              "href": "/products/ai-workspace"
             }
           ]
         },
@@ -73,6 +78,10 @@ export const homeMarketingContentData = {
         }
       ],
       "login": "登录",
+      "downloadCenter": {
+        "label": "下载中心",
+        "href": "/download"
+      },
       "enterConsole": "进入控制台",
       "logout": "退出登录"
     },
@@ -492,23 +501,28 @@ export const homeMarketingContentData = {
           "columns": [
             {
               "label": "XWorkmate",
-              "description": "AI Workspace · Make AI a true part of your workflow",
+              "description": "AI Workspace · Unified multi-model & agent workflows",
               "href": "/products/xworkmate"
             },
             {
               "label": "XConnect",
-              "description": "AI Connectivity · Stable and secure access for your AI Workspace",
+              "description": "AI Connectivity · Diagnose model access, network and service reachability",
               "href": "/products/xconnect"
             },
             {
-              "label": "AI Workspace",
-              "description": "Jump into your workspace — chat, tasks, and delivery",
-              "href": "/products/ai-workspace"
+              "label": "XConnect Zero",
+              "description": "Zero-Trust Overlay · Secure intranet access to models and tools",
+              "href": "/products/xconnect-zero"
             },
             {
               "label": "Open Platform",
               "description": "Open-source, controllable, extensible infrastructure — self-host anytime",
               "href": "/products/open-platform"
+            },
+            {
+              "label": "AI Workspace",
+              "description": "Jump into your workspace — chat, tasks, and delivery",
+              "href": "/products/ai-workspace"
             }
           ]
         },
@@ -554,6 +568,10 @@ export const homeMarketingContentData = {
         }
       ],
       "login": "Log in",
+      "downloadCenter": {
+        "label": "Download Center",
+        "href": "/download"
+      },
       "enterConsole": "Enter Console",
       "logout": "Sign out"
     },
