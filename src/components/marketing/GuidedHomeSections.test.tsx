@@ -66,21 +66,21 @@ const REPOS = [
   "ai-workspace-infra/platform-ops-toolkit",
 ];
 
-function accordionRows(): HTMLElement[] {
+function scenarioButtons(): HTMLElement[] {
   return screen
     .getAllByRole("button")
-    .filter((el) => el.hasAttribute("aria-expanded"));
+    .filter((el) => el.hasAttribute("aria-pressed"));
 }
 
 function rowFor(name: string): HTMLElement {
-  const row = accordionRows().find((el) => {
+  const row = scenarioButtons().find((el) => {
     const text = el.textContent ?? "";
     if (!text.includes(name)) return false;
     // "XConnect" must not resolve to the "XConnect Zero" row.
     if (name === "XConnect" && text.includes("XConnect Zero")) return false;
     return true;
   });
-  if (!row) throw new Error(`accordion row not found: ${name}`);
+  if (!row) throw new Error(`scenario not found: ${name}`);
   return row;
 }
 
@@ -110,33 +110,33 @@ describe.each(["zh", "en"] as const)("GuidedHomeSections (%s)", (locale) => {
     expect(subtitle?.textContent?.trim().length ?? 0).toBeGreaterThan(0);
   });
 
-  it("renders a 4-row goal accordion with XWorkmate expanded by default", () => {
+  it("renders a four scenarios with XWorkmate selected by default", () => {
     render(<GuidedHomeSections />);
 
     for (const { name } of OFFERINGS) {
       expect(rowFor(name)).toBeInTheDocument();
     }
-    expect(rowFor("XWorkmate")).toHaveAttribute("aria-expanded", "true");
-    expect(rowFor("XConnect")).toHaveAttribute("aria-expanded", "false");
-    expect(rowFor("XConnect Zero")).toHaveAttribute("aria-expanded", "false");
-    expect(rowFor("Open Platform")).toHaveAttribute("aria-expanded", "false");
+    expect(rowFor("XWorkmate")).toHaveAttribute("aria-pressed", "true");
+    expect(rowFor("XConnect")).toHaveAttribute("aria-pressed", "false");
+    expect(rowFor("XConnect Zero")).toHaveAttribute("aria-pressed", "false");
+    expect(rowFor("Open Platform")).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("expands a clicked row and collapses the previous one", () => {
+  it("updates the selected scenario", () => {
     render(<GuidedHomeSections />);
 
     fireEvent.click(rowFor("XConnect"));
-    expect(rowFor("XConnect")).toHaveAttribute("aria-expanded", "true");
-    expect(rowFor("XWorkmate")).toHaveAttribute("aria-expanded", "false");
+    expect(rowFor("XConnect")).toHaveAttribute("aria-pressed", "true");
+    expect(rowFor("XWorkmate")).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.click(rowFor("Open Platform"));
-    expect(rowFor("Open Platform")).toHaveAttribute("aria-expanded", "true");
-    expect(rowFor("XConnect")).toHaveAttribute("aria-expanded", "false");
-    expect(rowFor("XWorkmate")).toHaveAttribute("aria-expanded", "false");
+    expect(rowFor("Open Platform")).toHaveAttribute("aria-pressed", "true");
+    expect(rowFor("XConnect")).toHaveAttribute("aria-pressed", "false");
+    expect(rowFor("XWorkmate")).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.click(rowFor("XConnect Zero"));
-    expect(rowFor("XConnect Zero")).toHaveAttribute("aria-expanded", "true");
-    expect(rowFor("Open Platform")).toHaveAttribute("aria-expanded", "false");
+    expect(rowFor("XConnect Zero")).toHaveAttribute("aria-pressed", "true");
+    expect(rowFor("Open Platform")).toHaveAttribute("aria-pressed", "false");
   });
 
   it("renders all four hexagon layers", () => {

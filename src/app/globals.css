@@ -1271,3 +1271,10 @@ dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
 }
+
+.guided-home-diagram .hero-network {
+  width: 100%;
+}
+.guided-home-diagram .hero-node-note {
+  display: none;
+}

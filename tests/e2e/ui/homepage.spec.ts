@@ -26,7 +26,7 @@ const REPOS = [
 
 function goalRow(page: Page, name: string) {
   return page
-    .locator("button[aria-expanded]")
+    .locator("button[aria-pressed]")
     .filter({ hasText: name })
     .filter({ hasNotText: name === "XConnect" ? "XConnect Zero" : /^$/ })
     .first();
@@ -60,26 +60,26 @@ test.describe("Marketing homepage experience", () => {
         ).toHaveAttribute("href", "/download");
       });
 
-      test("switches between the four goal accordion rows", async ({
+      test("switches between the four goal choices", async ({
         page,
       }) => {
         for (const name of OFFERINGS) {
           await expect(goalRow(page, name)).toBeVisible();
         }
         await expect(goalRow(page, "XWorkmate")).toHaveAttribute(
-          "aria-expanded",
+          "aria-pressed",
           "true",
         );
 
         for (const name of OFFERINGS.slice(1)) {
           await goalRow(page, name).click();
           await expect(goalRow(page, name)).toHaveAttribute(
-            "aria-expanded",
+            "aria-pressed",
             "true",
           );
           for (const other of OFFERINGS.filter((n) => n !== name)) {
             await expect(goalRow(page, other)).toHaveAttribute(
-              "aria-expanded",
+              "aria-pressed",
               "false",
             );
           }
