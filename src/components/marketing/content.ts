@@ -25,6 +25,7 @@ export type HomeMarketingContent = {
     dropdowns: NavDropdown[];
     links: { label: string; href: string }[];
     login: string;
+    downloadCenter?: { label: string; href: string };
     enterConsole: string;
     logout: string;
   };

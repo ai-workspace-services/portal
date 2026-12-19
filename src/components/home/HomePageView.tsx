@@ -7,12 +7,12 @@ import { COMPANY_BRAND_NAME } from "@/lib/company";
 
 export default function HomePageView() {
   return (
-    <div className="min-h-screen overflow-x-hidden bg-white">
+    <div className="min-h-screen overflow-x-hidden bg-white text-slate-900">
       <MarketingNav />
       <main>
         <GuidedHomeSections />
       </main>
-      <div className="mx-auto w-full max-w-6xl px-6 pb-10 lg:px-8">
+      <div className="pb-10">
         <Footer brand={`${COMPANY_BRAND_NAME} Technologies`} />
       </div>
     </div>
