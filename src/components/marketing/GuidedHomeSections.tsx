@@ -4,11 +4,12 @@ import { Suspense, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 
+import HeroWorkspacePreview from "./HeroWorkspacePreview";
 import BoundaryLink from "@/components/common/BoundaryLink";
 import { useLanguage, type Language } from "@/i18n/LanguageProvider";
 import { COMPANY_LEGAL_NAME } from "@/lib/company";
 
-type OfferingId = "xworkmate" | "xconnect" | "xconnect-zero" | "open-platform";
+export type OfferingId = "xworkmate" | "xconnect" | "xconnect-zero" | "open-platform";
 
 type GuidedOffering = {
   id: OfferingId;
@@ -76,7 +77,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
           开放的 <span className={AI_GRADIENT_CLASS}>AI</span> 工作空间与互联工具
         </>
       ),
-      subtitle: "从 AI 协同、连接诊断到私有部署，按目标找到合适的产品。",
+      subtitle: "从 AI 协同、AI 加速到私有部署，按目标找到合适的产品。",
     },
     finder: { title: "你想完成什么？", stepsLabel: "三步快速开始" },
     items: [
@@ -100,12 +101,12 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
       },
       {
         id: "xconnect",
-        goal: "诊断 AI 连接",
+        goal: "AI 加速",
         name: "XConnect",
-        role: "AI 连接与链路诊断",
+        role: "跨平台 AI 加速",
         summary:
-          "面向五大主流终端的开源 AI 服务端点连接与实时链路诊断客户端，排查延迟、丢包与路由状态。",
-        short: "检查并排查模型访问、网络与服务连通性问题。",
+          "面向五大主流终端的开源 AI 加速客户端，支持线路选择与实时网络质量检测。",
+        short: "为常用 AI 服务选择合适的加速线路。",
         platforms: "iOS · Android (Google Play) · Windows (Store) · macOS · Linux",
         repo: "ai-workspace-xstream/xconnect-app",
         license: "Apache-2.0",
@@ -113,7 +114,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
         downloadLabel: "前往下载页",
         steps: [
           { title: "安装客户端", caption: "选择对应平台的应用商店或安装包" },
-          { title: "运行链路诊断", caption: "测量握手延迟、抖动与丢包" },
+          { title: "选择加速线路", caption: "测量握手延迟、抖动与丢包" },
           { title: "按提示修复", caption: "跟随引导保持 AI 响应稳定" },
         ],
       },
@@ -167,8 +168,8 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
       ],
     },
     products: {
-      title: "开源产品与快速入口",
-      subtitle: "每个产品均可单独使用，也可随团队成长组合成完整技术栈。",
+      title: "三个核心产品与一套开源方案",
+      subtitle: "既可单独选用任一工具解决眼前问题，也可随团队成长组合成完整技术栈。",
       platformsKey: "支持环境",
       sourceKey: "开源仓库",
     },
@@ -211,7 +212,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
         </>
       ),
       subtitle:
-        "From AI collaboration and connection diagnostics to private deployment—find the right product by goal.",
+        "From AI collaboration and AI acceleration to private deployment—find the right product by goal.",
     },
     finder: {
       title: "What do you want to accomplish?",
@@ -246,11 +247,11 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
       },
       {
         id: "xconnect",
-        goal: "Diagnose AI Connectivity",
+        goal: "AI Acceleration",
         name: "XConnect",
-        role: "AI Connectivity & Link Diagnostics",
+        role: "Cross-platform AI Acceleration",
         summary:
-          "Open-source cross-platform client for AI service connectivity with real-time diagnostics for latency, packet loss, and route health.",
+          "Open-source cross-platform AI acceleration client with route selection and live network quality checks.",
         short: "Check and troubleshoot model access, network, and service reachability.",
         platforms: "iOS · Android (Google Play) · Windows (Store) · macOS · Linux",
         repo: "ai-workspace-xstream/xconnect-app",
@@ -260,7 +261,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
         steps: [
           { title: "Install the client", caption: "Pick your store or installer" },
           {
-            title: "Run link diagnostics",
+            title: "Choose an acceleration route",
             caption: "Measure handshake latency, jitter, loss",
           },
           { title: "Follow the fixes", caption: "Guided steps keep AI responses smooth" },
@@ -337,7 +338,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
       items: [
         {
           q: "Which product should I start with?",
-          a: "Start with XWorkmate for daily multi-model and agent workflows; XConnect for AI connectivity and link diagnostics; XConnect Zero for secure access to private networks; or Open Platform to self-host and govern the stack on your own infrastructure.",
+          a: "Start with XWorkmate for daily multi-model and agent workflows; XConnect for faster access to AI services; XConnect Zero for secure access to private networks; or Open Platform to self-host and govern the stack on your own infrastructure.",
         },
         {
           q: "Who operates xworktech.com?",
@@ -555,21 +556,14 @@ function ExpandedGoal({
         aria-hidden="true"
         className="absolute inset-y-0 left-0 w-1.5 bg-[#3B49DF]"
       />
-      <div className="grid gap-6 lg:grid-cols-[minmax(250px,1.2fr)_minmax(0,2fr)_auto] lg:items-center">
+      <div className="grid gap-6 ">
         <div className="flex items-start gap-4">
           <span className="mt-0.5 shrink-0">
             <GoalIcon id={item.id} />
           </span>
           <div className="min-w-0">
             <h3 className="text-lg font-bold tracking-tight text-[#0F172A]">
-              <button
-                type="button"
-                aria-expanded="true"
-                aria-controls={`goal-panel-${item.id}`}
-                className="text-left font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B49DF]"
-              >
-                <GoalTitle goal={item.goal} name={item.name} />
-              </button>
+              <GoalTitle goal={item.goal} name={item.name} />
             </h3>
             <p className="mt-1 text-sm leading-relaxed text-slate-600">
               {item.summary}
@@ -621,11 +615,16 @@ function ExpandedGoal({
   );
 }
 
-export default function GuidedHomeSections() {
+export default function GuidedHomeSections({
+  initialIntent = "xworkmate",
+  campaign = "",
+}: { initialIntent?: OfferingId; campaign?: string } = {}) {
   const { language } = useLanguage();
   const locale: Language = language === "en" ? "en" : "zh";
   const t = GUIDED_CONTENT[locale];
-  const [selectedId, setSelectedId] = useState<OfferingId>("xworkmate");
+  const [selectedId, setSelectedId] = useState<OfferingId>(initialIntent);
+
+  const selected = t.items.find((item) => item.id === selectedId) ?? t.items[0];
 
   const faqJsonLd = {
     "@context": "https://schema.org",
@@ -659,6 +658,8 @@ export default function GuidedHomeSections() {
       {/* Hero + goal accordion */}
       <section id="finder">
         <div className="mx-auto max-w-6xl px-6 pb-8 pt-12 sm:pb-10 sm:pt-16 lg:px-8">
+          <div className="grid items-center gap-6 md:grid-cols-2">
+          <div>
           <BoundaryLink
             href="/about"
             data-testid="hero-company-attribution"
@@ -673,54 +674,30 @@ export default function GuidedHomeSections() {
             {t.hero.subtitle}
           </p>
 
-          <h2 className="mt-10 text-2xl font-bold tracking-tight text-[#0F172A] sm:mt-12">
-            {t.finder.title}
-          </h2>
-          <div className="mt-5 border-t border-slate-200/80">
-            {t.items.map((item) => {
-              const expanded = item.id === selectedId;
-              const guideHref = `/products/${item.id}`;
-              if (expanded) {
-                return (
-                  <div key={item.id} className="py-3">
-                    <ExpandedGoal
-                      item={item}
-                      guideHref={guideHref}
-                      stepsLabel={t.finder.stepsLabel}
-                    />
-                  </div>
-                );
-              }
-              return (
-                <div key={item.id} id={`goal-panel-${item.id}`}>
-                  <button
-                    type="button"
-                    aria-expanded="false"
-                    aria-controls={`goal-panel-${item.id}`}
-                    onClick={() => setSelectedId(item.id)}
-                    className="flex w-full items-center gap-4 border-b border-slate-200/80 px-5 py-4 text-left transition-colors hover:bg-[#F8FAFF] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#3B49DF] sm:gap-5 sm:px-7 sm:py-5"
-                  >
-                    <span className="shrink-0">
-                      <GoalIcon id={item.id} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-base font-bold text-[#0F172A]">
-                        <GoalTitle goal={item.goal} name={item.name} />
-                      </span>
-                      <span className="mt-0.5 block text-sm text-slate-600">
-                        {item.short}
-                      </span>
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="shrink-0 text-xl text-[#3B49DF]"
-                    >
-                      →
-                    </span>
-                  </button>
-                </div>
-              );
-            })}
+          <div className="mt-5 flex flex-wrap gap-4">
+            <a href="#goal-choices" className="rounded-lg bg-[#352CE5] px-4 py-2 font-semibold text-white">{t.finder.title}</a>
+            <a href="#products" className="px-2 py-2 font-semibold text-[#352CE5] underline">{locale === "zh" ? "查看产品" : "View products"}</a>
+          </div>
+          </div>
+          <div className="guided-home-diagram mx-auto w-full max-w-[300px] rounded-2xl bg-indigo-50 p-2 md:max-w-[460px]">
+            <HeroWorkspacePreview />
+          </div>
+          </div>
+          <h2 id="goal-choices" className="mb-4 mt-8 text-xl font-bold">{t.finder.title}</h2>
+          <div className="grid overflow-hidden rounded-2xl border border-slate-200 md:grid-cols-[minmax(210px,1fr)_2.5fr]">
+            <div className="grid grid-cols-2 bg-slate-50 md:grid-cols-1">
+              {t.items.map((item) => (
+                <button key={item.id} type="button" aria-pressed={item.id === selectedId}
+                  aria-controls="guided-result" onClick={() => setSelectedId(item.id)}
+                  className="flex min-h-12 items-center gap-2 border-b border-slate-200 px-3 py-3 text-left text-sm font-semibold hover:bg-indigo-50 focus-visible:outline focus-visible:-outline-offset-2 aria-pressed:border-l-4 aria-pressed:border-l-indigo-600 aria-pressed:bg-indigo-100 md:px-5">
+                  <GoalIcon id={item.id} size={21} />{item.goal}<span className="sr-only"> — {item.name}</span>
+                </button>
+              ))}
+            </div>
+            <div id="guided-result" aria-live="polite">
+              <ExpandedGoal item={selected} stepsLabel={t.finder.stepsLabel}
+                guideHref={`/products/${selected.id}${campaign ? "?" + campaign : ""}`} />
+            </div>
           </div>
         </div>
       </section>
