@@ -22,6 +22,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HomePage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // The static distribution has no request URL. Its client-side intent
+  // reader handles campaign links after hydration.
+  if (process.env.CONTENT_LANGUAGE_MODE === "static") {
+    return <HomePageView />;
+  }
   const query = await searchParams;
   const intent = query.intent || query.focus;
   const initialIntent = intent === "xworkmate" || intent === "xconnect" ||
