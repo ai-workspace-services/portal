@@ -10,10 +10,9 @@ import {
 } from "./lib/agentReadiness";
 import { SESSION_COOKIE_NAME } from "./lib/authGateway";
 import { CONSOLE_ORIGIN, isConsolePath } from "./lib/consoleNavigation";
+import { copyEntryQuery, publicEntry } from "./lib/publicEntry";
 import { normalizeHost } from "./lib/seoHostPolicy";
 import { XCONNECT_HOST } from "./lib/xconnect-site";
-
-const MARKETING_HOSTS = new Set(["xworktech.com", "www.xworktech.com"]);
 
 const NOINDEX_PATH_PREFIXES = [
   "/panel",
@@ -85,6 +84,12 @@ function rewriteToAgentMarkdown(
   return attachAgentDiscoveryHeaders(NextResponse.rewrite(target), origin);
 }
 
+function temporaryRedirect(target: URL, pathname: string) {
+  const response = NextResponse.redirect(target, 307);
+  response.headers.set("Cache-Control", "private, no-store");
+  return applyNoindexHeader(response, pathname);
+}
+
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const rawHost =
@@ -106,14 +111,25 @@ export function middleware(request: NextRequest) {
     return attachAgentDiscoveryHeaders(NextResponse.rewrite(target), origin);
   }
 
-  if (
-    CONSOLE_ORIGIN &&
-    MARKETING_HOSTS.has(request.nextUrl.hostname) &&
-    isConsolePath(pathname)
-  ) {
-    const target = new URL(`${CONSOLE_ORIGIN}${pathname}`);
-    target.search = request.nextUrl.search;
-    return applyNoindexHeader(NextResponse.redirect(target), pathname);
+  if (request.method === "GET" || request.method === "HEAD") {
+    const target = publicEntry(host, pathname);
+    if (target) {
+      copyEntryQuery(target, request.nextUrl.searchParams);
+      return temporaryRedirect(target, target.pathname);
+    }
+
+    // Keep the configured console boundary for existing non-entry routes.
+    if (
+      CONSOLE_ORIGIN &&
+      (host === "xworktech.com" || host === "www.xworktech.com") &&
+      isConsolePath(pathname) &&
+      !/^\/panel(?:\/|$)/.test(pathname) &&
+      !/\/(?:callback|webhook|api)(?:\/|$)/i.test(pathname)
+    ) {
+      const configured = new URL(pathname, CONSOLE_ORIGIN);
+      configured.search = request.nextUrl.search;
+      return temporaryRedirect(configured, pathname);
+    }
   }
 
   if (!isProtectedPath(pathname)) {
@@ -146,7 +162,7 @@ export function middleware(request: NextRequest) {
     loginUrl.searchParams.set("redirect", redirect);
   }
 
-  return applyNoindexHeader(NextResponse.redirect(loginUrl), pathname);
+  return temporaryRedirect(loginUrl, pathname);
 }
 
 export const config = {

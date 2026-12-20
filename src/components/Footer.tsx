@@ -2,6 +2,7 @@
 
 import { Moon, Sun } from "lucide-react";
 
+import { usePublicNavigation } from "@/lib/use-public-navigation";
 import BoundaryLink from "@/components/common/BoundaryLink";
 import { XWorkLogoMark } from "@/components/icons/brand";
 import LanguageToggle from "@/components/LanguageToggle";
@@ -113,6 +114,7 @@ export default function Footer({
 }: FooterProps) {
   const isDark = useThemeStore((state) => state.isDark);
   const toggleTheme = useThemeStore((state) => state.toggleTheme);
+  const { home, consoleOrigin } = usePublicNavigation();
   const { language } = useLanguage();
   const lang = language === "en" ? "en" : "zh";
   const toggleLabel =
@@ -155,7 +157,7 @@ export default function Footer({
         <div className="grid grid-cols-2 gap-8 lg:grid-cols-[1.5fr_repeat(4,minmax(0,1fr))]">
           <div className="col-span-2 lg:col-span-1">
             <BoundaryLink
-              href="/"
+              href={home}
               className="inline-flex items-center gap-2.5 text-base font-semibold text-heading transition-colors hover:text-primary"
             >
               <XWorkLogoMark className="h-6 w-6 shrink-0" aria-hidden="true" />
@@ -177,7 +179,11 @@ export default function Footer({
                 {column.items.map((item) => (
                   <li key={`${item.href}-${item.label}`}>
                     <BoundaryLink
-                      href={item.href}
+                      href={
+                        consoleOrigin && item.href.startsWith("/panel")
+                          ? consoleOrigin + item.href
+                          : item.href
+                      }
                       className="text-text-muted transition-colors hover:text-heading"
                     >
                       {item.label}

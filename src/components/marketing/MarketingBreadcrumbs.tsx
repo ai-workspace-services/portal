@@ -11,6 +11,7 @@
  * 公开页在 EXTRA_LABELS 里补，最后兜底把未知路径段还原成可读文本。
  */
 
+import { usePublicNavigation } from "@/lib/use-public-navigation";
 import BoundaryLink from "@/components/common/BoundaryLink";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
@@ -62,6 +63,7 @@ export default function MarketingBreadcrumbs({
   hideOnHome?: boolean;
 }) {
   const pathname = usePathname() || "/";
+  const { home } = usePublicNavigation();
   const { language } = useLanguage();
   const content = homeMarketingContent[language] ?? homeMarketingContent.zh;
   const locale = language === "en" ? "en" : "zh";
@@ -99,7 +101,7 @@ export default function MarketingBreadcrumbs({
       }
     }
 
-    const trail: Crumb[] = [{ label: HOME_LABEL[locale], href: "/" }];
+    const trail: Crumb[] = [{ label: HOME_LABEL[locale], href: home }];
     let consumed = "";
 
     if (matched) {
@@ -119,7 +121,7 @@ export default function MarketingBreadcrumbs({
     const last = trail[trail.length - 1];
     if (last) delete last.href;
     return trail.length > 1 ? trail : [];
-  }, [content, locale, pathname]);
+  }, [content, home, locale, pathname]);
 
   // 首页只留站点图标；子页将层级导航放在主导航下方单独呈现。
   if (hideOnHome && crumbs.length === 0) return null;
@@ -127,7 +129,7 @@ export default function MarketingBreadcrumbs({
   if (homeOnly || crumbs.length === 0) {
     return (
       <BoundaryLink
-        href="/"
+        href={home}
         className="xds-logo xds-mnav-lockup"
         aria-label={HOME_LABEL[locale]}
       >

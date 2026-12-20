@@ -1,5 +1,6 @@
+// @vitest-environment-options {"url":"https://xconnect.svc.plus/products/xconnect"}
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import xconnectContent from "@/data/content/xconnect.json";
@@ -43,28 +44,43 @@ describe("XConnectProductView", () => {
   it("merges plan and subscription CTAs into User Center on mobile without /prices links", () => {
     mockUseXConnectMobile.mockReturnValue(true);
 
-    render(<XConnectProductView content={xconnectContent as XConnectContent} />);
+    render(
+      <XConnectProductView content={xconnectContent as XConnectContent} />,
+    );
 
     expect(screen.queryByText("查看套餐")).not.toBeInTheDocument();
     expect(screen.queryByText("我的订阅")).not.toBeInTheDocument();
     expect(screen.queryByText("查看价格")).not.toBeInTheDocument();
 
-    const accountCenterLink = screen.getByRole("link", { name: "用户中心" });
+    const accountCenterLink = within(
+      document.querySelector("section")!,
+    ).getByRole("link", { name: "用户中心" });
     expect(accountCenterLink).toHaveAttribute(
       "href",
-      "https://xconnect.svc.plus/panel",
+      "https://console.svc.plus/panel",
     );
   });
 
   it("keeps desktop hero and pricing link when not in mobile view", () => {
     mockUseXConnectMobile.mockReturnValue(false);
 
-    render(<XConnectProductView content={xconnectContent as XConnectContent} />);
+    render(
+      <XConnectProductView content={xconnectContent as XConnectContent} />,
+    );
 
     expect(screen.getByRole("link", { name: "查看价格" })).toHaveAttribute(
       "href",
       "/prices",
     );
-    expect(screen.queryByRole("link", { name: "用户中心" })).not.toBeInTheDocument();
+    const header = document.querySelector("header")!;
+    for (const path of ["login", "register"]) {
+      expect(
+        header.querySelector(`a[href="https://console.svc.plus/${path}"]`),
+      ).toBeInTheDocument();
+    }
+    expect(screen.getByRole("link", { name: "用户中心" })).toHaveAttribute(
+      "href",
+      "https://console.svc.plus/panel",
+    );
   });
 });

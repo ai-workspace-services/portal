@@ -1,6 +1,5 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import Image from "next/image";
 import {
   Activity,
@@ -12,6 +11,7 @@ import {
   Network,
   UserRound,
 } from "lucide-react";
+import { usePublicNavigation } from "@/lib/use-public-navigation";
 import BoundaryLink from "@/components/common/BoundaryLink";
 import Footer from "@/components/Footer";
 import LanguageToggle from "@/components/LanguageToggle";
@@ -25,8 +25,6 @@ import type { ReferralContent } from "@/lib/referral-content";
 import { XCONNECT_HOST, XCONNECT_ORIGIN } from "@/lib/xconnect-site";
 import { useUserStore } from "@/lib/userStore";
 import { useXConnectMobile } from "@/lib/use-xconnect-mobile";
-
-const subscribeHost = () => () => {};
 
 const serviceImages: Record<string, string> = {
   ChatGPT: "openai.svg",
@@ -43,14 +41,15 @@ export default function XConnectProductView({
   content: XConnectContent;
   referralContent?: ReferralContent;
 }) {
+  const { host, consoleOrigin } = usePublicNavigation();
   const { language } = useLanguage();
   const c = content[language];
   const mobile = useXConnectMobile();
-  const isXConnectSite = useSyncExternalStore(
-    subscribeHost,
-    () => window.location.hostname === XCONNECT_HOST,
-    () => false,
-  );
+  const isXConnectSite = host === XCONNECT_HOST;
+  const accountHref = (href: string) =>
+    consoleOrigin && ["/login", "/register", "/panel"].includes(href)
+      ? consoleOrigin + href
+      : href;
   const user = useUserStore((state) => state.user);
   return (
     <div className={`xds ${styles.page} ${mobile ? styles.productMobile : ""}`}>
@@ -69,7 +68,7 @@ export default function XConnectProductView({
         </BoundaryLink>
         <nav aria-label={c.navigation.label} className={styles.nav}>
           {c.navigation.links.map((link) => (
-            <BoundaryLink key={link.href} href={link.href}>
+            <BoundaryLink key={link.href} href={accountHref(link.href)}>
               {link.label}
             </BoundaryLink>
           ))}
@@ -77,18 +76,26 @@ export default function XConnectProductView({
         <div className={styles.headerActions}>
           <LanguageToggle size="md" />
           {isXConnectSite && user ? (
-            <BoundaryLink href="/panel" className={styles.primary}>
+            <BoundaryLink
+              href={accountHref("/panel")}
+              className={styles.primary}
+            >
               {language === "zh" ? "用户中心" : "My account"}
             </BoundaryLink>
           ) : (
             <>
               {isXConnectSite && (
-                <BoundaryLink href="/login" className={styles.signIn}>
+                <BoundaryLink
+                  href={accountHref("/login")}
+                  className={styles.signIn}
+                >
                   {c.wizard.steps[2].title}
                 </BoundaryLink>
               )}
               <BoundaryLink
-                href={isXConnectSite ? "/register" : c.navigation.cta.href}
+                href={accountHref(
+                  isXConnectSite ? "/register" : c.navigation.cta.href,
+                )}
                 className={styles.primary}
               >
                 {c.navigation.cta.label}
@@ -113,7 +120,7 @@ export default function XConnectProductView({
                 </a>
                 <a
                   className={styles.secondary}
-                  href={`${XCONNECT_ORIGIN}/panel`}
+                  href={`${consoleOrigin ?? XCONNECT_ORIGIN}/panel`}
                 >
                   {language === "zh" ? "用户中心" : "My account"}
                   <ArrowRight size={16} aria-hidden />
@@ -121,7 +128,10 @@ export default function XConnectProductView({
               </>
             ) : (
               <>
-                <BoundaryLink className={styles.primary} href={c.hero.cta.href}>
+                <BoundaryLink
+                  className={styles.primary}
+                  href={accountHref(c.hero.cta.href)}
+                >
                   {c.hero.cta.label}
                   <ArrowRight size={18} aria-hidden />
                 </BoundaryLink>
@@ -183,7 +193,10 @@ export default function XConnectProductView({
               const Icon = stepIcons[index];
               return (
                 <li key={step.step}>
-                  <BoundaryLink href={step.link} className={styles.stepLink}>
+                  <BoundaryLink
+                    href={accountHref(step.link)}
+                    className={styles.stepLink}
+                  >
                     <span className={styles.stepNumber}>
                       {String(step.step).padStart(2, "0")}
                     </span>
@@ -244,7 +257,7 @@ export default function XConnectProductView({
             <h2 id="guide-title">{c.guide.title}</h2>
             <p>{c.guide.description}</p>
             <BoundaryLink
-              href={c.guide.cta.href}
+              href={accountHref(c.guide.cta.href)}
               className={styles.secondary}
               target="_blank"
               rel="noopener noreferrer"

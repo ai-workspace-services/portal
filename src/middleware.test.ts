@@ -3,7 +3,10 @@
 import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 
-import { GET as agentMarkdownGet, HEAD as agentMarkdownHead } from "./app/agent-markdown/route";
+import {
+  GET as agentMarkdownGet,
+  HEAD as agentMarkdownHead,
+} from "./app/agent-markdown/route";
 import {
   buildAgentDiscoveryLinkHeader,
   buildPublicMarkdownDocument,
@@ -33,13 +36,9 @@ function expectPublicPassThroughWithDiscovery(
 describe("middleware public route policy", () => {
   it("keeps the campaign public but requires a session for referral records", () => {
     expect(
-      middleware(
-        new NextRequest(`${CONSOLE_ORIGIN}/referral?code=AB12CD34`),
-      ),
+      middleware(new NextRequest(`${CONSOLE_ORIGIN}/referral?code=AB12CD34`)),
     ).toBeUndefined();
-    const response = middleware(
-      new NextRequest(`${CONSOLE_ORIGIN}/referrals`),
-    );
+    const response = middleware(new NextRequest(`${CONSOLE_ORIGIN}/referrals`));
     expect(response?.headers.get("location")).toContain(
       "/login?redirect=%2Freferrals",
     );
@@ -54,7 +53,7 @@ describe("middleware public route policy", () => {
   });
 
   it("keeps homepage public and attaches agent discovery headers", () => {
-    const response = middleware(new NextRequest(`${CONSOLE_ORIGIN}/`));
+    const response = middleware(new NextRequest(`${BRAND_ORIGIN}/`));
 
     expectPublicPassThroughWithDiscovery(response);
   });
@@ -165,9 +164,7 @@ it("redirects /ai-workspace and /xworkmate to login when no session cookie exist
   const conversation = middleware(
     new NextRequest(`${CONSOLE_ORIGIN}/ai-workspace/conversation/abc`),
   );
-  const xworkmate = middleware(
-    new NextRequest(`${CONSOLE_ORIGIN}/xworkmate`),
-  );
+  const xworkmate = middleware(new NextRequest(`${CONSOLE_ORIGIN}/xworkmate`));
 
   expect(workspace?.status).toBe(307);
   expect(workspace?.headers.get("location")).toContain(
@@ -213,18 +210,80 @@ it("serves the XConnect product landing at its host root with discovery headers"
   expect(response?.headers.get("link")).toContain('rel="api-catalog"');
 });
 
-it("keeps XConnect login and its return path on the product host", () => {
-  const response = middleware(
-    new NextRequest(
-      `${XCONNECT_ORIGIN}/panel/subscription?view=records`,
+describe.each(["GET", "HEAD"])("%s public entry", (method) => {
+  it.each([
+    [SVC_PLUS_ORIGIN + "/", BRAND_ORIGIN + "/"],
+    [CONSOLE_ORIGIN + "/", CONSOLE_ORIGIN + "/panel"],
+    ...[BRAND_ORIGIN, XCONNECT_ORIGIN].flatMap((origin) =>
+      ["/login", "/register", "/panel", "/panel/subscription"].map((path) => [
+        origin + path,
+        CONSOLE_ORIGIN + path,
+      ]),
     ),
-  );
-  const target = new URL(response!.headers.get("location")!);
-  expect(target.origin).toBe(XCONNECT_ORIGIN);
-  expect(target.pathname).toBe("/login");
-  expect(target.searchParams.get("redirect")).toBe(
-    "/panel/subscription?view=records",
-  );
+  ])("redirects %s with campaign data only", (from, to) => {
+    const response = middleware(
+      new NextRequest(
+        from +
+          "?token=secret&utm_source=product&code=abc&next=//evil.test&redirect=https://evil.test",
+        { method },
+      ),
+    );
+    expect(response?.status).toBe(307);
+    expect(response?.headers.get("cache-control")).toContain("no-store");
+    expect(response?.headers.get("location")).toBe(to + "?utm_source=product");
+  });
+});
+
+it.each(["POST", "PUT", "DELETE", "OPTIONS", "PATCH"])(
+  "keeps %s off cross-host redirects",
+  (method) => {
+    for (const url of [
+      SVC_PLUS_ORIGIN + "/",
+      CONSOLE_ORIGIN + "/",
+      BRAND_ORIGIN + "/login",
+      XCONNECT_ORIGIN + "/register",
+      BRAND_ORIGIN + "/panel",
+    ]) {
+      const location = middleware(
+        new NextRequest(url, { method }),
+      )?.headers.get("location");
+      if (location) expect(new URL(location).origin).toBe(new URL(url).origin);
+    }
+  },
+);
+
+it.each([
+  "/api/login",
+  "/payment/callback",
+  "/panel/payment/callback",
+  "/login/callback",
+  "/panelish",
+  "/.well-known/api-catalog",
+  "/robots.txt",
+  "/docs",
+])("keeps %s on its own host", (path) => {
+  for (const origin of [
+    SVC_PLUS_ORIGIN,
+    BRAND_ORIGIN,
+    XCONNECT_ORIGIN,
+    CONSOLE_ORIGIN,
+  ]) {
+    const location = middleware(new NextRequest(origin + path))?.headers.get(
+      "location",
+    );
+    if (location) expect(new URL(location).origin).toBe(origin);
+  }
+});
+
+it("respects the SIT forwarded host", () => {
+  for (const path of ["/", "/login", "/register"]) {
+    const response = middleware(
+      new NextRequest(BRAND_ORIGIN + path, {
+        headers: { "x-forwarded-host": "portal-sit.onwalk.net" },
+      }),
+    );
+    expect(response?.headers.get("location")).toBeNull();
+  }
 });
 
 describe("agent markdown negotiation and Link headers", () => {
@@ -342,7 +401,7 @@ describe("agent markdown negotiation and Link headers", () => {
   });
 
   it("attaches RFC 8288 Link and Vary: Accept headers on browser HTML requests", () => {
-    const request = new NextRequest(`${SVC_PLUS_ORIGIN}/`, {
+    const request = new NextRequest(`${SVC_PLUS_ORIGIN}/docs`, {
       headers: {
         accept:
           "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -355,9 +414,7 @@ describe("agent markdown negotiation and Link headers", () => {
     expect(response?.headers.get("vary")).toContain("Accept");
     const link = response?.headers.get("link") ?? "";
     expect(link).toContain('</.well-known/api-catalog>; rel="api-catalog"');
-    expect(link).toContain(
-      '</llms.txt>; rel="describedby"; type="text/plain"',
-    );
+    expect(link).toContain('</llms.txt>; rel="describedby"; type="text/plain"');
     expect(link).toContain(
       '</auth.md>; rel="authenticate"; type="text/markdown"',
     );
@@ -465,5 +522,59 @@ describe("/agent-markdown route handler", () => {
     );
     expect(genericDoc).toContain(`${SVC_PLUS_ORIGIN}/docs/getting-started`);
     expect(genericDoc).toContain(`${SVC_PLUS_ORIGIN}/auth.md`);
+  });
+});
+
+describe("public account intent", () => {
+  function destination(path: string) {
+    const response = middleware(new NextRequest(XCONNECT_ORIGIN + path));
+    return new URL(response!.headers.get("location")!);
+  }
+
+  it("filters trailing slash auth entries", () => {
+    expect(destination("/login/?token=secret&next=/panel").href).toBe(
+      CONSOLE_ORIGIN + "/login?redirect=%2Fpanel",
+    );
+  });
+
+  it("keeps local return intent without nested credentials", () => {
+    const query = new URLSearchParams({
+      redirect:
+        "/panel/subscription?view=records&token=private&next=https://evil.test#secret",
+      intent: "upgrade",
+      ref: "ab12cd34",
+    });
+    const target = destination("/login?" + query);
+    expect(Object.fromEntries(target.searchParams)).toEqual({
+      redirect: "/panel/subscription?view=records",
+      intent: "upgrade",
+      ref: "AB12CD34",
+    });
+  });
+
+  it.each(["ref", "code"])("normalizes registration %s", (key) => {
+    const target = destination(
+      "/register?returnTo=/register/complete&" + key + "=ab12cd34",
+    );
+    expect(Object.fromEntries(target.searchParams)).toEqual({
+      returnTo: "/register/complete",
+      ref: "AB12CD34",
+    });
+  });
+
+  it.each([
+    "//evil.test",
+    "https://evil.test",
+    "/\\evil.test",
+    "/%2fevil.test",
+    "/..//evil.test",
+  ])("drops unsafe return %s", (value) => {
+    expect(
+      destination(
+        "/login?redirect=" +
+          encodeURIComponent(value) +
+          "&ref=bad&code=ABCDEFGH",
+      ).search,
+    ).toBe("");
   });
 });
