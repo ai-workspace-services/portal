@@ -10,6 +10,7 @@
  * 避免 .xds 的 :where() 基线重置反噬到页面正文里的 Tailwind 排版。
  */
 
+import { usePublicNavigation } from "@/lib/use-public-navigation";
 import BoundaryLink from "@/components/common/BoundaryLink";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, LogOut, Menu, Star, X } from "lucide-react";
@@ -86,6 +87,7 @@ function NavLink({
 }
 
 export default function MarketingNav() {
+  const { consoleOrigin } = usePublicNavigation();
   const { language } = useLanguage();
   const baseContent = homeMarketingContent[language] ?? homeMarketingContent.zh;
   const content = baseContent;
@@ -161,7 +163,7 @@ export default function MarketingNav() {
       (activeConsole === "admin" || activeConsole === "operator")
       ? "/panel/management"
       : "/panel"
-    : "https://svc.plus/login?next=%2Fpanel";
+    : "/login";
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -355,7 +357,7 @@ export default function MarketingNav() {
               </div>
 
               <BoundaryLink
-                href={consoleHref}
+                href={(consoleOrigin ?? "") + consoleHref}
                 className="xds-btn xds-btn-primary"
               >
                 {content.nav.enterConsole}
@@ -363,9 +365,20 @@ export default function MarketingNav() {
             </>
           ) : (
             <>
-              <BoundaryLink href="/login" className="xds-btn xds-btn-ghost">
+              <BoundaryLink
+                href={(consoleOrigin ?? "") + "/login"}
+                className="xds-btn xds-btn-ghost"
+              >
                 {content.nav.login}
               </BoundaryLink>
+              {consoleOrigin && (
+                <BoundaryLink
+                  href={consoleOrigin + "/register"}
+                  className="xds-btn xds-btn-ghost"
+                >
+                  {language === "zh" ? "注册" : "Register"}
+                </BoundaryLink>
+              )}
               <BoundaryLink
                 href={downloadCta.href}
                 className="xds-btn xds-btn-primary xds-mnav-download"
@@ -446,7 +459,7 @@ export default function MarketingNav() {
                     {content.nav.logout}
                   </button>
                   <BoundaryLink
-                    href={consoleHref}
+                    href={(consoleOrigin ?? "") + consoleHref}
                     className="xds-btn xds-btn-primary xds-btn-sm"
                     onClick={() => setMobileOpen(false)}
                   >
@@ -456,12 +469,20 @@ export default function MarketingNav() {
               ) : (
                 <>
                   <BoundaryLink
-                    href="/login"
+                    href={(consoleOrigin ?? "") + "/login"}
                     className="xds-btn xds-btn-secondary xds-btn-sm"
                     onClick={() => setMobileOpen(false)}
                   >
                     {content.nav.login}
                   </BoundaryLink>
+                  {consoleOrigin && (
+                    <BoundaryLink
+                      href={consoleOrigin + "/register"}
+                      className="xds-btn xds-btn-ghost"
+                    >
+                      {language === "zh" ? "注册" : "Register"}
+                    </BoundaryLink>
+                  )}
                   <BoundaryLink
                     href={downloadCta.href}
                     className="xds-btn xds-btn-primary xds-btn-sm xds-mnav-download"
