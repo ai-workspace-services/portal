@@ -19,7 +19,7 @@ if not all(re.fullmatch(r'[0-9a-f]{40}', value) for value in (sha, content_sha))
 if not re.fullmatch(r'sha256:[0-9a-f]{64}', digest):
     raise SystemExit('Missing image digest from build metadata')
 image_repository = image_ref.rsplit(':', 1)[0]
-if image_repository != 'ghcr.io/ai-workspace-services/console' or repository != 'ai-workspace-services/portal':
+if image_repository != 'ghcr.io/shipyard-kit/console' or repository != 'shipyard-kit/portal':
     raise SystemExit('Unexpected image or source repository')
 if environment not in ('sit', 'uat', 'prod'):
     raise SystemExit('Invalid build environment')
