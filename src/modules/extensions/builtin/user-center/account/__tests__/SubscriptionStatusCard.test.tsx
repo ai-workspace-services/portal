@@ -221,6 +221,78 @@ describe("SubscriptionStatusCard", () => {
     expect(screen.getByText("已暂停 · 原因未知")).toBeInTheDocument();
     expect(screen.queryByText("正常")).toBeNull();
   });
+
+  it("shows Apple App Store managed badge and hides Stripe resume action", () => {
+    const onResume = vi.fn();
+    render(
+      <SubscriptionStatusCard
+        zh
+        records={[
+          {
+            id: "sub-apple-1",
+            provider: "apple",
+            kind: "subscription",
+            externalId: "orig_tx_123",
+            status: "canceling",
+            meta: { expiresAt: "2030-05-01T00:00:00.000Z" },
+          },
+        ]}
+        usageSummary={{
+          accountUuid: "account-apple",
+          totalBytes: 1 * 1024 ** 3,
+          usedBytes: 1 * 1024 ** 3,
+          usagePercent: 5,
+          planAssignmentStatus: "assigned",
+          currentPlan: {
+            planId: "PLUS-20GB",
+            displayName: "Plus 20GB",
+            packageName: "plus",
+            maxTrafficBytes: 20 * 1024 ** 3,
+            unlimited: false,
+            assigned: true,
+            source: "account_entitlement",
+          },
+        }}
+        onResume={onResume}
+        mfaReady
+      />,
+    );
+
+    expect(
+      screen.getAllByText("由 Apple App Store 订阅与管理").length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(
+      screen.getByText(/iPhone「设置 → Apple 账户 → 订阅」/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "重启开启订阅" })).toBeNull();
+    expect(onResume).not.toHaveBeenCalled();
+  });
+
+  it("shows Google Play managed badge and hint in English", () => {
+    render(
+      <SubscriptionStatusCard
+        zh={false}
+        records={[
+          {
+            id: "sub-gp-1",
+            provider: "google_play",
+            kind: "subscription",
+            externalId: "gpa.1234",
+            status: "active",
+            meta: { expiresAt: "2030-05-01T00:00:00.000Z" },
+          },
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getAllByText("Managed via Google Play").length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(
+      screen.getByText(/Google Play Store → Profile → Payments & subscriptions/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Resume subscription" })).toBeNull();
+  });
 });
 
 it("distinguishes expired subscriptions from quota and operator pauses", () => {

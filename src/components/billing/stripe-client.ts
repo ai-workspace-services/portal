@@ -132,6 +132,37 @@ function buildLoginUrl(): string {
   return `/login?redirect=${encodeURIComponent(redirect)}`;
 }
 
+export class StripeClientError extends Error {
+  readonly code?: string;
+  readonly status?: number;
+
+  constructor(message: string, options?: { code?: string; status?: number }) {
+    super(message);
+    this.name = "StripeClientError";
+    this.code = options?.code;
+    this.status = options?.status;
+  }
+}
+
+export function isEmailNotVerifiedError(error: unknown): boolean {
+  if (
+    error instanceof StripeClientError &&
+    error.code === "email_not_verified"
+  ) {
+    return true;
+  }
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "email_not_verified"
+  ) {
+    return true;
+  }
+  const msg = error instanceof Error ? error.message : String(error ?? "");
+  return msg.includes("email_not_verified") || /verify your email/i.test(msg);
+}
+
 async function postJson<TResponse>(
   url: string,
   payload: Record<string, unknown>,
@@ -156,7 +187,10 @@ async function postJson<TResponse>(
     message?: string;
   };
   if (!response.ok) {
-    throw new Error(data.message || data.error || "request_failed");
+    throw new StripeClientError(
+      data.message || data.error || "request_failed",
+      { code: data.error, status: response.status },
+    );
   }
   return data;
 }

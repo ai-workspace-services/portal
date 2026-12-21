@@ -22,7 +22,7 @@ import OAuthEmailBinding, {
 } from "@/components/auth/OAuthEmailBinding";
 import BoundaryLink from "@/components/common/BoundaryLink";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Github } from "@/components/icons/brand";
+import { Apple, Github } from "@/components/icons/brand";
 
 import {
   AUTH_CHECKBOX_CLASS,
@@ -101,6 +101,7 @@ export default function LoginContent({
 
   const githubAuthUrl = buildOAuthHref("github", redirectParam, referralCode);
   const googleAuthUrl = buildOAuthHref("google", redirectParam, referralCode);
+  const appleAuthUrl = buildOAuthHref("apple", redirectParam, referralCode);
   const [binding, setBinding] = useState<OAuthEmailBindingInfo | null>(null);
   const startedExchange = useRef<string | null>(null);
   const exchangeCode = searchParams.get("exchange_code");
@@ -237,6 +238,7 @@ export default function LoginContent({
       user_not_found: alerts.userNotFound ?? alerts.genericError,
       credentials_in_query: alerts.genericError,
       invalid_request: alerts.genericError,
+      oauth_cancelled: alerts.oauthCancelled,
       oauth_unavailable: pageCopy.serviceUnavailable ?? alerts.genericError,
       // Codes a route guard forwards after the session resolved to no user.
       // These arrive with working credentials, so the invalid-credentials
@@ -475,8 +477,22 @@ export default function LoginContent({
         icon: <div className="h-5 w-5 flex items-center justify-center">G</div>, // Replace with proper icon later if available
         disabled: socialButtonsDisabled,
       },
+      {
+        label: t.social.apple,
+        href: appleAuthUrl,
+        icon: <Apple className="h-5 w-5" aria-hidden />,
+        disabled: socialButtonsDisabled,
+        fullWidth: true,
+      },
     ];
-  }, [githubAuthUrl, googleAuthUrl, socialButtonsDisabled, t.social.github]);
+  }, [
+    appleAuthUrl,
+    githubAuthUrl,
+    googleAuthUrl,
+    socialButtonsDisabled,
+    t.social.apple,
+    t.social.github,
+  ]);
 
   const formContent = useMemo(() => {
     if (children) {
@@ -639,6 +655,7 @@ export default function LoginContent({
       alert={alert}
       socialHeading={t.social.title}
       socialButtons={fromXConnectApp ? [] : socialButtons}
+      socialNotice={fromXConnectApp ? undefined : t.social.appleGlobalNotice}
       xconnectAppFlow={fromXConnectApp}
       authDestination={redirectParam}
       referralCode={referralCode}

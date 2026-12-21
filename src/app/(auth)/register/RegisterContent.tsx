@@ -1,7 +1,7 @@
 "use client";
 
 import BoundaryLink from "@/components/common/BoundaryLink";
-import { Github } from "@/components/icons/brand";
+import { Apple, Github } from "@/components/icons/brand";
 import {
   ChangeEvent,
   ClipboardEvent,
@@ -16,6 +16,7 @@ import {
 } from "react";
 import {
   buildAuthHref,
+  buildOAuthHref,
   safeAuthDestination,
   XCONNECT_APP_REGISTRATION_COMPLETE,
 } from "@/lib/auth-navigation";
@@ -107,6 +108,7 @@ export default function RegisterContent({
   const isSocialAuthVisible = false;
   const githubAuthUrl = `${accountServiceBaseUrl}/api/auth/oauth/login/github`;
   const googleAuthUrl = `${accountServiceBaseUrl}/api/auth/oauth/login/google`;
+  const appleAuthUrl = buildOAuthHref("apple", returnTo, referralCode);
 
   const socialButtons = useMemo<AuthLayoutSocialButton[]>(() => {
     if (!isSocialAuthVisible) {
@@ -124,8 +126,21 @@ export default function RegisterContent({
         href: googleAuthUrl,
         icon: <div className="h-5 w-5 flex items-center justify-center">G</div>,
       },
+      {
+        label: t.social.apple,
+        href: appleAuthUrl,
+        icon: <Apple className="h-5 w-5" aria-hidden />,
+        fullWidth: true,
+      },
     ];
-  }, [githubAuthUrl, googleAuthUrl, isSocialAuthVisible, t.social.github]);
+  }, [
+    appleAuthUrl,
+    githubAuthUrl,
+    googleAuthUrl,
+    isSocialAuthVisible,
+    t.social.apple,
+    t.social.github,
+  ]);
 
   useEffect(() => {
     const sensitiveKeys = ["username", "password", "confirmPassword", "email"];
@@ -185,6 +200,7 @@ export default function RegisterContent({
       password_too_short: alerts.weakPassword,
       invalid_name: alerts.invalidName ?? alerts.genericError,
       name_required: alerts.invalidName ?? alerts.genericError,
+      oauth_cancelled: translations[language].auth.login.alerts.oauthCancelled,
       credentials_in_query: alerts.genericError,
     };
     const message = errorMap[normalizedError] ?? alerts.genericError;
@@ -690,6 +706,7 @@ export default function RegisterContent({
       alert={alert}
       socialHeading={t.social.title}
       socialButtons={socialButtons}
+      socialNotice={fromXConnectApp ? undefined : t.social.appleGlobalNotice}
       xconnectAppFlow={fromXConnectApp}
       authDestination={returnTo}
       referralCode={referralCode}

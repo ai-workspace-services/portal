@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET, POST } from "./route";
+import { startBrowserOAuth } from "@/server/account/browserOAuth";
 
 vi.mock("@/server/serviceConfig", () => ({
   getAccountServiceApiBaseUrl: () => "http://accounts.internal/api/auth",
@@ -35,6 +36,7 @@ describe("OAuth on the Portal auth boundary", () => {
   it.each([
     ["google", "accounts.google.com"],
     ["github", "github.com"],
+    ["apple", "appleid.apple.com"],
   ])(
     "starts %s with the public origin, invitation and return target",
     async (provider, host) => {
@@ -145,6 +147,45 @@ describe("OAuth on the Portal auth boundary", () => {
       ),
     );
     expect(response.status).toBe(403);
+    expect(fetching).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "https://appleid.apple.com.attacker.test/auth/authorize?state=test",
+    "https://evil.example.test/auth/authorize?state=test",
+    "http://appleid.apple.com/auth/authorize?state=test",
+    "https://user:pass@appleid.apple.com/auth/authorize?state=test",
+  ])("rejects spoofed Apple authorization host %s", async (location) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(null, {
+          status: 307,
+          headers: { location },
+        }),
+      ),
+    );
+    const response = await startBrowserOAuth(
+      new NextRequest(`${nextURL}?provider=apple`, {
+        headers: { "X-Forwarded-Host": "console.svc.plus" },
+      }),
+      "apple",
+    );
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "oauth_unavailable" });
+    expect(response.cookies.has("xc_oauth_browser")).toBe(false);
+  });
+
+  it("rejects unknown OAuth providers", async () => {
+    const fetching = vi.fn();
+    vi.stubGlobal("fetch", fetching);
+    const response = await startBrowserOAuth(
+      new NextRequest(`${nextURL}?provider=unknown`, {
+        headers: { "X-Forwarded-Host": "console.svc.plus" },
+      }),
+      "unknown",
+    );
+    expect(response.status).toBe(404);
     expect(fetching).not.toHaveBeenCalled();
   });
 });

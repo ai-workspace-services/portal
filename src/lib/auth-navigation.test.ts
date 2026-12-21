@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildAuthHref, safeAuthDestination } from "./auth-navigation";
+import {
+  buildAuthHref,
+  buildOAuthHref,
+  safeAuthDestination,
+} from "./auth-navigation";
 import { toConsoleHref } from "./consoleNavigation";
 
 describe("referral authentication navigation", () => {
@@ -47,5 +51,14 @@ describe("referral authentication navigation", () => {
     expect(buildAuthHref("/login", target)).toBe(
       "/login?redirect=%2Fregister%2Fcomplete",
     );
+  });
+
+  it("builds OAuth hrefs for apple with safe destination and referral code", () => {
+    const href = buildOAuthHref("apple", "/panel/subscription", "ab12cd34");
+    const parsed = new URL(href, "https://console.svc.plus");
+    expect(parsed.pathname).toBe("/api/auth/token/exchange");
+    expect(parsed.searchParams.get("provider")).toBe("apple");
+    expect(parsed.searchParams.get("return_to")).toBe("/panel/subscription");
+    expect(parsed.searchParams.get("ref")).toBe("AB12CD34");
   });
 });

@@ -34,6 +34,7 @@ import {
 
 import {
   getRefundReview,
+  isEmailNotVerifiedError,
   openStripePortal,
   requestRefundReview,
 } from "@components/billing/stripe-client";
@@ -60,6 +61,11 @@ import {
 import RenewalPlanChange from "../account/RenewalPlanChange";
 import BillingOptionsPanel from "../account/BillingOptionsPanel";
 import SubscriptionStatusCard, {
+  getStoreSubscriptionProvider,
+  isActiveSubscriptionRecord,
+  storeProviderLabel,
+  storeProviderManageHint,
+  storeProviderShortLabel,
   subscriptionExpired,
 } from "../account/SubscriptionStatusCard";
 import { isAccountNodeCacheKey } from "../lib/agent-nodes-key";
@@ -236,7 +242,7 @@ export default function UserCenterSubscriptionRoute() {
     () =>
       records.find(
         (record) =>
-          record.provider === "stripe" &&
+          record.provider?.toLowerCase() === "stripe" &&
           (record.kind ?? "subscription") === "subscription" &&
           ["active", "trialing"].includes(record.status.toLowerCase()),
       ),
@@ -246,7 +252,7 @@ export default function UserCenterSubscriptionRoute() {
     () =>
       records.find(
         (record) =>
-          record.provider === "stripe" &&
+          record.provider?.toLowerCase() === "stripe" &&
           (record.kind ?? "subscription") === "subscription" &&
           record.status.toLowerCase() === "canceling",
       ),
@@ -256,10 +262,27 @@ export default function UserCenterSubscriptionRoute() {
     () =>
       records.filter(
         (record) =>
-          record.provider === "stripe" &&
+          record.provider?.toLowerCase() === "stripe" &&
           (record.kind ?? "subscription") === "subscription" &&
           ["active", "canceling"].includes(record.status.toLowerCase()),
       ),
+    [records],
+  );
+  const activeStoreRecord = useMemo(
+    () =>
+      records.find(
+        (record) =>
+          getStoreSubscriptionProvider(record.provider) !== null &&
+          (record.kind ?? "subscription") === "subscription" &&
+          isActiveSubscriptionRecord(record),
+      ),
+    [records],
+  );
+  const activeStoreProvider = getStoreSubscriptionProvider(
+    activeStoreRecord?.provider,
+  );
+  const hasStripeRecords = useMemo(
+    () => records.some((record) => record.provider?.toLowerCase() === "stripe"),
     [records],
   );
   const hasLiveStripeSubscription = Boolean(
@@ -280,7 +303,13 @@ export default function UserCenterSubscriptionRoute() {
         });
         if (!response.ok) {
           const payload = await response.json().catch(() => ({}));
-          setError((payload?.message as string) || copy.cancelError);
+          setError(
+            payload?.error === "email_not_verified"
+              ? zh
+                ? "请先完成邮箱验证后再发起支付或订阅"
+                : "Please verify your email address before purchasing or managing a subscription"
+              : (payload?.message as string) || copy.cancelError,
+          );
           return;
         }
         await revalidateSubscriptionViews();
@@ -336,6 +365,14 @@ export default function UserCenterSubscriptionRoute() {
             );
             return;
           }
+          if (payload?.error === "email_not_verified") {
+            setError(
+              zh
+                ? "请先完成邮箱验证后再发起支付或订阅"
+                : "Please verify your email address before purchasing or managing a subscription",
+            );
+            return;
+          }
           setError(
             (payload?.message as string) ||
               (zh
@@ -371,11 +408,17 @@ export default function UserCenterSubscriptionRoute() {
       await openStripePortal({ returnPath: "/panel/subscription" });
     } catch (err) {
       console.warn("Failed to open Stripe portal", err);
-      setError(copy.portalError);
+      setError(
+        isEmailNotVerifiedError(err)
+          ? zh
+            ? "请先完成邮箱验证后再发起支付或订阅"
+            : "Please verify your email address before purchasing or managing a subscription"
+          : copy.portalError,
+      );
     } finally {
       setPortalLoading(false);
     }
-  }, [copy.portalError]);
+  }, [copy.portalError, zh]);
 
   const handleRefundRequest = useCallback(async () => {
     if (eligibleRefundRecords.length !== 1) {
@@ -396,7 +439,16 @@ export default function UserCenterSubscriptionRoute() {
       setRefreshNonce((n) => n + 1);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
-      if (msg.includes("72-hour") || msg.includes("refund_window_expired")) {
+      if (isEmailNotVerifiedError(err)) {
+        setError(
+          zh
+            ? "请先完成邮箱验证后再发起支付或订阅"
+            : "Please verify your email address before purchasing or managing a subscription",
+        );
+      } else if (
+        msg.includes("72-hour") ||
+        msg.includes("refund_window_expired")
+      ) {
         setError(
           zh
             ? "首次订阅成功付款已超过 72 小时退款申请窗口，按退款规则暂不可申请退款。"
@@ -506,8 +558,8 @@ export default function UserCenterSubscriptionRoute() {
           </h1>
           <p className={mobile && !isReadOnlyRole ? "hidden" : "xds-page-sub"}>
             {zh
-              ? "套餐、用量、余额和账单分录均来自现有订阅与 accounts.svc.plus 接口。所有支付统一经 Stripe 结算。"
-              : "Plans, usage, balance and ledger all come from the existing subscription and accounts.svc.plus APIs. Payments settle through Stripe."}
+              ? "套餐、用量、余额和账单分录均来自现有订阅与 accounts.svc.plus 接口。网页端订阅经 Stripe 结算；App Store / Google Play 订阅由对应应用商店管理。"
+              : "Plans, usage, balance and ledger all come from the existing subscription and accounts.svc.plus APIs. Web subscriptions settle through Stripe; App Store / Google Play subscriptions are managed in their respective stores."}
           </p>
         </header>
 
@@ -741,6 +793,7 @@ export default function UserCenterSubscriptionRoute() {
                       ? usageSummary.currentPlan.planId
                       : undefined
                   }
+                  activeStoreProvider={activeStoreProvider}
                   cancelingExternalId={cancelingStripeRecord?.externalId}
                   cancelingExpiresAt={
                     typeof cancelingStripeRecord?.meta?.expiresAt === "string"
@@ -860,18 +913,24 @@ export default function UserCenterSubscriptionRoute() {
               title={zh ? "订阅记录" : "Subscription records"}
               description={
                 zh
-                  ? "Stripe 购买记录与订阅分录，状态由回调与 webhook 自动同步。"
-                  : "Stripe purchases and subscription entries, synced by callback and webhook."
+                  ? "购买记录与订阅分录，状态由回调、webhook 与应用商店通知同步。"
+                  : "Purchases and subscription entries, synced by callback, webhook, and store notifications."
               }
               actions={
-                <XdsButton
-                  size="sm"
-                  onClick={handleOpenPortal}
-                  disabled={portalLoading}
-                >
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  {portalLoading ? copy.openingBilling : copy.manageBilling}
-                </XdsButton>
+                records.length === 0 || hasStripeRecords ? (
+                  <XdsButton
+                    size="sm"
+                    onClick={handleOpenPortal}
+                    disabled={portalLoading}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    {portalLoading ? copy.openingBilling : copy.manageBilling}
+                  </XdsButton>
+                ) : activeStoreProvider ? (
+                  <XdsBadge tone="info">
+                    {storeProviderLabel(activeStoreProvider, zh)}
+                  </XdsBadge>
+                ) : undefined
               }
             />
 
@@ -914,8 +973,11 @@ export default function UserCenterSubscriptionRoute() {
                   </thead>
                   <tbody>
                     {records.map((record) => {
+                      const storeProvider = getStoreSubscriptionProvider(
+                        record.provider,
+                      );
                       const isStripeSubscription =
-                        record.provider === "stripe" &&
+                        record.provider?.toLowerCase() === "stripe" &&
                         (record.kind ?? "subscription") === "subscription";
                       const normalizedStatus = record.status.toLowerCase();
                       const canCancel =
@@ -934,11 +996,26 @@ export default function UserCenterSubscriptionRoute() {
                           "refunded",
                           "expired",
                         ].includes(normalizedStatus);
+                      const isActiveStoreRecord =
+                        storeProvider !== null &&
+                        isActiveSubscriptionRecord(record);
                       return (
                         <tr key={record.id}>
                           <td>
-                            <div style={{ fontWeight: 500 }}>
-                              {record.provider}
+                            <div
+                              className="flex flex-wrap items-center gap-1.5"
+                              style={{ fontWeight: 500 }}
+                            >
+                              <span>
+                                {storeProvider
+                                  ? storeProviderShortLabel(storeProvider)
+                                  : record.provider}
+                              </span>
+                              {storeProvider ? (
+                                <XdsBadge tone="info">
+                                  {zh ? "商店管理" : "Store"}
+                                </XdsBadge>
+                              ) : null}
                             </div>
                             <div className="xds-t-caption">
                               {record.kind ?? "subscription"}
@@ -1005,6 +1082,10 @@ export default function UserCenterSubscriptionRoute() {
                               >
                                 {zh ? "重新订阅" : "Resubscribe"}
                               </XdsButton>
+                            ) : isActiveStoreRecord ? (
+                              <XdsButton variant="ghost" size="sm" disabled>
+                                {zh ? "前往商店管理" : "Manage in store"}
+                              </XdsButton>
                             ) : (
                               <XdsButton variant="ghost" size="sm" disabled>
                                 {copy.historical}
@@ -1067,98 +1148,126 @@ export default function UserCenterSubscriptionRoute() {
               }
             />
             <XdsCardBody>
-              <div className="xds-sec-row">
-                <div style={{ maxWidth: "64ch" }}>
-                  <div className="xds-t-body-sm" style={{ fontWeight: 500 }}>
-                    {zh ? "申请退款" : "Request a refund"}
-                  </div>
-                  <p className="xds-t-caption" style={{ marginTop: 3 }}>
-                    {billingPolicy[zh ? "zh" : "en"].refundSummary}
-                  </p>
-                  {refundStatusText && (
-                    <p role="status" className="xds-t-caption">
-                      {refundStatusText}
+              {activeStoreProvider && !hasLiveStripeSubscription ? (
+                <div className="xds-sec-row">
+                  <div style={{ maxWidth: "64ch" }}>
+                    <div className="xds-t-body-sm" style={{ fontWeight: 500 }}>
+                      {storeProviderLabel(activeStoreProvider, zh)}
+                    </div>
+                    <p className="xds-t-caption" style={{ marginTop: 3 }}>
+                      {storeProviderManageHint(activeStoreProvider, zh)}
                     </p>
-                  )}
-                </div>
-                <XdsButton
-                  onClick={handleRefundRequest}
-                  disabled={
-                    !mfaReady ||
-                    refundSubmitting ||
-                    !refundReview ||
-                    refundReview.status !== "none" ||
-                    eligibleRefundRecords.length !== 1
-                  }
-                  style={{ flex: "none" }}
-                >
-                  {refundSubmitting
-                    ? zh
-                      ? "提交中…"
-                      : "Submitting…"
-                    : refundStatusText || (zh ? "申请退款" : "Request refund")}
-                </XdsButton>
-              </div>
-              <div className="xds-sec-row">
-                <div style={{ maxWidth: "64ch" }}>
-                  <div className="xds-t-body-sm" style={{ fontWeight: 500 }}>
-                    {cancelingStripeRecord
-                      ? zh
-                        ? "重启开启订阅"
-                        : "Resume subscription"
-                      : zh
-                        ? "取消订阅"
-                        : "Cancel subscription"}
                   </div>
-                  <p className="xds-t-caption" style={{ marginTop: 3 }}>
-                    {cancelingStripeRecord
-                      ? zh
-                        ? "当前订阅已安排在周期结束后取消。点击右侧按钮可立即恢复自动续费，不会重复扣费。"
-                        : "Your subscription is scheduled to cancel at period end. Resume automatic renewal now without being charged again."
-                      : zh
-                        ? "当前周期结束前服务保持可用，到期前可随时重启开启订阅；周期结束后进入暂停流量模式（控制台仍可正常登录），重新选择套餐即可开启流量。"
-                        : "Service stays available until the period ends and can be resumed anytime before expiry; afterward traffic pauses (console login stays active) until a paid subscription reactivates access."}
-                  </p>
+                  <XdsBadge tone="info">
+                    {storeProviderShortLabel(activeStoreProvider)}
+                  </XdsBadge>
                 </div>
-                {cancelingStripeRecord ? (
-                  <XdsButton
-                    variant="primary"
-                    onClick={() =>
-                      void handleResume(cancelingStripeRecord.externalId)
-                    }
-                    disabled={
-                      !mfaReady ||
-                      resumingId === cancelingStripeRecord.externalId
-                    }
-                    style={{ flex: "none" }}
-                  >
-                    {resumingId === cancelingStripeRecord.externalId
-                      ? zh
-                        ? "重启中…"
-                        : "Resuming…"
-                      : zh
-                        ? "重启开启订阅"
-                        : "Resume subscription"}
-                  </XdsButton>
-                ) : activeStripeRecord ? (
-                  <XdsButton
-                    variant="danger"
-                    onClick={() => setActiveTab("records")}
-                    disabled={!mfaReady}
-                    style={{ flex: "none" }}
-                  >
-                    {zh ? "去订阅记录取消" : "Cancel in records"}
-                  </XdsButton>
-                ) : (
-                  <XdsButton
-                    variant="secondary"
-                    onClick={() => setActiveTab("overview")}
-                    style={{ flex: "none" }}
-                  >
-                    {zh ? "重新开启订阅" : "Start a subscription"}
-                  </XdsButton>
-                )}
-              </div>
+              ) : (
+                <>
+                  {activeStoreProvider ? (
+                    <XdsAlert
+                      tone="warning"
+                      icon={<Info className="h-4 w-4" />}
+                      title={storeProviderLabel(activeStoreProvider, zh)}
+                      className="mb-4"
+                    >
+                      {storeProviderManageHint(activeStoreProvider, zh)}
+                    </XdsAlert>
+                  ) : null}
+                  <div className="xds-sec-row">
+                    <div style={{ maxWidth: "64ch" }}>
+                      <div className="xds-t-body-sm" style={{ fontWeight: 500 }}>
+                        {zh ? "申请退款" : "Request a refund"}
+                      </div>
+                      <p className="xds-t-caption" style={{ marginTop: 3 }}>
+                        {billingPolicy[zh ? "zh" : "en"].refundSummary}
+                      </p>
+                      {refundStatusText && (
+                        <p role="status" className="xds-t-caption">
+                          {refundStatusText}
+                        </p>
+                      )}
+                    </div>
+                    <XdsButton
+                      onClick={handleRefundRequest}
+                      disabled={
+                        !mfaReady ||
+                        refundSubmitting ||
+                        !refundReview ||
+                        refundReview.status !== "none" ||
+                        eligibleRefundRecords.length !== 1
+                      }
+                      style={{ flex: "none" }}
+                    >
+                      {refundSubmitting
+                        ? zh
+                          ? "提交中…"
+                          : "Submitting…"
+                        : refundStatusText || (zh ? "申请退款" : "Request refund")}
+                    </XdsButton>
+                  </div>
+                  <div className="xds-sec-row">
+                    <div style={{ maxWidth: "64ch" }}>
+                      <div className="xds-t-body-sm" style={{ fontWeight: 500 }}>
+                        {cancelingStripeRecord
+                          ? zh
+                            ? "重启开启订阅"
+                            : "Resume subscription"
+                          : zh
+                            ? "取消订阅"
+                            : "Cancel subscription"}
+                      </div>
+                      <p className="xds-t-caption" style={{ marginTop: 3 }}>
+                        {cancelingStripeRecord
+                          ? zh
+                            ? "当前订阅已安排在周期结束后取消。点击右侧按钮可立即恢复自动续费，不会重复扣费。"
+                            : "Your subscription is scheduled to cancel at period end. Resume automatic renewal now without being charged again."
+                          : zh
+                            ? "当前周期结束前服务保持可用，到期前可随时重启开启订阅；周期结束后进入暂停流量模式（控制台仍可正常登录），重新选择套餐即可开启流量。"
+                            : "Service stays available until the period ends and can be resumed anytime before expiry; afterward traffic pauses (console login stays active) until a paid subscription reactivates access."}
+                      </p>
+                    </div>
+                    {cancelingStripeRecord ? (
+                      <XdsButton
+                        variant="primary"
+                        onClick={() =>
+                          void handleResume(cancelingStripeRecord.externalId)
+                        }
+                        disabled={
+                          !mfaReady ||
+                          resumingId === cancelingStripeRecord.externalId
+                        }
+                        style={{ flex: "none" }}
+                      >
+                        {resumingId === cancelingStripeRecord.externalId
+                          ? zh
+                            ? "重启中…"
+                            : "Resuming…"
+                          : zh
+                            ? "重启开启订阅"
+                            : "Resume subscription"}
+                      </XdsButton>
+                    ) : activeStripeRecord ? (
+                      <XdsButton
+                        variant="danger"
+                        onClick={() => setActiveTab("records")}
+                        disabled={!mfaReady}
+                        style={{ flex: "none" }}
+                      >
+                        {zh ? "去订阅记录取消" : "Cancel in records"}
+                      </XdsButton>
+                    ) : (
+                      <XdsButton
+                        variant="secondary"
+                        onClick={() => setActiveTab("overview")}
+                        style={{ flex: "none" }}
+                      >
+                        {zh ? "重新开启订阅" : "Start a subscription"}
+                      </XdsButton>
+                    )}
+                  </div>
+                </>
+              )}
             </XdsCardBody>
           </XdsCard>
         </RefundSection>
