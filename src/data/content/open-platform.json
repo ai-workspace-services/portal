@@ -105,7 +105,7 @@
           },
           {
             "label": "混合部署架构源码 README",
-            "href": "https://github.com/ai-workspace-services/knowledge/blob/main/docs/zh/hybrid-serverless-architecture-vault-pipeline-plan/README.md"
+            "href": "https://github.com/shipyard-kit/knowledge/blob/main/docs/zh/hybrid-serverless-architecture-vault-pipeline-plan/README.md"
           },
           {
             "label": "Serverless 与低成本架构指南",
@@ -118,7 +118,7 @@
         "description": "从无密钥 CI、内容契约和覆盖矩阵开始，保持公开文档与实现边界一致。",
         "links": [
           {
-            "label": "GitHub 组织：ai-workspace-infra",
+            "label": "GitHub 组织：cloud-neutral-infra",
             "href": "https://github.com/cloud-neutral-infra"
           },
           {
@@ -251,7 +251,7 @@
           },
           {
             "label": "Hybrid deployment source README",
-            "href": "https://github.com/ai-workspace-services/knowledge/blob/main/docs/zh/hybrid-serverless-architecture-vault-pipeline-plan/README.md"
+            "href": "https://github.com/shipyard-kit/knowledge/blob/main/docs/zh/hybrid-serverless-architecture-vault-pipeline-plan/README.md"
           },
           {
             "label": "Serverless and low-cost architecture guide",
@@ -264,7 +264,7 @@
         "description": "Start with keyless CI, the content contract, and the coverage matrix to keep public documentation aligned with implementation boundaries.",
         "links": [
           {
-            "label": "GitHub organization: ai-workspace-infra",
+            "label": "GitHub organization: cloud-neutral-infra",
             "href": "https://github.com/cloud-neutral-infra"
           },
           {
