@@ -20,14 +20,26 @@ export function buildA2AAgentCard(rawHost: string | null) {
       ? "SVC Plus Platform Agent Interface"
       : profile === "xconnect"
         ? "XConnect Product Agent Interface"
-        : "XWork Technologies Agent Interface";
+        : profile === "xworkmate"
+          ? "XWorkmate Product Agent Interface"
+          : profile === "xconnect-zero"
+            ? "XConnect Zero Product Agent Interface"
+            : profile === "open-platform"
+              ? "Open Platform Agent Interface"
+              : "XWork Technologies Agent Interface";
 
   const description =
     profile === "svc-plus"
       ? "Public agent discovery card for the SVC Plus platform, providing product catalog discovery, documentation lookup, and authentication status guidance."
       : profile === "xconnect"
         ? "Public agent discovery card for XConnect, providing product discovery, documentation lookup, and authentication status guidance."
-        : "Public agent discovery card for XWork Technologies LLC, providing product and platform catalog discovery, documentation lookup, and authentication status guidance.";
+        : profile === "xworkmate"
+          ? "Public agent discovery card for XWorkmate, providing AI workspace discovery, documentation lookup, and authentication status guidance."
+          : profile === "xconnect-zero"
+            ? "Public agent discovery card for XConnect Zero, providing zero-trust overlay discovery, documentation lookup, and authentication status guidance."
+            : profile === "open-platform"
+              ? "Public agent discovery card for Open Platform, providing self-managed infrastructure discovery, documentation lookup, and authentication status guidance."
+              : "Public agent discovery card for XWork Technologies LLC, providing product and platform catalog discovery, documentation lookup, and authentication status guidance.";
 
   return {
     name,

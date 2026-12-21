@@ -18,8 +18,11 @@ import {
 import {
   BRAND_ORIGIN,
   CONSOLE_ORIGIN,
+  OPEN_PLATFORM_ORIGIN,
   SVC_PLUS_ORIGIN,
   XCONNECT_ORIGIN,
+  XCONNECT_ZERO_ORIGIN,
+  XWORKMATE_ORIGIN,
 } from "./lib/seoHostPolicy";
 import { middleware } from "./middleware";
 
@@ -216,6 +219,78 @@ it("serves the XConnect product landing at its host root with discovery headers"
   );
   expect(response?.headers.get("vary")).toContain("Accept");
   expect(response?.headers.get("link")).toContain('rel="api-catalog"');
+});
+
+it.each([
+  { origin: XWORKMATE_ORIGIN, path: "/products/xworkmate" },
+  { origin: XCONNECT_ZERO_ORIGIN, path: "/products/xconnect-zero" },
+  { origin: OPEN_PLATFORM_ORIGIN, path: "/products/open-platform" },
+])("serves standalone product landing on $origin root", ({ origin, path }) => {
+  const response = middleware(new NextRequest(`${origin}/`));
+  expect(response?.headers.get("x-middleware-rewrite")).toBe(
+    `${origin}${path}`,
+  );
+  expect(response?.headers.get("vary")).toContain("Accept");
+  expect(response?.headers.get("link")).toContain('rel="api-catalog"');
+});
+
+describe("uppercase /products/* 301 canonical lowercase redirect", () => {
+  it.each(["GET", "HEAD"])(
+    "redirects uppercase /products paths with 301 on %s while preserving query strings",
+    (method) => {
+      const zeroResponse = middleware(
+        new NextRequest(
+          `${BRAND_ORIGIN}/products/XConnect-Zero?lang=en&Ref=AB12`,
+          { method },
+        ),
+      );
+      expect(zeroResponse?.status).toBe(301);
+      expect(zeroResponse?.headers.get("location")).toBe(
+        `${BRAND_ORIGIN}/products/xconnect-zero?lang=en&Ref=AB12`,
+      );
+
+      const openPlatformResponse = middleware(
+        new NextRequest(
+          `${BRAND_ORIGIN}/products/Open-Platform?utm_source=docs`,
+          { method },
+        ),
+      );
+      expect(openPlatformResponse?.status).toBe(301);
+      expect(openPlatformResponse?.headers.get("location")).toBe(
+        `${BRAND_ORIGIN}/products/open-platform?utm_source=docs`,
+      );
+
+      const forwardedResponse = middleware(
+        new NextRequest("http://localhost:3000/Products/XWorkmate?tab=cli", {
+          method,
+          headers: {
+            "x-forwarded-host": "xworktech.com",
+            "x-forwarded-proto": "https",
+          },
+        }),
+      );
+      expect(forwardedResponse?.status).toBe(301);
+      expect(forwardedResponse?.headers.get("location")).toBe(
+        "https://xworktech.com/products/xworkmate?tab=cli",
+      );
+    },
+  );
+
+  it("does not redirect lowercase /products paths even with uppercase query params", () => {
+    const response = middleware(
+      new NextRequest(`${BRAND_ORIGIN}/products/xconnect-zero?Ref=AB12`),
+    );
+    expectPublicPassThroughWithDiscovery(response);
+  });
+
+  it("does not redirect non-GET/HEAD requests on uppercase /products paths", () => {
+    const response = middleware(
+      new NextRequest(`${BRAND_ORIGIN}/products/XConnect-Zero`, {
+        method: "POST",
+      }),
+    );
+    expect(response?.headers.get("location")).toBeNull();
+  });
 });
 
 describe.each(["GET", "HEAD"])("%s public entry", (method) => {

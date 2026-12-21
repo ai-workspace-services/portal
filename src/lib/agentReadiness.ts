@@ -7,8 +7,11 @@ import {
 import {
   BRAND_ORIGIN,
   CONSOLE_ORIGIN,
+  OPEN_PLATFORM_ORIGIN,
   SVC_PLUS_ORIGIN,
   XCONNECT_ORIGIN,
+  XCONNECT_ZERO_ORIGIN,
+  XWORKMATE_ORIGIN,
   resolveCanonicalOrigin,
   resolveHostProfile,
   type SiteHostProfile,
@@ -269,6 +272,24 @@ function getProfileSummary(profile: SiteHostProfile, origin: string): {
         siteName: "XConnect",
         siteHost: new URL(XCONNECT_ORIGIN).host,
         role: "Dedicated public landing portal for XConnect open-source global AI connectivity and diagnostics.",
+      };
+    case "xworkmate":
+      return {
+        siteName: "XWorkmate",
+        siteHost: new URL(XWORKMATE_ORIGIN).host,
+        role: "Dedicated public landing portal for XWorkmate — open-source DeepSeek Harness (DSH) AI workspace.",
+      };
+    case "xconnect-zero":
+      return {
+        siteName: "XConnect Zero",
+        siteHost: new URL(XCONNECT_ZERO_ORIGIN).host,
+        role: "Dedicated public landing portal for XConnect Zero — self-hostable zero-trust overlay network over TLS 443.",
+      };
+    case "open-platform":
+      return {
+        siteName: "Open Platform",
+        siteHost: new URL(OPEN_PLATFORM_ORIGIN).host,
+        role: "Dedicated public landing portal for Open Platform — self-managed open infrastructure and multi-cloud governance.",
       };
     case "console":
       return {

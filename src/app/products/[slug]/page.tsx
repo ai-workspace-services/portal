@@ -1,14 +1,26 @@
-// Marketing copy changes with a content push, not with a request. Prerender it
-// and refresh in the background.
-export const revalidate = 900;
+// Product metadata is host-aware (e.g. xconnect-zero.svc.plus vs xworktech.com).
+export const dynamic = "force-dynamic";
 export const dynamicParams = true;
 
+import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import {
   getProduct,
   type WebsiteProductPayload,
 } from "@/lib/docsServiceClient";
 import ProductPageTemplate from "@/components/products/ProductPageTemplate";
+import XWorkmateProductView from "@/components/products/XWorkmateProductView";
+import {
+  BRAND_ORIGIN,
+  OPEN_PLATFORM_ORIGIN,
+  SVC_PLUS_ORIGIN,
+  XCONNECT_ORIGIN,
+  XCONNECT_ZERO_ORIGIN,
+  XWORKMATE_ORIGIN,
+  resolveHostProfile,
+  type SiteHostProfile,
+} from "@/lib/seoHostPolicy";
 
 import xconnectData from "@/data/content/xconnect.json";
 import xconnectZeroData from "@/data/content/xconnect-zero.json";
@@ -26,6 +38,15 @@ const STATIC_FALLBACKS: Record<string, any> = {
   "cloud-hub": globalMeshData,
 };
 
+const PRODUCT_SUBDOMAIN_ORIGINS: Partial<
+  Record<SiteHostProfile, { slug: string; origin: string }>
+> = {
+  xconnect: { slug: "xconnect", origin: XCONNECT_ORIGIN },
+  xworkmate: { slug: "xworkmate", origin: XWORKMATE_ORIGIN },
+  "xconnect-zero": { slug: "xconnect-zero", origin: XCONNECT_ZERO_ORIGIN },
+  "open-platform": { slug: "open-platform", origin: OPEN_PLATFORM_ORIGIN },
+};
+
 export function generateStaticParams() {
   return Object.keys(STATIC_FALLBACKS).map((slug) => ({ slug }));
 }
@@ -34,17 +55,9 @@ interface ProductSlugPageProps {
   params: Promise<{ slug: string }>;
 }
 
-import XWorkmateProductView from "@/components/products/XWorkmateProductView";
-
-export default async function ProductDynamicPage({
-  params,
-}: ProductSlugPageProps) {
-  const { slug } = await params;
-
-  if (slug === "xworkmate") {
-    return <XWorkmateProductView />;
-  }
-
+async function resolveProductBySlug(
+  slug: string,
+): Promise<WebsiteProductPayload | null> {
   // 1. Try to fetch dynamic content from content-service (Git backed)
   let product: WebsiteProductPayload | null = await getProduct(slug);
 
@@ -61,6 +74,63 @@ export default async function ProductDynamicPage({
       solutions: localized.solutions || [],
     };
   }
+
+  return product;
+}
+
+export async function generateMetadata({
+  params,
+}: ProductSlugPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const product = await resolveProductBySlug(slug);
+  if (!product) {
+    return {};
+  }
+
+  const requestHeaders = await headers();
+  const requestHost =
+    requestHeaders.get("x-forwarded-host") || requestHeaders.get("host");
+  const profile = resolveHostProfile(requestHost);
+  const subdomainMatch = PRODUCT_SUBDOMAIN_ORIGINS[profile];
+  const isSelfSubdomain = subdomainMatch?.slug === slug;
+  const origin = isSelfSubdomain
+    ? subdomainMatch.origin
+    : profile === "svc-plus"
+      ? SVC_PLUS_ORIGIN
+      : BRAND_ORIGIN;
+  const url = isSelfSubdomain ? origin : `${origin}/products/${slug}`;
+  const title = product.hero?.title?.trim() || slug;
+  const description =
+    product.hero?.subtitle?.trim() || `${title} — XWork Technologies`;
+
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "website",
+      url,
+      title,
+      description,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
+  };
+}
+
+export default async function ProductDynamicPage({
+  params,
+}: ProductSlugPageProps) {
+  const { slug } = await params;
+
+  if (slug === "xworkmate") {
+    return <XWorkmateProductView />;
+  }
+
+  const product = await resolveProductBySlug(slug);
 
   if (!product) {
     notFound();

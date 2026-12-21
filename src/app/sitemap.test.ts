@@ -106,6 +106,18 @@ describe("generated public sitemap", () => {
     ]);
   });
 
+  it.each([
+    "xworkmate.svc.plus",
+    "xconnect-zero.svc.plus",
+    "openplatform.svc.plus",
+  ])("returns self-referencing root sitemap on %s", async (host) => {
+    mockRequestHeaders({ host });
+
+    const entries = await sitemap();
+
+    expect(entries).toEqual([{ url: `https://${host}/` }]);
+  });
+
   it("returns empty sitemap on console.svc.plus", async () => {
     mockRequestHeaders({ host: "console.svc.plus" });
 

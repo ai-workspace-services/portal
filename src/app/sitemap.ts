@@ -9,8 +9,11 @@ import { getDocCollections } from "@/lib/docsServiceClient";
 import { docCatalogEntries } from "@/lib/public-sitemap";
 import {
   BRAND_ORIGIN,
+  OPEN_PLATFORM_ORIGIN,
   SVC_PLUS_ORIGIN,
   XCONNECT_ORIGIN,
+  XCONNECT_ZERO_ORIGIN,
+  XWORKMATE_ORIGIN,
   resolveHostProfile,
 } from "@/lib/seoHostPolicy";
 
@@ -98,6 +101,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: `${XCONNECT_ORIGIN}/` },
       { url: `${XCONNECT_ORIGIN}/referral` },
     ];
+  }
+
+  if (profile === "xworkmate") {
+    return [{ url: `${XWORKMATE_ORIGIN}/` }];
+  }
+
+  if (profile === "xconnect-zero") {
+    return [{ url: `${XCONNECT_ZERO_ORIGIN}/` }];
+  }
+
+  if (profile === "open-platform") {
+    return [{ url: `${OPEN_PLATFORM_ORIGIN}/` }];
   }
 
   if (profile === "svc-plus") {

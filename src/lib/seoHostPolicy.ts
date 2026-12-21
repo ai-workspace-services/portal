@@ -8,6 +8,15 @@ export const SVC_PLUS_ORIGIN = `https://${SVC_PLUS_CANONICAL_HOST}`;
 export const XCONNECT_HOST = "xconnect.svc.plus";
 export const XCONNECT_ORIGIN = `https://${XCONNECT_HOST}`;
 
+export const XWORKMATE_HOST = "xworkmate.svc.plus";
+export const XWORKMATE_ORIGIN = `https://${XWORKMATE_HOST}`;
+
+export const XCONNECT_ZERO_HOST = "xconnect-zero.svc.plus";
+export const XCONNECT_ZERO_ORIGIN = `https://${XCONNECT_ZERO_HOST}`;
+
+export const OPEN_PLATFORM_HOST = "openplatform.svc.plus";
+export const OPEN_PLATFORM_ORIGIN = `https://${OPEN_PLATFORM_HOST}`;
+
 export const CONSOLE_HOST = "console.svc.plus";
 export const CONSOLE_ORIGIN = `https://${CONSOLE_HOST}`;
 
@@ -15,6 +24,9 @@ export type SiteHostProfile =
   | "brand"
   | "svc-plus"
   | "xconnect"
+  | "xworkmate"
+  | "xconnect-zero"
+  | "open-platform"
   | "console"
   | "internal";
 
@@ -91,6 +103,15 @@ export function resolveHostProfile(
   if (host === XCONNECT_HOST) {
     return "xconnect";
   }
+  if (host === XWORKMATE_HOST) {
+    return "xworkmate";
+  }
+  if (host === XCONNECT_ZERO_HOST) {
+    return "xconnect-zero";
+  }
+  if (host === OPEN_PLATFORM_HOST) {
+    return "open-platform";
+  }
   if (host === CONSOLE_HOST) {
     return "console";
   }
@@ -111,6 +132,12 @@ export function resolveCanonicalOrigin(
       return SVC_PLUS_ORIGIN;
     case "xconnect":
       return XCONNECT_ORIGIN;
+    case "xworkmate":
+      return XWORKMATE_ORIGIN;
+    case "xconnect-zero":
+      return XCONNECT_ZERO_ORIGIN;
+    case "open-platform":
+      return OPEN_PLATFORM_ORIGIN;
     case "console":
       return CONSOLE_ORIGIN;
     case "internal":

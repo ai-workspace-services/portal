@@ -389,4 +389,4 @@ export const publicDiscovery: PublicDiscovery = {
     }
   }
 };
-export const publicProductRoutes: string[] = ["/products/ai-workspace","/products/cloud-hub","/products/open-platform","/products/xconnect","/products/xworkmate"];
+export const publicProductRoutes: string[] = ["/products/ai-workspace","/products/cloud-hub","/products/open-platform","/products/xconnect","/products/xconnect-zero","/products/xworkmate"];
