@@ -59,7 +59,7 @@ while IFS= read -r line; do
 done < "${BUILD_ARGS_FILE}"
 
 tag_args=(--tag "${IMAGE_REF}")
-if [[ "${PUSH_LATEST:-false}" == "true" ]]; then
+if [[ "${GITHUB_EVENT_NAME:-}" != "pull_request" && "${PUSH_LATEST:-false}" == "true" ]]; then
   require_env IMAGE_LATEST_REF
   tag_args+=(--tag "${IMAGE_LATEST_REF}")
 fi
@@ -68,11 +68,18 @@ metadata_args=()
 if [[ -n "${IMAGE_METADATA_FILE:-}" ]]; then
   metadata_args+=(--metadata-file "${IMAGE_METADATA_FILE}")
 fi
+# Pull requests validate the same image build locally, without publishing a
+# candidate or producing release provenance. Release events keep --push.
+output_arg=--push
+if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" ]]; then
+  output_arg=--load
+fi
+
 docker buildx build \
   --platform "${DOCKER_PLATFORM:-linux/amd64}" \
   --file "${dockerfile}" \
   "${tag_args[@]}" \
   "${build_args[@]}" \
   "${metadata_args[@]}" \
-  --push \
+  "${output_arg}" \
   "${REPO_ROOT}"

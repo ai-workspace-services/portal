@@ -175,6 +175,7 @@ jobs:
         run: bash scripts/github-actions/setup-docker-buildx.sh
 
       - name: Log In To GHCR
+        if: ${{ github.event_name != 'pull_request' }}
         env:
           GHCR_TOKEN: ${{ github.token }}
         run: bash scripts/github-actions/login-ghcr.sh
@@ -191,6 +192,7 @@ jobs:
         run: bash scripts/github-actions/publish-frontend-image.sh
 
       - name: Record immutable build provenance
+        if: ${{ github.event_name != 'pull_request' }}
         id: provenance
         env:
           IMAGE_REF: ${{ needs.prep.outputs.image_ref }}
@@ -207,6 +209,7 @@ jobs:
           printf 'image=%s\n' "$image_ref" >> "$GITHUB_OUTPUT"
 
       - name: Retain immutable build provenance
+        if: ${{ github.event_name != 'pull_request' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: console-build-provenance-${{ github.run_id }}-${{ github.run_attempt }}
