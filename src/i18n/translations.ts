@@ -193,6 +193,7 @@ type AuthLoginAlerts = {
   invalidCredentials: string
   userNotFound?: string
   genericError: string
+  oauthCancelled: string
   submit: string
   passwordRequired?: string
   mfa?: {
@@ -263,6 +264,8 @@ type AuthRegisterTranslation = {
   social: {
     title: string
     github: string
+    apple: string
+    appleGlobalNotice: string
     wechat: string
   }
   loginPrompt: {
@@ -302,6 +305,8 @@ type AuthLoginTranslation = {
   social: {
     title: string
     github: string
+    apple: string
+    appleGlobalNotice: string
     wechat: string
   }
   registerPrompt: {
@@ -958,6 +963,9 @@ export const translations: Record<'en' | 'zh', Translation> = {
         social: {
           title: 'Or continue with',
           github: 'Continue with GitHub',
+          apple: 'Continue with Apple',
+          appleGlobalNotice:
+            'Third-party sign-in is for quick access; email verification is required before first-time enrollment and any payment or subscription. Sign in with Apple supports non-Mainland China (Global) Apple Accounts only.',
           wechat: 'Continue with WeChat',
         },
         loginPrompt: {
@@ -1029,6 +1037,9 @@ export const translations: Record<'en' | 'zh', Translation> = {
         social: {
           title: 'Or continue with',
           github: 'Continue with GitHub',
+          apple: 'Continue with Apple',
+          appleGlobalNotice:
+            'Third-party sign-in is for quick access; email verification is required before first-time enrollment and any payment or subscription. Sign in with Apple supports non-Mainland China (Global) Apple Accounts only.',
           wechat: 'Continue with WeChat',
         },
         registerPrompt: {
@@ -1042,6 +1053,7 @@ export const translations: Record<'en' | 'zh', Translation> = {
           invalidCredentials: 'Incorrect username or password. Please try again.',
           userNotFound: 'We could not find an account with that username.',
           genericError: 'We could not sign you in. Please try again later.',
+          oauthCancelled: 'Sign-in was cancelled. Please try again.',
           passwordRequired: 'Enter your password when signing in with a username.',
           mfa: {
             missing: 'Enter the verification code from your authenticator app.',
@@ -1857,6 +1869,9 @@ export const translations: Record<'en' | 'zh', Translation> = {
         social: {
           title: '或选择以下方式',
           github: '使用 GitHub 注册',
+          apple: '使用 Apple 注册',
+          appleGlobalNotice:
+            '第三方登录仅用于便捷登录，首次登录及订阅支付前需完成邮箱验证。Apple 登录仅支持非中国大陆（Global）Apple 账户，同邮箱将自动关联已有账号。',
           wechat: '使用微信注册',
         },
         loginPrompt: {
@@ -1915,6 +1930,9 @@ export const translations: Record<'en' | 'zh', Translation> = {
         social: {
           title: '或继续使用',
           github: '使用 GitHub 登录',
+          apple: '使用 Apple 登录',
+          appleGlobalNotice:
+            '第三方登录仅用于便捷登录，首次登录及订阅支付前需完成邮箱验证。Apple 登录仅支持非中国大陆（Global）Apple 账户，同邮箱将自动关联已有账号。',
           wechat: '使用微信登录',
         },
         registerPrompt: {
@@ -1927,6 +1945,7 @@ export const translations: Record<'en' | 'zh', Translation> = {
           invalidCredentials: '用户名或密码错误，请重试。',
           userNotFound: '未找到该用户名对应的账户。',
           genericError: '暂时无法登录，请稍后再试。',
+          oauthCancelled: '已取消第三方登录，请重试。',
           passwordRequired: '使用用户名登录时需要输入密码。',
           mfa: {
             missing: '请输入动态验证码。',

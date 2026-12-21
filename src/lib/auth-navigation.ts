@@ -40,7 +40,7 @@ export function buildAuthHref(
 
 /** OAuth starts on the same auth boundary that exchanges the resulting code. */
 export function buildOAuthHref(
-  provider: "google" | "github",
+  provider: "google" | "github" | "apple",
   destination?: string | null,
   referralCode?: string | null,
 ) {

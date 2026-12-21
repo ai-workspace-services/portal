@@ -10,6 +10,7 @@ export const OAUTH_ENROLLMENT_COOKIE = "xc_oauth_enrollment";
 const authorizationHosts = {
   github: "github.com",
   google: "accounts.google.com",
+  apple: "appleid.apple.com",
 };
 const cookiePath = "/api/auth/token/exchange";
 
@@ -43,7 +44,7 @@ export async function startBrowserOAuth(
   request: NextRequest,
   provider: string,
 ) {
-  if (provider !== "github" && provider !== "google") {
+  if (provider !== "github" && provider !== "google" && provider !== "apple") {
     return NextResponse.json({ error: "provider_not_found" }, { status: 404 });
   }
   const origin = oauthRequestOrigin(request);

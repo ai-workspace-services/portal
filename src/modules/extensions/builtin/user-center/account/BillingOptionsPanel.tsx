@@ -13,6 +13,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import CheckoutStatusBanner from "@components/billing/CheckoutStatusBanner";
 import {
   getSubscriptionPurchase,
+  isEmailNotVerifiedError,
   previewSubscription,
   retrySubscriptionPurchase,
   startStripeCheckout,
@@ -41,11 +42,27 @@ import {
 import { useLanguage } from "@i18n/LanguageProvider";
 import { isAccountNodeCacheKey } from "../lib/agent-nodes-key";
 import MembershipTierMark from "../components/MembershipTierMark";
+import {
+  storeProviderManageHint,
+  storeProviderShortLabel,
+  type StoreSubscriptionProvider,
+} from "./SubscriptionStatusCard";
+
+function storeDuplicateCheckoutWarning(
+  provider: StoreSubscriptionProvider,
+  zh: boolean,
+): string {
+  const name = storeProviderShortLabel(provider);
+  return zh
+    ? `当前账号已存在生效中的 ${name} 订阅。请勿在此重复发起 Stripe 网页订阅，以免产生双重扣费。${storeProviderManageHint(provider, true)}`
+    : `This account already has an active ${name} subscription. Do not start a duplicate Stripe web subscription to avoid double billing. ${storeProviderManageHint(provider, false)}`;
+}
 
 export default function BillingOptionsPanel({
   accountId,
   proxyUuid,
   currentPlanId,
+  activeStoreProvider,
   cancelingExternalId,
   cancelingExpiresAt,
   onResumeSubscription,
@@ -58,6 +75,7 @@ export default function BillingOptionsPanel({
   accountId?: string;
   proxyUuid?: string;
   currentPlanId?: string;
+  activeStoreProvider?: StoreSubscriptionProvider | null;
   cancelingExternalId?: string;
   cancelingExpiresAt?: string | null;
   onResumeSubscription?: (externalId: string) => void | Promise<void>;
@@ -229,14 +247,22 @@ export default function BillingOptionsPanel({
     } catch (error) {
       console.warn("Failed to start Stripe checkout", error);
       setMessage(
-        zh
-          ? "暂时无法打开在线结算，请稍后重试。"
-          : "Could not open checkout. Please try again.",
+        isEmailNotVerifiedError(error)
+          ? zh
+            ? "请先完成邮箱验证后再发起支付或订阅"
+            : "Please verify your email address before purchasing or managing a subscription"
+          : zh
+            ? "暂时无法打开在线结算，请稍后重试。"
+            : "Could not open checkout. Please try again.",
       );
     } finally {
       setSubmitting(null);
     }
   };
+
+  const effectiveCancelingExternalId = activeStoreProvider
+    ? cancelingExternalId
+    : cancelingExternalId || remoteCancelingExternalId;
 
   const Options = mobile ? "section" : Card;
   return (
@@ -253,8 +279,16 @@ export default function BillingOptionsPanel({
       </div>
 
       <CheckoutStatusBanner />
+      {activeStoreProvider ? (
+        <div
+          role="alert"
+          className="col-span-full rounded-lg border border-amber-300/80 bg-amber-50/90 p-3.5 text-sm leading-6 text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-100"
+        >
+          {storeDuplicateCheckoutWarning(activeStoreProvider, zh)}
+        </div>
+      ) : null}
       {(pendingPlanId === "FREE" || pendingPlanId === "PAUSED") &&
-      (cancelingExternalId || remoteCancelingExternalId) ? (
+      effectiveCancelingExternalId ? (
         <div
           role="status"
           className="col-span-full flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300/70 bg-amber-50/70 p-3 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-100"
@@ -269,9 +303,7 @@ export default function BillingOptionsPanel({
               type="button"
               disabled={!mfaReady || resuming || reviewPending}
               onClick={() =>
-                void onResumeSubscription(
-                  (cancelingExternalId || remoteCancelingExternalId)!,
-                )
+                void onResumeSubscription(effectiveCancelingExternalId)
               }
               className="rounded-md bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[var(--color-action)]"
             >
@@ -358,6 +390,15 @@ export default function BillingOptionsPanel({
                   ? "全新订阅，自动续费。"
                   : "New subscription with automatic renewal."}
             </Dialog.Description>
+            {activeStoreProvider &&
+            confirmation?.payload.mode === "subscription" ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-amber-300/80 bg-amber-50/90 p-3 text-xs leading-5 text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-100"
+              >
+                {storeDuplicateCheckoutWarning(activeStoreProvider, zh)}
+              </div>
+            ) : null}
             {confirmation && (
               <dl className="space-y-3 text-sm">
                 <div className="flex justify-between">
@@ -417,13 +458,21 @@ export default function BillingOptionsPanel({
                     });
                     setPurchasePending(true);
                     setConfirmation(null);
-                  } catch {
-                    setMessage(
-                      zh
-                        ? "支付结果需要重新核验，请刷新状态，勿重复购买。"
-                        : "Recheck the payment result before trying again.",
-                    );
-                    setPurchasePending(null);
+                  } catch (error) {
+                    if (isEmailNotVerifiedError(error)) {
+                      setMessage(
+                        zh
+                          ? "请先完成邮箱验证后再发起支付或订阅"
+                          : "Please verify your email address before purchasing or managing a subscription",
+                      );
+                    } else {
+                      setMessage(
+                        zh
+                          ? "支付结果需要重新核验，请刷新状态，勿重复购买。"
+                          : "Recheck the payment result before trying again.",
+                      );
+                      setPurchasePending(null);
+                    }
                     setConfirmation(null);
                   } finally {
                     setSubmitting(null);

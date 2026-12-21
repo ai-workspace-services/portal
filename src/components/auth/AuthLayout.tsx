@@ -20,6 +20,7 @@ export type AuthLayoutSocialButton = {
   href: string;
   icon: ReactNode;
   disabled?: boolean;
+  fullWidth?: boolean;
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
 };
 
@@ -35,6 +36,7 @@ type AuthLayoutProps = {
   alert?: { type: AlertType; message: string } | null;
   socialHeading?: string;
   socialButtons?: AuthLayoutSocialButton[];
+  socialNotice?: ReactNode;
   aboveForm?: ReactNode;
   children: ReactNode;
   footnote?: ReactNode;
@@ -96,6 +98,7 @@ function AuthSocialButton({
   href,
   icon,
   disabled,
+  fullWidth,
   onClick,
 }: AuthLayoutSocialButton) {
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -112,6 +115,7 @@ function AuthSocialButton({
       onClick={handleClick}
       className={clsx(
         "inline-flex min-h-10 items-center justify-center gap-3 rounded-[12px] px-4 py-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
+        fullWidth && "col-span-2",
         disabled
           ? "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400 focus-visible:outline-slate-200"
           : "border border-slate-900/8 bg-white text-slate-800 shadow-[var(--shadow-soft)] hover:bg-[#fcfbf8] focus-visible:outline-slate-300 dark:hover:bg-surface",
@@ -133,6 +137,7 @@ export function AuthLayout({
   alert,
   socialHeading,
   socialButtons = [],
+  socialNotice,
   aboveForm,
   children,
   footnote,
@@ -258,6 +263,14 @@ export function AuthLayout({
                       <AuthSocialButton key={button.label} {...button} />
                     ))}
                   </div>
+                  {socialNotice ? (
+                    <p
+                      role="note"
+                      className="rounded-[12px] border border-amber-300/70 bg-amber-50/80 px-3.5 py-2.5 text-xs leading-5 text-amber-950 dark:border-amber-500/35 dark:bg-amber-950/30 dark:text-amber-100"
+                    >
+                      {socialNotice}
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
 

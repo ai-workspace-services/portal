@@ -135,12 +135,18 @@ vi.mock("@modules/billing/catalog", async () => {
   };
 });
 
-vi.mock("@components/billing/stripe-client", () => ({
-  startStripeCheckout: checkout,
-  previewSubscription: preview,
-  getSubscriptionPurchase: pending,
-  retrySubscriptionPurchase: retry,
-}));
+vi.mock("@components/billing/stripe-client", async () => {
+  const actual = await vi.importActual<
+    typeof import("@components/billing/stripe-client")
+  >("@components/billing/stripe-client");
+  return {
+    ...actual,
+    startStripeCheckout: checkout,
+    previewSubscription: preview,
+    getSubscriptionPurchase: pending,
+    retrySubscriptionPurchase: retry,
+  };
+});
 
 describe("BillingOptionsPanel", () => {
   beforeEach(() => {
@@ -259,6 +265,77 @@ describe("BillingOptionsPanel", () => {
     expect(resumeButton).not.toBeDisabled();
     fireEvent.click(resumeButton);
     await waitFor(() => expect(onResume).toHaveBeenCalledWith("sub_canceling_99"));
+  });
+
+  it("warns before starting a duplicate Stripe checkout when an active Apple subscription exists", async () => {
+    pending.mockResolvedValue({ pending: false });
+    preview.mockResolvedValue({
+      action: "subscribe",
+      amountDue: 5000,
+      currency: "CNY",
+      renewalAmount: 5000,
+      renewalAt: 0,
+      previewToken: "signed-preview",
+    });
+
+    render(<BillingOptionsPanel activeStoreProvider="apple" />);
+
+    const warning = await screen.findByRole("alert");
+    expect(warning).toHaveTextContent("App Store");
+    expect(warning).toHaveTextContent("双重扣费");
+
+    const btn = await screen.findByRole("button", { name: "订阅 Pro" });
+    fireEvent.click(btn);
+    await waitFor(() => expect(preview).toHaveBeenCalledTimes(1));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("App Store");
+    expect(dialog).toHaveTextContent("双重扣费");
+    expect(checkout).not.toHaveBeenCalled();
+  });
+
+  it("maps 403 email_not_verified errors cleanly during checkout preview", async () => {
+    pending.mockResolvedValue({ pending: false });
+    preview.mockRejectedValueOnce(
+      Object.assign(
+        new Error(
+          "verify your email before purchasing or managing subscriptions",
+        ),
+        { code: "email_not_verified", status: 403 },
+      ),
+    );
+
+    render(<BillingOptionsPanel />);
+    const btn = await screen.findByRole("button", { name: "订阅 Pro" });
+    fireEvent.click(btn);
+
+    expect(
+      await screen.findByText("请先完成邮箱验证后再发起支付或订阅"),
+    ).toBeInTheDocument();
+    expect(checkout).not.toHaveBeenCalled();
+  });
+
+  it("does not show a Stripe resume banner from remote status when activeStoreProvider is set without cancelingExternalId", async () => {
+    const onResume = vi.fn().mockResolvedValue(undefined);
+    pending.mockResolvedValue({
+      pending: false,
+      planId: "PLUS-MONTHLY-2026",
+      subscriptionStatus: "canceling",
+      externalId: "apple_tx_99",
+      pendingPlanId: "FREE",
+      effectiveAt: "2030-05-01T00:00:00.000Z",
+    });
+
+    render(
+      <BillingOptionsPanel
+        activeStoreProvider="apple"
+        onResumeSubscription={onResume}
+        mfaReady
+      />,
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("App Store");
+    expect(screen.queryByRole("button", { name: "重启开启订阅" })).toBeNull();
   });
 });
 

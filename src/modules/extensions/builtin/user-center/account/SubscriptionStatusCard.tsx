@@ -52,7 +52,53 @@ function planQuotaLabel(plan?: AccountPlanSummary | null, zh = true): string {
   return formatBytes(plan.maxTrafficBytes);
 }
 
-function isActiveRecord(record: SubscriptionStatusRecord): boolean {
+export type StoreSubscriptionProvider = "apple" | "google_play";
+
+export function getStoreSubscriptionProvider(
+  provider?: string,
+): StoreSubscriptionProvider | null {
+  const normalized = provider?.trim().toLowerCase();
+  if (normalized === "apple" || normalized === "google_play") {
+    return normalized;
+  }
+  return null;
+}
+
+export function storeProviderLabel(
+  provider: StoreSubscriptionProvider,
+  zh: boolean,
+): string {
+  if (provider === "apple") {
+    return zh
+      ? "由 Apple App Store 订阅与管理"
+      : "Managed via Apple App Store";
+  }
+  return zh ? "由 Google Play 订阅与管理" : "Managed via Google Play";
+}
+
+export function storeProviderShortLabel(
+  provider: StoreSubscriptionProvider,
+): string {
+  return provider === "apple" ? "App Store" : "Google Play";
+}
+
+export function storeProviderManageHint(
+  provider: StoreSubscriptionProvider,
+  zh: boolean,
+): string {
+  if (provider === "apple") {
+    return zh
+      ? "该订阅由 Apple App Store 扣费与管理。如需取消、变更套餐或申请退款，请前往 iPhone「设置 → Apple 账户 → 订阅」。"
+      : "This subscription is billed and managed by the Apple App Store. To cancel, change plans, or request a refund, go to iPhone Settings → Apple Account → Subscriptions.";
+  }
+  return zh
+    ? "该订阅由 Google Play 扣费与管理。如需取消、变更套餐或申请退款，请前往 Google Play 商店「个人资料 → 付款和订阅 → 订阅」。"
+    : "This subscription is billed and managed by Google Play. To cancel, change plans, or request a refund, open the Google Play Store → Profile → Payments & subscriptions → Subscriptions.";
+}
+
+export function isActiveSubscriptionRecord(
+  record: SubscriptionStatusRecord,
+): boolean {
   const status = record.status.toLowerCase();
   if (status !== "active" && status !== "trialing" && status !== "canceling")
     return false;
@@ -73,7 +119,7 @@ export function subscriptionExpired(
     return false;
   const subscriptions = records.filter((r) => r.kind === "subscription");
   return (
-    !subscriptions.some(isActiveRecord) &&
+    !subscriptions.some(isActiveSubscriptionRecord) &&
     subscriptions.some((r) => {
       const end = r.meta?.expiresAt;
       return (
@@ -86,9 +132,10 @@ export function subscriptionExpired(
 
 function isCancelingStripeRecord(record: SubscriptionStatusRecord): boolean {
   if (record.status.toLowerCase() !== "canceling") return false;
-  if (record.provider && record.provider !== "stripe") return false;
+  if (record.provider && record.provider.toLowerCase() !== "stripe")
+    return false;
   if (record.kind && record.kind !== "subscription") return false;
-  return isActiveRecord(record);
+  return isActiveSubscriptionRecord(record);
 }
 
 function activeRecordEnd(record?: SubscriptionStatusRecord): string | null {
@@ -105,8 +152,14 @@ export default function SubscriptionStatusCard({
   resuming = false,
   mfaReady = true,
 }: SubscriptionStatusCardProps) {
-  const activeRecords = records.filter(isActiveRecord);
+  const activeRecords = records.filter(isActiveSubscriptionRecord);
   const cancelingRecord = records.find(isCancelingStripeRecord);
+  const activeStoreRecord = activeRecords.find(
+    (record) => getStoreSubscriptionProvider(record.provider) !== null,
+  );
+  const activeStoreProvider = getStoreSubscriptionProvider(
+    activeStoreRecord?.provider,
+  );
   const currentPlan =
     usageSummary?.currentPlan?.assigned === true
       ? usageSummary.currentPlan
@@ -172,15 +225,22 @@ export default function SubscriptionStatusCard({
         title={zh ? "我的订阅" : "My subscriptions"}
         description={billingPolicy[zh ? "zh" : "en"].subscriptionSummary}
         actions={
-          <XdsBadge tone={statusTone}>
-            {cancelingRecord
-              ? zh
-                ? "已安排到期取消"
-                : "Canceling at period end"
-              : activeRecords.length > 0
-                ? `${activeRecords.length} ${zh ? "项有效" : "active"}`
-                : statusLabel}
-          </XdsBadge>
+          <div className="flex flex-wrap items-center gap-2">
+            {activeStoreProvider ? (
+              <XdsBadge tone="info">
+                {storeProviderLabel(activeStoreProvider, zh)}
+              </XdsBadge>
+            ) : null}
+            <XdsBadge tone={statusTone}>
+              {cancelingRecord
+                ? zh
+                  ? "已安排到期取消"
+                  : "Canceling at period end"
+                : activeRecords.length > 0
+                  ? `${activeRecords.length} ${zh ? "项有效" : "active"}`
+                  : statusLabel}
+            </XdsBadge>
+          </div>
         }
       />
       <XdsCardBody>
@@ -259,14 +319,18 @@ export default function SubscriptionStatusCard({
         <div className="xds-sec-row" style={{ marginTop: 16 }}>
           <div>
             <div className="xds-t-body-sm" style={{ fontWeight: 500 }}>
-              {statusLabel}
+              {activeStoreProvider && !cancelingRecord
+                ? storeProviderLabel(activeStoreProvider, zh)
+                : statusLabel}
             </div>
             <p className="xds-t-caption" style={{ marginTop: 3 }}>
               {cancelingRecord
                 ? zh
                   ? `当前订阅已安排在 ${formatDate(activeRecordEnd(cancelingRecord) || subscriptionEnd)} 结束后取消，到期前服务仍正常可用；如需继续使用，可随时重启开启自动续费。`
                   : `Your subscription is scheduled to cancel after ${formatDate(activeRecordEnd(cancelingRecord) || subscriptionEnd)}. Service remains active until then, and you can resume automatic renewal anytime before the period ends.`
-                : usageSummary?.networkAccessReason === "trial_exhausted"
+                : activeStoreProvider
+                  ? storeProviderManageHint(activeStoreProvider, zh)
+                  : usageSummary?.networkAccessReason === "trial_exhausted"
                   ? zh
                     ? "5 GB 一次性体验流量已用尽，节点流量已暂停（控制台登录正常）。订阅任意付费套餐后立即恢复访问。"
                     : "Your one-time 5 GB trial allowance has been exhausted and traffic is paused (console sign-in remains active). Subscribe to a paid plan to restore access."
