@@ -112,8 +112,8 @@ export const PRODUCT_SERVICE_DOMAINS: Record<
   "xworkmate" | "xconnect" | "xconnect-zero" | "open-platform",
   ProductServiceDomain
 > = {
-  xworkmate: { domain: "xworkmate.svc.plus", live: false },
+  xworkmate: { domain: "xworkmate.svc.plus", live: true },
   xconnect: { domain: "xconnect.svc.plus", live: true },
-  "xconnect-zero": { domain: "xconnect-zero.svc.plus", live: false },
-  "open-platform": { domain: "openplatform.svc.plus", live: false },
+  "xconnect-zero": { domain: "xconnect-zero.svc.plus", live: true },
+  "open-platform": { domain: "openplatform.svc.plus", live: true },
 };
