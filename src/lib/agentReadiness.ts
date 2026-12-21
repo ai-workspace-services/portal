@@ -39,6 +39,7 @@ const EXCLUDED_FILE_EXTENSION_RE =
 
 const ELIGIBLE_EXACT_PATHS = new Set([
   "/",
+  "/en",
   "/prices",
   "/about",
   "/company",
@@ -344,6 +345,7 @@ export function buildPublicMarkdownDocument(
 
   switch (normalizedPath) {
     case "/":
+    case "/en":
       if (profile === "xconnect") {
         body = [
           `# ${site.siteName} — Open-Source Global AI Connectivity`,
@@ -373,6 +375,9 @@ export function buildPublicMarkdownDocument(
           `# ${site.siteName}`,
           "",
           ...headerMeta,
+          ...(normalizedPath === "/en"
+            ? [`Alternate (zh-CN): ${cleanOrigin}/`, ""]
+            : [`Alternate (en): ${cleanOrigin}/en`, ""]),
           site.role,
           "",
           `${COMPANY_LEGAL_NAME} builds AI workspace software, secure connectivity, and open infrastructure for hosted and self-managed use.`,
@@ -383,7 +388,7 @@ export function buildPublicMarkdownDocument(
           `- [XConnect](${cleanOrigin}/products/xconnect) — Open-source global AI connectivity accelerator with real-time diagnostics across desktop and mobile.`,
           `- [XConnect Zero](${cleanOrigin}/products/xconnect-zero) — Self-hostable zero-trust overlay network built on XConnect-One, XConnect-Gateway, and WireGuard over VLESS/XHTTP TLS (443).`,
           `- [AI Workspace](${cleanOrigin}/products/ai-workspace) — Browser-based AI workspace entry point with no client installation required.`,
-          `- [Open-platform](${cleanOrigin}/products/open-platform) — IaC, GitOps, security, identity, and observability architecture for self-managed and multi-cloud platforms.`,
+          `- [Open Platform](${cleanOrigin}/products/open-platform) — IaC, GitOps, security, identity, and observability architecture for self-managed and multi-cloud platforms.`,
           "",
           "## Key Resources",
           "",
@@ -414,7 +419,7 @@ export function buildPublicMarkdownDocument(
         "",
         "## Open Infrastructure Solution",
         "",
-        `- **Open-platform** ([/products/open-platform](${cleanOrigin}/products/open-platform)): Self-managed deployment and platform governance combining IaC, GitOps, security, identity, and observability.`,
+        `- **Open Platform** ([/products/open-platform](${cleanOrigin}/products/open-platform)): Self-managed deployment and platform governance combining IaC, GitOps, security, identity, and observability.`,
       ];
       break;
 
@@ -475,7 +480,7 @@ export function buildPublicMarkdownDocument(
         "",
         "- Transports encrypted WireGuard tunnels over VLESS/XHTTP TLS (port 443) for strict firewall and multi-cloud environments.",
         "- Runs XConnect-One as a zero-dependency single binary on macOS, Linux, Windows, and systemd-free Docker containers.",
-        "- Fully open-source and self-hostable alongside Open-platform.",
+        "- Fully open-source and self-hostable alongside Open Platform.",
         "",
         ...formatSourceLinks("xconnect-zero"),
         "",
@@ -488,10 +493,10 @@ export function buildPublicMarkdownDocument(
 
     case "/products/open-platform":
       body = [
-        "# Open-platform — Self-Managed Deployment & Platform Governance",
+        "# Open Platform — Self-Managed Deployment & Platform Governance",
         "",
         ...headerMeta,
-        "Open-platform combines Infrastructure as Code (IaC), GitOps, security, identity, and observability into a reproducible architecture for self-managed and multi-cloud platforms.",
+        "Open Platform combines Infrastructure as Code (IaC), GitOps, security, identity, and observability into a reproducible architecture for self-managed and multi-cloud platforms.",
         "",
         "## Who It Is For",
         "",
@@ -540,7 +545,7 @@ export function buildPublicMarkdownDocument(
         `- **XWorkmate App & Bridge**: macOS, Windows, Linux, Android ([GitHub Releases](${COMPANY_GITHUB_URL}))`,
         "- **XConnect App**: macOS, Windows, Linux, Android, iOS",
         "- **XConnect-One**: macOS, Linux, Docker, Windows single binary",
-        "- **Open-platform / Platform Ops Toolkit**: Self-managed infrastructure releases",
+        "- **Open Platform / Platform Ops Toolkit**: Self-managed infrastructure releases",
         "",
         "## Related Links",
         "",

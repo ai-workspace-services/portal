@@ -106,8 +106,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }));
   }
 
+  const homeAlternates = {
+    languages: {
+      "zh-CN": `${BRAND_ORIGIN}/`,
+      en: `${BRAND_ORIGIN}/en`,
+      "x-default": `${BRAND_ORIGIN}/`,
+    },
+  };
   const paths = [
     "/",
+    "/en",
     "/products/xconnect-zero",
     "/products/xconnect/referral",
     "/ebooks",
@@ -117,7 +125,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Content-service publishes the canonical blog sitemap on the console host.
   const entries: MetadataRoute.Sitemap = [...new Set(paths)]
     .filter((route) => route !== "/blogs")
-    .map((route) => ({ url: `${BRAND_ORIGIN}${route}` }));
+    .map((route) => ({
+      url: `${BRAND_ORIGIN}${route}`,
+      ...(route === "/" || route === "/en"
+        ? { alternates: homeAlternates }
+        : {}),
+    }));
   entries.push(...(await resolveCachedDocCatalogEntries()));
   return [...new Map(entries.map((entry) => [entry.url, entry])).values()];
 }

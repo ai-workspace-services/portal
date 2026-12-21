@@ -36,6 +36,8 @@ describe("generated public sitemap", () => {
     const entries = await sitemap();
     const urls = entries.map(({ url }) => url);
     for (const route of [
+      "/",
+      "/en",
       "/products",
       "/products/xworkmate",
       "/products/xconnect-zero",
@@ -48,6 +50,19 @@ describe("generated public sitemap", () => {
       "/products/open-platform",
     ])
       expect(urls).toContain(`https://xworktech.com${route}`);
+    const expectedAlternates = {
+      languages: {
+        "zh-CN": "https://xworktech.com/",
+        en: "https://xworktech.com/en",
+        "x-default": "https://xworktech.com/",
+      },
+    };
+    expect(entries.find((entry) => entry.url === "https://xworktech.com/")?.alternates).toEqual(
+      expectedAlternates,
+    );
+    expect(entries.find((entry) => entry.url === "https://xworktech.com/en")?.alternates).toEqual(
+      expectedAlternates,
+    );
     expect(urls.some((url) => /\/blogs(\/|$)/.test(url))).toBe(false);
     expect(new Set(urls).size).toBe(urls.length);
     expect(

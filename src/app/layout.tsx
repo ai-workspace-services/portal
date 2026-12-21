@@ -230,6 +230,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: 'website',
       locale: 'zh_CN',
+      alternateLocale: ['en_US'],
       url: '/',
       title: DEFAULT_TITLE,
       description: DEFAULT_DESCRIPTION,
@@ -268,18 +269,19 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-const htmlAttributes = { lang: 'zh' }
 const bodyClassName = 'bg-[var(--color-background)] text-[var(--color-text)]'
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const assistantDefaults = getConsoleIntegrationDefaults()
   const releaseMetadata = resolveWebReleaseMetadata()
+  const requestHeaders = await headers()
+  const requestLocale = requestHeaders.get('x-locale') === 'en' ? 'en' : 'zh-CN'
   const requestHost = await resolveRequestHost()
   const hostProfile = resolveHostProfile(requestHost)
   const siteUrl = resolveCanonicalOrigin(requestHost)
 
   return (
-    <html {...htmlAttributes} style={{ colorScheme: 'light' }} suppressHydrationWarning>
+    <html lang={requestLocale} style={{ colorScheme: 'light' }} suppressHydrationWarning>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#6366f1" />

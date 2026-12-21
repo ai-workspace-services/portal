@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import HomePageView from "@/components/home/HomePageView";
+import { parseHomeQuery } from "@/components/home/parseHomeQuery";
 import { resolveCanonicalOrigin } from "@/lib/seoHostPolicy";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -12,14 +13,23 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     alternates: {
       canonical: origin,
+      languages: {
+        "zh-CN": origin,
+        en: `${origin}/en`,
+        "x-default": origin,
+      },
     },
     openGraph: {
       url: origin,
+      locale: "zh_CN",
+      alternateLocale: ["en_US"],
     },
   };
 }
 
-export default async function HomePage({ searchParams }: {
+export default async function HomePage({
+  searchParams,
+}: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   // The static distribution has no request URL. Its client-side intent
@@ -27,14 +37,6 @@ export default async function HomePage({ searchParams }: {
   if (process.env.CONTENT_LANGUAGE_MODE === "static") {
     return <HomePageView />;
   }
-  const query = await searchParams;
-  const intent = query.intent || query.focus;
-  const initialIntent = intent === "xworkmate" || intent === "xconnect" ||
-    intent === "xconnect-zero" || intent === "open-platform" ? intent : undefined;
-  const campaign = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (/^(utm_(source|medium|campaign|term|content|id)|gclid|gbraid|wbraid|msclkid|twclid|rdt_cid|fbclid)$/.test(key) &&
-        typeof value === "string" && value.length <= 256) campaign.set(key, value);
-  }
-  return <HomePageView initialIntent={initialIntent} campaign={campaign.toString()} />;
+  const { initialIntent, campaign } = parseHomeQuery(await searchParams);
+  return <HomePageView initialIntent={initialIntent} campaign={campaign} />;
 }

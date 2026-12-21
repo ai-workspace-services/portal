@@ -58,6 +58,16 @@ function isProtectedPath(pathname: string): boolean {
   );
 }
 
+function isEnglishRoute(pathname: string): boolean {
+  return pathname === "/en" || pathname.startsWith("/en/");
+}
+
+function nextWithLocale(request: NextRequest, pathname: string): NextResponse {
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-locale", isEnglishRoute(pathname) ? "en" : "zh-CN");
+  return NextResponse.next({ request: { headers: requestHeaders } });
+}
+
 function buildRedirectTarget(request: NextRequest): string {
   const query = request.nextUrl.search;
   return `${request.nextUrl.pathname}${query}`;
@@ -142,7 +152,7 @@ export function middleware(request: NextRequest) {
 
   if (!isProtectedPath(pathname)) {
     if (isNoindexPath(pathname)) {
-      return applyNoindexHeader(NextResponse.next(), pathname);
+      return applyNoindexHeader(nextWithLocale(request, pathname), pathname);
     }
 
     if (isAgentMarkdownEligiblePath(pathname)) {
@@ -151,7 +161,14 @@ export function middleware(request: NextRequest) {
         return rewriteToAgentMarkdown(request, pathname, origin);
       }
 
-      return attachAgentDiscoveryHeaders(NextResponse.next(), origin);
+      return attachAgentDiscoveryHeaders(
+        nextWithLocale(request, pathname),
+        origin,
+      );
+    }
+
+    if (isEnglishRoute(pathname)) {
+      return nextWithLocale(request, pathname);
     }
 
     return undefined;
