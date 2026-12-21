@@ -1,5 +1,6 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
 import { useEffect } from 'react'
 import { create } from 'zustand'
 
@@ -40,6 +41,10 @@ function detectPreferredLanguage(): Language {
   return 'zh'
 }
 
+function isEnglishPathname(pathname: string | null | undefined): boolean {
+  return pathname === '/en' || Boolean(pathname?.startsWith('/en/'))
+}
+
 function syncDocumentLanguage(language: Language) {
   if (typeof document === 'undefined') {
     return
@@ -68,12 +73,20 @@ export const useLanguageStore = create<LanguageState>((set) => ({
 }))
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const language = useLanguageStore((state) => state.language)
+  const pathname = usePathname()
+  const routeForcesEnglish = isEnglishPathname(pathname)
+  const storeLanguage = useLanguageStore((state) => state.language)
   const hydrateLanguage = useLanguageStore((state) => state.hydrateLanguage)
+  const language: Language = routeForcesEnglish ? 'en' : storeLanguage
 
   useEffect(() => {
+    if (routeForcesEnglish) {
+      syncDocumentLanguage('en')
+      useLanguageStore.setState({ language: 'en' })
+      return
+    }
     hydrateLanguage()
-  }, [hydrateLanguage])
+  }, [routeForcesEnglish, hydrateLanguage])
 
   useEffect(() => {
     syncDocumentLanguage(language)
@@ -83,7 +96,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useLanguage() {
-  const language = useLanguageStore((state) => state.language)
+  const pathname = usePathname()
+  const storeLanguage = useLanguageStore((state) => state.language)
   const setLanguage = useLanguageStore((state) => state.setLanguage)
+  const language: Language = isEnglishPathname(pathname) ? 'en' : storeLanguage
   return { language, setLanguage }
 }

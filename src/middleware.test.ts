@@ -56,6 +56,14 @@ describe("middleware public route policy", () => {
     const response = middleware(new NextRequest(`${BRAND_ORIGIN}/`));
 
     expectPublicPassThroughWithDiscovery(response);
+    expect(response?.headers.get("x-middleware-request-x-locale")).toBe("zh-CN");
+  });
+
+  it("keeps /en public, attaches discovery headers, and sets x-locale=en", () => {
+    const response = middleware(new NextRequest(`${BRAND_ORIGIN}/en`));
+
+    expectPublicPassThroughWithDiscovery(response);
+    expect(response?.headers.get("x-middleware-request-x-locale")).toBe("en");
   });
 
   it("keeps docs routes public", () => {
@@ -310,6 +318,7 @@ describe("agent markdown negotiation and Link headers", () => {
   it("identifies eligible public paths and excludes private or asset paths", () => {
     for (const eligiblePath of [
       "/",
+      "/en",
       "/products",
       "/products/xworkmate",
       "/products/xconnect",
@@ -506,6 +515,29 @@ describe("/agent-markdown route handler", () => {
     const brandHome = buildPublicMarkdownDocument(BRAND_ORIGIN, "brand", "/");
     expect(brandHome).toContain("XWork Technologies LLC");
     expect(brandHome).toContain(`${BRAND_ORIGIN}/products/xworkmate`);
+    expect(brandHome).toContain(`Alternate (en): ${BRAND_ORIGIN}/en`);
+    expect(brandHome).toContain("Open Platform");
+    expect(brandHome).not.toContain("Open-platform");
+
+    const brandHomeEn = buildPublicMarkdownDocument(
+      BRAND_ORIGIN,
+      "brand",
+      "/en",
+    );
+    expect(brandHomeEn).toContain(`Canonical URL: ${BRAND_ORIGIN}/en`);
+    expect(brandHomeEn).toContain(`Alternate (zh-CN): ${BRAND_ORIGIN}/`);
+    expect(brandHomeEn).toContain("Open Platform");
+    expect(brandHomeEn).not.toContain("Open-platform");
+
+    for (const p of [
+      "/products",
+      "/products/xconnect-zero",
+      "/products/open-platform",
+      "/download",
+    ]) {
+      const doc = buildPublicMarkdownDocument(BRAND_ORIGIN, "brand", p);
+      expect(doc, p).not.toContain("Open-platform");
+    }
 
     const xconnectHome = buildPublicMarkdownDocument(
       XCONNECT_ORIGIN,

@@ -101,6 +101,18 @@ const nextConfig = {
         ],
       },
       {
+        source: "/en",
+        missing: [
+          { type: "header", key: "accept", value: ".*text/markdown.*" },
+        ],
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
         source: "/products/:path*",
         missing: [
           { type: "header", key: "accept", value: ".*text/markdown.*" },

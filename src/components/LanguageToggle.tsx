@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import { useLanguage } from "../i18n/LanguageProvider";
 
 /**
@@ -18,13 +19,25 @@ export default function LanguageToggle({
   size?: "sm" | "md";
 }) {
   const { language, setLanguage } = useLanguage();
+  const pathname = usePathname();
+  const router = useRouter();
   const height = size === "md" ? "h-9" : "h-8";
+
+  const handleChange = (next: "en" | "zh") => {
+    setLanguage(next);
+    const search = typeof window !== "undefined" ? window.location.search : "";
+    if (pathname === "/" && next === "en") {
+      router.push(`/en${search}`);
+    } else if (pathname === "/en" && next === "zh") {
+      router.push(`/${search}`);
+    }
+  };
 
   return (
     <div className={`tactile-control relative inline-flex ${height}`}>
       <select
         value={language}
-        onChange={(event) => setLanguage(event.target.value as "en" | "zh")}
+        onChange={(event) => handleChange(event.target.value as "en" | "zh")}
         aria-label="Language switcher"
         className="h-full appearance-none bg-transparent pl-3 pr-9 text-sm font-medium text-text outline-none"
       >
