@@ -29,7 +29,7 @@ export function publicEntry(host: string, path: string): URL | undefined {
         ),
       ) &&
     (!/\.[^/]+$/.test(path) || /\.(?:zh|en)$/.test(path)) &&
-    /^\/(?:about|company|contact|privacy|terms|support|products|prices|pricing|referral|download|docs|blogs|blog|ebooks|services|xworkmate-suite|xcloudflow|xscopehub|xconnect|global-mesh|cloud_iac|github)(?:\/|$)/.test(
+    /^\/(?:about|company|contact|privacy|terms|support|products|prices|pricing|referral|download|docs|blogs|blog|ebooks|services|xworkmate-suite|xcloudflow|xscopehub|xconnect|global-mesh)(?:\/|$)/.test(
       path,
     )
   )

@@ -595,8 +595,6 @@ describe.each(["GET", "HEAD"])("%s legacy www marketing pages", (method) => {
     "/xscopehub",
     "/xconnect",
     "/global-mesh",
-    "/cloud_iac",
-    "/github",
     "/referral",
     ...[
       "about",
@@ -643,6 +641,8 @@ describe.each(["GET", "HEAD"])("%s legacy www marketing pages", (method) => {
     "/products/static/icon",
     "/unknown",
     "/aboutness",
+    "/cloud_iac",
+    "/github",
     "/products/image.png",
     "/products/callback",
   ])("does not send %s to the brand home", (path) => {
