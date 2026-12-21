@@ -61,7 +61,7 @@ describe("snapshot plans", () => {
     expect(() =>
       createSnapshotPlan({
         mode: "preview",
-        inputs: { repositories: "ai-workspace-services/accounts" },
+        inputs: { repositories: "shipyard-kit/accounts" },
       }),
     ).toThrow("import_requires_full_snapshot");
     expect(() =>

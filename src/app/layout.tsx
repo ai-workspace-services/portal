@@ -39,9 +39,9 @@ function buildOrganizationJsonLd(origin: string, includeId = true) {
     logo: `${origin}/icons/cloudnative_32.png`,
     description: DEFAULT_DESCRIPTION,
     sameAs: [
-      'https://github.com/ai-workspace-lab',
-      'https://github.com/ai-workspace-xstream',
-      'https://github.com/ai-workspace-infra',
+      'https://github.com/shipyard-kit',
+      'https://github.com/shipyard-products',
+      'https://github.com/cloud-neutral-infra',
       'https://x.com/manbuzhe2026',
       'https://www.linkedin.com/in/haitaopan/',
     ],
@@ -122,7 +122,7 @@ function buildJsonLdGraph(profile: SiteHostProfile, siteUrl: string) {
                 '@type': 'SoftwareSourceCode',
                 name: 'Open Platform',
                 url: `${BRAND_ORIGIN}/products/open-platform`,
-                codeRepository: 'https://github.com/ai-workspace-infra/platform-ops-toolkit',
+                codeRepository: 'https://github.com/cloud-neutral-infra/platform-ops-toolkit',
                 description:
                   'Self-managed open infrastructure and multi-cloud governance solution combining IaC, GitOps, Vault, and observability.',
               },

@@ -11,11 +11,11 @@ Treat the repositories as separate sources of truth:
 
 | Concern | Owner |
 | --- | --- |
-| Portal UI, routing, interaction, API proxying, presentation | `ai-workspace-services/portal` |
+| Portal UI, routing, interaction, API proxying, presentation | `shipyard-kit/portal` |
 | Static website and product copy | `haitaopanhq/knowledge` under `content/website/` |
 | Product documentation | `haitaopanhq/knowledge` under `docs/` |
 | Product technical blogs | `haitaopanhq/knowledge` under `content/` |
-| Deployment and runtime business configuration | `ai-workspace-infra/gitops` |
+| Deployment and runtime business configuration | `cloud-neutral-infra/gitops` |
 
 Portal consumes website content at build time through a normal Git clone. Do
 not introduce a GitHub API dependency, a runtime content fetch, or a browser

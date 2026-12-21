@@ -3,7 +3,7 @@
 /**
  * 订阅与计费 —— Micro SaaS 模版第 3 页
  *
- * 设计稿：ai-workspace-services/.github → design-system/micro-saas-模版/03-billing.html
+ * 设计稿：shipyard-kit/.github → design-system/micro-saas-模版/03-billing.html
  *
  * 相对原版的三处改动：
  * 1. MFA 限制原本同时以「右上角灰紫禁用按钮」和「黄色横幅」两种形式出现，

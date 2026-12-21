@@ -2,7 +2,7 @@
 
 /**
  * 产品截图框 —— Micro SaaS 模版
- * 设计稿：ai-workspace-services/.github → design-system/micro-saas-模版
+ * 设计稿：shipyard-kit/.github → design-system/micro-saas-模版
  *
  * 图文展示与首页预览带共用同一个框：顶部窗口条 + 固定比例的画面区。
  * 内容侧没给图（CMS 还没配、或该产品暂时没有截图）时渲染同尺寸的虚线

@@ -35,7 +35,7 @@ describe("company identity", () => {
     expect(COMPANY_LEGAL_NAME).toBe("XWork Technologies LLC");
     expect(COMPANY_SUPPORT_EMAIL).toMatch(/@xworktech\.com$/);
     expect(COMPANY_CONTACT_EMAIL).toMatch(/@xworktech\.com$/);
-    expect(COMPANY_GITHUB_URL).toBe("https://github.com/ai-workspace-lab");
+    expect(COMPANY_GITHUB_URL).toBe("https://github.com/shipyard-kit");
   });
 
   it("publishes repositories and downloads for every product page", () => {
@@ -51,7 +51,7 @@ describe("company identity", () => {
       expect(sources.repositories.length, slug).toBeGreaterThan(0);
       expect(sources.downloads.length, slug).toBeGreaterThan(0);
       for (const link of [...sources.repositories, ...sources.downloads]) {
-        expect(link.href).toMatch(/^https:\/\/github\.com\/ai-workspace-(lab|xstream|services|infra)\//);
+        expect(link.href).toMatch(/^https:\/\/github\.com\/(shipyard-kit|shipyard-products|cloud-neutral-infra)\//);
       }
     }
   });
@@ -59,6 +59,7 @@ describe("company identity", () => {
   it("keeps personal mailboxes and legacy brands off the public surface", () => {
     expect(grepPublicSurface("@gmail\\.com")).toEqual([]);
     expect(grepPublicSurface("github\\.com/x-evor|\"x-evor/")).toEqual([]);
+    expect(grepPublicSurface("github\\.com/(ai-workspace-(lab|xstream|services|infra)|ai-desktop-lab)")).toEqual([]);
     expect(grepPublicSurface("©[^\\n]*onwalk")).toEqual([]);
     expect(grepPublicSurface("https://www\\.svc\\.plus")).toEqual([]);
     expect(grepPublicSurface("console\\.svc\\.plus/download")).toEqual([]);

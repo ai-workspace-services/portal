@@ -12,5 +12,5 @@ export const metadata = {
 };
 
 export default function GithubRedirectPage() {
-  redirect("https://github.com/ai-workspace-lab");
+  redirect("https://github.com/shipyard-kit");
 }

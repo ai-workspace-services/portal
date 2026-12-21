@@ -2,7 +2,7 @@
 
 /**
  * 产品页 Hero —— Micro SaaS 模版
- * 设计稿：ai-workspace-services/.github → design-system/micro-saas-模版
+ * 设计稿：shipyard-kit/.github → design-system/micro-saas-模版
  *
  * 数据契约不变（WebsiteHeroPayload），只换视觉：轻字重大字号、
  * 圆角收敛、平面无阴影。

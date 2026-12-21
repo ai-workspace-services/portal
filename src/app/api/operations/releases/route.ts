@@ -5,7 +5,7 @@ import { isOperationsUser } from "@server/account/adminAccess";
 import { isReleaseCatalog } from "@/modules/extensions/builtin/platform-operations/lib/release-status";
 
 const CATALOG_URL =
-  "https://raw.githubusercontent.com/ai-workspace-infra/platform-ops-toolkit/release-status/releases.json";
+  "https://raw.githubusercontent.com/cloud-neutral-infra/platform-ops-toolkit/release-status/releases.json";
 export async function GET(request: NextRequest) {
   const session = await getAccountSession(request);
   if (!session.user || !session.token)

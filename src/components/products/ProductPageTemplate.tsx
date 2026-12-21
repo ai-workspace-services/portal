@@ -2,7 +2,7 @@
 
 /**
  * 产品页模板 —— Micro SaaS 模版
- * 设计稿：ai-workspace-services/.github → design-system/micro-saas-模版
+ * 设计稿：shipyard-kit/.github → design-system/micro-saas-模版
  *
  * 结构与数据契约保持 #219 引入的形态（服务端 getProduct 取 CMS 内容）。
  * 导航与页脚改用 xds 版站点组件，整页（含 chrome）都在 .xds 作用域内，

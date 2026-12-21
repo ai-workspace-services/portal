@@ -2,7 +2,7 @@
 
 /**
  * 产品页图文展示 —— Micro SaaS 模版
- * 设计稿：ai-workspace-services/.github → design-system/micro-saas-模版
+ * 设计稿：shipyard-kit/.github → design-system/micro-saas-模版
  *
  * 保留左右交替的版式与 icon 映射，去掉模糊光晕和 shadow-2xl：
  * 规范里深度由边框强度表达，平面元素不投影。

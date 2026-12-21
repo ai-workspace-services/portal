@@ -8,7 +8,7 @@ export type GitOpsPolicyTarget = {
 };
 
 export const DEFAULT_GITOPS_TARGET: GitOpsPolicyTarget = {
-  repository: "ai-workspace-infra/gitops",
+  repository: "cloud-neutral-infra/gitops",
   branch: "main",
   path: "topology/xconnect/routing-policy.yaml",
   commitMessage: "chore(xconnect): sync three-tier routing policy from portal",

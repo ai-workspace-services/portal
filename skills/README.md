@@ -1,7 +1,7 @@
 # Skills in this repository
 
 **项目级标准不在这里。** 它们统一定义在
-[`ai-workspace-lab/xworkspace-core-skills`](https://github.com/ai-workspace-lab/xworkspace-core-skills)，
+[`shipyard-products/xworkspace-core-skills`](https://github.com/shipyard-products/xworkspace-core-skills)，
 本仓库直接引用，不再复制一份。
 
 `skills/` 下只保留**只对 portal 成立**的规范——离开这个仓库就没有意义的那些。

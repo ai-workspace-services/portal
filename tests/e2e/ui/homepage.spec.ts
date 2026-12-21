@@ -18,10 +18,10 @@ const LOCALES = [
 const OFFERINGS = ["XWorkmate", "XConnect", "XConnect Zero", "Open Platform"];
 
 const REPOS = [
-  "ai-workspace-lab/xworkmate-app",
-  "ai-workspace-xstream/xconnect-app",
-  "ai-workspace-xstream/xconnect-one",
-  "ai-workspace-infra/platform-ops-toolkit",
+  "shipyard-products/xworkmate-app",
+  "shipyard-products/xconnect-app",
+  "shipyard-products/xconnect-one",
+  "cloud-neutral-infra/platform-ops-toolkit",
 ];
 
 function goalRow(page: Page, name: string) {

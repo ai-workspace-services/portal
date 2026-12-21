@@ -17,7 +17,7 @@
         },
         {
           "label": "GitHub",
-          "href": "https://github.com/ai-workspace-xstream/xconnect-app"
+          "href": "https://github.com/shipyard-products/xconnect-app"
         }
       ],
       "cta": {
@@ -106,11 +106,11 @@
       "description": "XConnect 是开源项目，欢迎参与、反馈与共建。",
       "cta": {
         "label": "查看源码",
-        "href": "https://github.com/ai-workspace-xstream/xconnect-app"
+        "href": "https://github.com/shipyard-products/xconnect-app"
       },
       "downloadCta": {
         "label": "版本与下载",
-        "href": "https://github.com/ai-workspace-xstream/xconnect-app/releases/latest"
+        "href": "https://github.com/shipyard-products/xconnect-app/releases/latest"
       },
       "pricingCta": {
         "label": "查看价格",
@@ -244,7 +244,7 @@
         },
         {
           "label": "GitHub",
-          "href": "https://github.com/ai-workspace-xstream/xconnect-app"
+          "href": "https://github.com/shipyard-products/xconnect-app"
         }
       ],
       "cta": {
@@ -333,11 +333,11 @@
       "description": "XConnect is open source. Contributions, feedback, and ideas are welcome.",
       "cta": {
         "label": "View source",
-        "href": "https://github.com/ai-workspace-xstream/xconnect-app"
+        "href": "https://github.com/shipyard-products/xconnect-app"
       },
       "downloadCta": {
         "label": "Releases and downloads",
-        "href": "https://github.com/ai-workspace-xstream/xconnect-app/releases/latest"
+        "href": "https://github.com/shipyard-products/xconnect-app/releases/latest"
       },
       "pricingCta": {
         "label": "View pricing",

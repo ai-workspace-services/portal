@@ -21,7 +21,7 @@
         },
         {
           "label": "GitHub",
-          "href": "https://github.com/ai-workspace-lab"
+          "href": "https://github.com/shipyard-products"
         }
       ],
       "cta": {
@@ -111,7 +111,7 @@
       "description": "预置 Architect 架构师、Engineer 研发工程师、Researcher 研究员与 Worker 执行者，根据任务复杂度自动拆解与长程执行。",
       "cta": {
         "label": "查看架构指南",
-        "href": "https://github.com/ai-workspace-lab"
+        "href": "https://github.com/shipyard-products"
       },
       "note": "支持根据团队研发规范灵活自定义智能体技能与角色职责。",
       "image": "/marketing/xworkmate/roles-workflow.png",
@@ -123,11 +123,11 @@
       "description": "XWorkmate 依托开源生态与公开代码构建，核心仓库归档于 GitHub 组织下，欢迎参与共建。",
       "cta": {
         "label": "前往 GitHub 组织",
-        "href": "https://github.com/ai-workspace-lab"
+        "href": "https://github.com/shipyard-products"
       },
       "downloadCta": {
         "label": "获取各端客户端",
-        "href": "https://github.com/ai-workspace-lab"
+        "href": "https://github.com/shipyard-products"
       },
       "pricingCta": {
         "label": "查看价格方案",
@@ -199,7 +199,7 @@
         },
         {
           "label": "GitHub",
-          "href": "https://github.com/ai-workspace-lab"
+          "href": "https://github.com/shipyard-products"
         }
       ],
       "cta": {
@@ -289,7 +289,7 @@
       "description": "Pre-configured Architect, Engineer, Researcher, and Worker agents automatically decompose tasks and deliver verified outcomes.",
       "cta": {
         "label": "Explore Architecture Guide",
-        "href": "https://github.com/ai-workspace-lab"
+        "href": "https://github.com/shipyard-products"
       },
       "note": "Fully customizable skills and agent definitions tailored to your team workflows.",
       "image": "/marketing/xworkmate/roles-workflow.png",
@@ -301,11 +301,11 @@
       "description": "XWorkmate embraces open source. Core projects and tooling are hosted under our GitHub organization for transparent community contribution.",
       "cta": {
         "label": "Visit GitHub Organization",
-        "href": "https://github.com/ai-workspace-lab"
+        "href": "https://github.com/shipyard-products"
       },
       "downloadCta": {
         "label": "Downloads & Releases",
-        "href": "https://github.com/ai-workspace-lab"
+        "href": "https://github.com/shipyard-products"
       },
       "pricingCta": {
         "label": "Pricing & Plans",
