@@ -11,7 +11,12 @@ import {
 import { SESSION_COOKIE_NAME } from "./lib/authGateway";
 import { CONSOLE_ORIGIN, isConsolePath } from "./lib/consoleNavigation";
 import { copyEntryQuery, publicEntry } from "./lib/publicEntry";
-import { normalizeHost } from "./lib/seoHostPolicy";
+import {
+  OPEN_PLATFORM_HOST,
+  XCONNECT_ZERO_HOST,
+  XWORKMATE_HOST,
+  normalizeHost,
+} from "./lib/seoHostPolicy";
 import { XCONNECT_HOST } from "./lib/xconnect-site";
 
 const NOINDEX_PATH_PREFIXES = [
@@ -94,6 +99,30 @@ function rewriteToAgentMarkdown(
   return attachAgentDiscoveryHeaders(NextResponse.rewrite(target), origin);
 }
 
+function buildLowercaseProductRedirectUrl(request: NextRequest): URL {
+  const target = request.nextUrl.clone();
+  target.pathname = request.nextUrl.pathname.toLowerCase();
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+  if (forwardedHost) {
+    const forwardedProto = request.headers
+      .get("x-forwarded-proto")
+      ?.split(",")[0]
+      ?.trim();
+    const protocol =
+      forwardedProto === "http" || forwardedProto === "https"
+        ? `${forwardedProto}:`
+        : target.protocol;
+    return new URL(
+      `${target.pathname}${target.search}`,
+      `${protocol}//${forwardedHost}`,
+    );
+  }
+  return target;
+}
+
 function temporaryRedirect(target: URL, pathname: string) {
   const response = NextResponse.redirect(target, 307);
   response.headers.set("Cache-Control", "private, no-store");
@@ -112,9 +141,9 @@ export function middleware(request: NextRequest) {
 
   const productHostRoutes: Record<string, string> = {
     [XCONNECT_HOST]: "/products/xconnect",
-    "xworkmate.svc.plus": "/products/xworkmate",
-    "xconnect-zero.svc.plus": "/products/xconnect-zero",
-    "openplatform.svc.plus": "/products/open-platform",
+    [XWORKMATE_HOST]: "/products/xworkmate",
+    [XCONNECT_ZERO_HOST]: "/products/xconnect-zero",
+    [OPEN_PLATFORM_HOST]: "/products/open-platform",
   };
   const productHomePath = productHostRoutes[host];
 
@@ -134,6 +163,13 @@ export function middleware(request: NextRequest) {
     if (target) {
       copyEntryQuery(target, request.nextUrl.searchParams);
       return temporaryRedirect(target, target.pathname);
+    }
+
+    if (/^\/products(?:\/|$)/i.test(pathname) && /[A-Z]/.test(pathname)) {
+      return NextResponse.redirect(
+        buildLowercaseProductRedirectUrl(request),
+        301,
+      );
     }
 
     // Keep the configured console boundary for existing non-entry routes.

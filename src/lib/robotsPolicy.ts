@@ -4,9 +4,12 @@ import {
   ANTHROPIC_BLOCKED_AGENTS,
   BRAND_ORIGIN,
   CONSOLE_HOST,
+  OPEN_PLATFORM_ORIGIN,
   RESTRICTED_CONTENT_AGENTS,
   SVC_PLUS_ORIGIN,
   XCONNECT_ORIGIN,
+  XCONNECT_ZERO_ORIGIN,
+  XWORKMATE_ORIGIN,
   normalizeHost,
   resolveHostProfile,
   type SiteHostProfile,
@@ -19,6 +22,9 @@ const CONTENT_SIGNAL_PROFILES = new Set<SiteHostProfile>([
   "brand",
   "svc-plus",
   "xconnect",
+  "xworkmate",
+  "xconnect-zero",
+  "open-platform",
   "console",
 ]);
 
@@ -97,6 +103,7 @@ const SVC_PLUS_DISALLOW_PATHS = [
 ];
 
 const XCONNECT_ALLOW_PATHS = ["/", "/referral", "/_next/static/", "/_next/image"];
+const PRODUCT_LANDING_ALLOW_PATHS = ["/", "/_next/static/", "/_next/image"];
 const XCONNECT_DISALLOW_PATHS = [
   "/panel/",
   "/admin/",
@@ -168,6 +175,45 @@ export function buildRobotsConfig(
           })),
         ],
         sitemap: `${XCONNECT_ORIGIN}/sitemap.xml`,
+      };
+
+    case "xworkmate":
+      return {
+        rules: [
+          { userAgent: [...ANTHROPIC_BLOCKED_AGENTS], disallow: "/*" },
+          ...PUBLIC_PLATFORM_ALLOWED_AGENTS.map((userAgent) => ({
+            userAgent,
+            allow: PRODUCT_LANDING_ALLOW_PATHS,
+            disallow: XCONNECT_DISALLOW_PATHS,
+          })),
+        ],
+        sitemap: `${XWORKMATE_ORIGIN}/sitemap.xml`,
+      };
+
+    case "xconnect-zero":
+      return {
+        rules: [
+          { userAgent: [...ANTHROPIC_BLOCKED_AGENTS], disallow: "/*" },
+          ...PUBLIC_PLATFORM_ALLOWED_AGENTS.map((userAgent) => ({
+            userAgent,
+            allow: PRODUCT_LANDING_ALLOW_PATHS,
+            disallow: XCONNECT_DISALLOW_PATHS,
+          })),
+        ],
+        sitemap: `${XCONNECT_ZERO_ORIGIN}/sitemap.xml`,
+      };
+
+    case "open-platform":
+      return {
+        rules: [
+          { userAgent: [...ANTHROPIC_BLOCKED_AGENTS], disallow: "/*" },
+          ...PUBLIC_PLATFORM_ALLOWED_AGENTS.map((userAgent) => ({
+            userAgent,
+            allow: PRODUCT_LANDING_ALLOW_PATHS,
+            disallow: XCONNECT_DISALLOW_PATHS,
+          })),
+        ],
+        sitemap: `${OPEN_PLATFORM_ORIGIN}/sitemap.xml`,
       };
 
     case "console":

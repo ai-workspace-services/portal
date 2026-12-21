@@ -191,6 +191,60 @@ describe("dynamic robots.txt policy and route", () => {
     expect(result.sitemap).toBe("https://xconnect.svc.plus/sitemap.xml");
   });
 
+  it.each([
+    {
+      host: "xworkmate.svc.plus",
+      sitemap: "https://xworkmate.svc.plus/sitemap.xml",
+    },
+    {
+      host: "xconnect-zero.svc.plus",
+      sitemap: "https://xconnect-zero.svc.plus/sitemap.xml",
+    },
+    {
+      host: "openplatform.svc.plus",
+      sitemap: "https://openplatform.svc.plus/sitemap.xml",
+    },
+  ])(
+    "exposes public product landing on $host while blocking Anthropic and private paths",
+    ({ host, sitemap }) => {
+      const result = buildRobotsConfig(host);
+      const rules = Array.isArray(result.rules) ? result.rules : [result.rules];
+
+      expect(rules[0]).toEqual({
+        userAgent: anthropicAgents,
+        disallow: "/*",
+      });
+
+      for (const agent of [
+        "Googlebot",
+        "Bingbot",
+        "OAI-SearchBot",
+        "ChatGPT-User",
+        "PerplexityBot",
+        "Perplexity-User",
+        "Applebot",
+        "DuckAssistBot",
+        "GrokBot",
+        "*",
+      ]) {
+        const rule = rules.find((entry) => entry.userAgent === agent);
+        expect(rule, agent).toBeDefined();
+        expect(rule?.allow).toEqual(["/", "/_next/static/", "/_next/image"]);
+        expect(rule?.disallow).toEqual([
+          "/panel/",
+          "/admin/",
+          "/api/",
+          "/internal/",
+          "/login",
+          "/register",
+          "/_next/data/",
+        ]);
+      }
+
+      expect(result.sitemap).toBe(sitemap);
+    },
+  );
+
   it("opens docs and blogs on the console alias while brand-only routes stay canonical", () => {
     const result = buildRobotsConfig(" Console.SVC.plus:443, proxy.local");
 
@@ -234,6 +288,22 @@ describe("dynamic robots.txt policy and route", () => {
       {
         host: "xconnect.svc.plus",
         expectedSitemaps: ["Sitemap: https://xconnect.svc.plus/sitemap.xml"],
+      },
+      {
+        host: "xworkmate.svc.plus",
+        expectedSitemaps: ["Sitemap: https://xworkmate.svc.plus/sitemap.xml"],
+      },
+      {
+        host: "xconnect-zero.svc.plus",
+        expectedSitemaps: [
+          "Sitemap: https://xconnect-zero.svc.plus/sitemap.xml",
+        ],
+      },
+      {
+        host: "openplatform.svc.plus",
+        expectedSitemaps: [
+          "Sitemap: https://openplatform.svc.plus/sitemap.xml",
+        ],
       },
       {
         host: "console.svc.plus",
