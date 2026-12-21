@@ -10,7 +10,7 @@ const RESPONSE_HEADERS = {
 } as const;
 
 const SKILLS_REPOSITORY =
-  "https://github.com/ai-workspace-lab/xworkspace-core-skills";
+  "https://github.com/shipyard-products/xworkspace-core-skills";
 
 const CORE_SKILLS = [
   {

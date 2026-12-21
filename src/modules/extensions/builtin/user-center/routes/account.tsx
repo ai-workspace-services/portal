@@ -7,7 +7,7 @@ import { cloudHubCopy } from "@/lib/cloud-hub-copy";
 /**
  * 用户中心 —— Micro SaaS 模版第 2 页
  *
- * 设计稿：ai-workspace-services/.github → design-system/micro-saas-模版/02-user-center.html
+ * 设计稿：shipyard-kit/.github → design-system/micro-saas-模版/02-user-center.html
  *
  * 相对原版的三处结构性改动：
  * 1. 三个引导步骤原本挂三个同等权重的按钮（第 2 步还是最抢眼的蓝色实心），

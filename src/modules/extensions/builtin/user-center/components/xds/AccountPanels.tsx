@@ -3,7 +3,7 @@
 /**
  * 用户中心 —— Micro SaaS 模版第 2 页的组成面板
  *
- * 设计稿：ai-workspace-services/.github → design-system/micro-saas-模版/02-user-center.html
+ * 设计稿：shipyard-kit/.github → design-system/micro-saas-模版/02-user-center.html
  *
  * 数据纪律（沿用 design-qa.md 里已经写死的约束）：
  * 节点卡只渲染 API 实际返回的 name / address / server_name / port / protocols。

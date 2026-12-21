@@ -212,7 +212,7 @@ describe(".well-known agent discovery routes", () => {
           organization: "XWork Technologies LLC",
           url: BRAND_ORIGIN,
         },
-        repository: "https://github.com/ai-workspace-lab/xworkspace-core-skills",
+        repository: "https://github.com/shipyard-products/xworkspace-core-skills",
         license: "MIT",
         discoveryUrl: `${BRAND_ORIGIN}/.well-known/agent-skills/index.json`,
       });
@@ -231,7 +231,7 @@ describe(".well-known agent discovery routes", () => {
         expect(skill.description).toBeTruthy();
         expect(skill.url).toMatch(
           new RegExp(
-            `^https://github\\.com/ai-workspace-lab/xworkspace-core-skills/blob/main/skills/.+/${skill.id}/SKILL\\.md$`,
+            `^https://github\\.com/shipyard-products/xworkspace-core-skills/blob/main/skills/.+/${skill.id}/SKILL\\.md$`,
           ),
         );
       }

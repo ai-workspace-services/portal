@@ -60,7 +60,7 @@ describe("release proxy", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(fetch).toHaveBeenCalledWith(
-      "https://raw.githubusercontent.com/ai-workspace-infra/platform-ops-toolkit/release-status/releases.json",
+      "https://raw.githubusercontent.com/cloud-neutral-infra/platform-ops-toolkit/release-status/releases.json",
       expect.objectContaining({ headers: { Accept: "application/json" } }),
     );
     expect(JSON.stringify(vi.mocked(fetch).mock.calls)).not.toContain(

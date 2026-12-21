@@ -3,7 +3,7 @@
 /**
  * XConnect Micro SaaS 模版 —— 基础组件
  *
- * 规范来源：ai-workspace-services/.github → design-system/micro-saas-模版
+ * 规范来源：shipyard-kit/.github → design-system/micro-saas-模版
  * 样式来自 src/app/xds.css，全部类名以 `xds-` 前缀命名、变量挂在 `.xds`
  * 作用域下，所以这些组件必须放在带 `.xds` class 的容器内使用。
  *

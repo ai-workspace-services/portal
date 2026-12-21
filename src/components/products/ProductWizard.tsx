@@ -2,7 +2,7 @@
 
 /**
  * 产品页向导 —— Micro SaaS 模版
- * 设计稿：ai-workspace-services/.github → design-system/micro-saas-模版
+ * 设计稿：shipyard-kit/.github → design-system/micro-saas-模版
  *
  * 向导是转化主干而不是装饰：三格无缝拼接、STEP 0N 眉标、
  * 区块末尾只留一个 primary 按钮（规范第 5.1 节：一个视觉区块只能有一个 primary）。

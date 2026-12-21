@@ -81,7 +81,7 @@ describe("buildDownloadCatalog", () => {
         entries: [
           {
             name: "XWorkmate-1.2.0.dmg",
-            href: "https://github.com/ai-workspace-lab/xworkmate-app/releases/download/v1.2.0-build.851/XWorkmate-1.2.0.dmg",
+            href: "https://github.com/shipyard-products/xworkmate-app/releases/download/v1.2.0-build.851/XWorkmate-1.2.0.dmg",
             type: "file",
             lastModified: "2026-08-12T01:08:34.000Z",
           },
@@ -106,7 +106,7 @@ describe("buildDownloadCatalog", () => {
         ?.platforms.find((platform) => platform.id === "macos")?.asset,
     ).toMatchObject({
       name: "XWorkmate-1.2.0.dmg",
-      href: "https://github.com/ai-workspace-lab/xworkmate-app/releases/download/v1.2.0-build.851/XWorkmate-1.2.0.dmg",
+      href: "https://github.com/shipyard-products/xworkmate-app/releases/download/v1.2.0-build.851/XWorkmate-1.2.0.dmg",
       source: "github-release",
     });
   });
@@ -118,31 +118,31 @@ describe("buildDownloadCatalog", () => {
         entries: [
           {
             name: "app-release.aab",
-            href: "https://github.com/ai-workspace-xstream/xconnect-app/releases/download/latest-43702841981-33947f3/app-release.aab",
+            href: "https://github.com/shipyard-products/xconnect-app/releases/download/latest-43702841981-33947f3/app-release.aab",
             type: "file",
             lastModified: "2026-11-15T10:29:28Z",
           },
           {
             name: "xconnect.app.zip",
-            href: "https://github.com/ai-workspace-xstream/xconnect-app/releases/download/latest-43702841981-33947f3/xconnect.app.zip",
+            href: "https://github.com/shipyard-products/xconnect-app/releases/download/latest-43702841981-33947f3/xconnect.app.zip",
             type: "file",
             lastModified: "2026-11-15T10:29:28Z",
           },
           {
             name: "xconnect-linux.zip",
-            href: "https://github.com/ai-workspace-xstream/xconnect-app/releases/download/latest-43702841981-33947f3/xconnect-linux.zip",
+            href: "https://github.com/shipyard-products/xconnect-app/releases/download/latest-43702841981-33947f3/xconnect-linux.zip",
             type: "file",
             lastModified: "2026-11-15T10:29:28Z",
           },
           {
             name: "xconnect-latest-33947f3.dmg",
-            href: "https://github.com/ai-workspace-xstream/xconnect-app/releases/download/latest-43702841981-33947f3/xconnect-latest-33947f3.dmg",
+            href: "https://github.com/shipyard-products/xconnect-app/releases/download/latest-43702841981-33947f3/xconnect-latest-33947f3.dmg",
             type: "file",
             lastModified: "2026-11-15T10:29:28Z",
           },
           {
             name: "xconnect.dmg",
-            href: "https://github.com/ai-workspace-xstream/xconnect-app/releases/download/latest-43702841981-33947f3/xconnect.dmg",
+            href: "https://github.com/shipyard-products/xconnect-app/releases/download/latest-43702841981-33947f3/xconnect.dmg",
             type: "file",
             lastModified: "2026-11-15T10:29:28Z",
           },

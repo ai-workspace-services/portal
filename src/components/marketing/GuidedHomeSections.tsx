@@ -89,7 +89,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
         summary: "在一个工作空间内连接大模型、智能体、工具与项目上下文。",
         short: "在一个工作空间内连接大模型、智能体、工具与项目上下文。",
         platforms: "macOS · Windows · Linux · iOS · Android · Web",
-        repo: "ai-workspace-lab/xworkmate-app",
+        repo: "shipyard-products/xworkmate-app",
         license: "Apache-2.0",
         guideLabel: "查看 XWorkmate 指南",
         downloadLabel: "下载客户端",
@@ -108,7 +108,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
           "面向五大主流终端的开源 AI 加速客户端，支持线路选择与实时网络质量检测。",
         short: "为常用 AI 服务选择合适的加速线路。",
         platforms: "iOS · Android (Google Play) · Windows (Store) · macOS · Linux",
-        repo: "ai-workspace-xstream/xconnect-app",
+        repo: "shipyard-products/xconnect-app",
         license: "Apache-2.0",
         guideLabel: "查看 XConnect 指南",
         downloadLabel: "前往下载页",
@@ -127,7 +127,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
           "基于单二进制终端与 Linux 中继的私有零信任内网隧道，支持全链路私有化部署。",
         short: "在企业内网安全接入模型与工具，满足合规与数据边界要求。",
         platforms: "Linux · macOS · Docker (无 systemd) · Windows",
-        repo: "ai-workspace-xstream/xconnect-one",
+        repo: "shipyard-products/xconnect-one",
         license: "Apache-2.0",
         guideLabel: "查看 XConnect Zero 指南",
         downloadLabel: "下载终端",
@@ -146,7 +146,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
           "把开放 AI 工作台与零信任底座完整部署到自己的基础设施，整合 IaC、GitOps、Vault 与可观测性。",
         short: "基于开放架构构建企业级 AI 工作平台，灵活扩展与集成。",
         platforms: "Kubernetes / K3s · Terraform / OpenTofu · Flux + Flagger · Vault",
-        repo: "ai-workspace-infra/platform-ops-toolkit",
+        repo: "cloud-neutral-infra/platform-ops-toolkit",
         license: "Open Source",
         guideLabel: "查看 Open Platform 指南",
         downloadLabel: "获取部署资源",
@@ -229,7 +229,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
         short:
           "Connect models, agents, tools, and project context in a single workspace.",
         platforms: "macOS · Windows · Linux · iOS · Android · Web",
-        repo: "ai-workspace-lab/xworkmate-app",
+        repo: "shipyard-products/xworkmate-app",
         license: "Apache-2.0",
         guideLabel: "Read XWorkmate Guide",
         downloadLabel: "Download App",
@@ -254,7 +254,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
           "Open-source cross-platform AI acceleration client with route selection and live network quality checks.",
         short: "Check and troubleshoot model access, network, and service reachability.",
         platforms: "iOS · Android (Google Play) · Windows (Store) · macOS · Linux",
-        repo: "ai-workspace-xstream/xconnect-app",
+        repo: "shipyard-products/xconnect-app",
         license: "Apache-2.0",
         guideLabel: "Read XConnect Guide",
         downloadLabel: "Open Downloads",
@@ -277,7 +277,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
         short:
           "Reach models and tools inside your network securely, within compliance and data boundaries.",
         platforms: "Linux · macOS · Docker (no-systemd) · Windows",
-        repo: "ai-workspace-xstream/xconnect-one",
+        repo: "shipyard-products/xconnect-one",
         license: "Apache-2.0",
         guideLabel: "Read XConnect Zero Guide",
         downloadLabel: "Download Endpoint",
@@ -297,7 +297,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
         short:
           "Build an enterprise AI workspace platform on an open architecture, extensible and integrable.",
         platforms: "Kubernetes / K3s · Terraform / OpenTofu · Flux + Flagger · Vault",
-        repo: "ai-workspace-infra/platform-ops-toolkit",
+        repo: "cloud-neutral-infra/platform-ops-toolkit",
         license: "Open Source",
         guideLabel: "Read Open Platform Guide",
         downloadLabel: "Get Deployment Resources",
@@ -829,20 +829,20 @@ export default function GuidedHomeSections({
               {t.verify.company}
             </BoundaryLink>
             <a
-              href="https://github.com/ai-workspace-lab"
+              href="https://github.com/shipyard-kit"
               target="_blank"
               rel="noopener noreferrer"
               className={verifyLinkClass}
             >
-              github.com/ai-workspace-lab
+              github.com/shipyard-kit
             </a>
             <a
-              href="https://github.com/ai-workspace-xstream"
+              href="https://github.com/shipyard-products"
               target="_blank"
               rel="noopener noreferrer"
               className={verifyLinkClass}
             >
-              github.com/ai-workspace-xstream
+              github.com/shipyard-products
             </a>
             <BoundaryLink href="/prices" className={verifyLinkClass}>
               {t.verify.prices}

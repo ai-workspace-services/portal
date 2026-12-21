@@ -7,7 +7,7 @@ export const COMPANY_BRAND_NAME = "XWork";
 export const COMPANY_SITE_URL = "https://xworktech.com";
 export const COMPANY_SUPPORT_EMAIL = "support@xworktech.com";
 export const COMPANY_CONTACT_EMAIL = "haitaopan@xworktech.com";
-export const COMPANY_GITHUB_URL = "https://github.com/ai-workspace-lab";
+export const COMPANY_GITHUB_URL = "https://github.com/shipyard-kit";
 type ProductSourceLink = {
   label: string;
   href: string;
@@ -35,67 +35,67 @@ const latestRelease = (fullName: string, label: string): ProductSourceLink => ({
 export const PRODUCT_SOURCES: Record<string, ProductSources> = {
   xworkmate: {
     repositories: [
-      repo("ai-workspace-lab/xworkmate-app"),
-      repo("ai-workspace-lab/xworkmate-bridge"),
-      repo("ai-workspace-lab/xworkspace-core-skills"),
-      repo("ai-workspace-lab/openclaw-multi-session-plugins"),
+      repo("shipyard-products/xworkmate-app"),
+      repo("shipyard-products/xworkmate-bridge"),
+      repo("shipyard-products/xworkspace-core-skills"),
+      repo("shipyard-products/openclaw-multi-session-plugins"),
     ],
     downloads: [
-      latestRelease("ai-workspace-lab/xworkmate-app", "XWorkmate App (macOS / Windows / Linux / Android)"),
-      latestRelease("ai-workspace-lab/xworkmate-bridge", "XWorkmate Bridge runtime"),
+      latestRelease("shipyard-products/xworkmate-app", "XWorkmate App (macOS / Windows / Linux / Android)"),
+      latestRelease("shipyard-products/xworkmate-bridge", "XWorkmate Bridge runtime"),
     ],
   },
   xconnect: {
     repositories: [
-      repo("ai-workspace-xstream/xconnect-app"),
-      repo("ai-workspace-xstream/xconnect-one"),
-      repo("ai-workspace-xstream/xconnect-gateway"),
-      repo("ai-workspace-xstream/xconnect-edge-agent"),
+      repo("shipyard-products/xconnect-app"),
+      repo("shipyard-products/xconnect-one"),
+      repo("shipyard-products/xconnect-gateway"),
+      repo("shipyard-products/xconnect-edge-agent"),
     ],
     downloads: [
-      latestRelease("ai-workspace-xstream/xconnect-app", "XConnect App (macOS / Windows / Linux / Android / iOS)"),
-      latestRelease("ai-workspace-xstream/xconnect-one", "XConnect One"),
+      latestRelease("shipyard-products/xconnect-app", "XConnect App (macOS / Windows / Linux / Android / iOS)"),
+      latestRelease("shipyard-products/xconnect-one", "XConnect One"),
     ],
   },
   "xconnect-zero": {
     repositories: [
-      repo("ai-workspace-xstream/xconnect-one"),
-      repo("ai-workspace-xstream/xconnect-gateway"),
+      repo("shipyard-products/xconnect-one"),
+      repo("shipyard-products/xconnect-gateway"),
     ],
     downloads: [
       latestRelease(
-        "ai-workspace-xstream/xconnect-one",
+        "shipyard-products/xconnect-one",
         "XConnect-One (macOS / Linux / Docker / Windows)",
       ),
     ],
   },
   "ai-workspace": {
     repositories: [
-      repo("ai-workspace-services/portal"),
-      repo("ai-workspace-services/accounts"),
-      repo("ai-workspace-services/gateway"),
+      repo("shipyard-kit/portal"),
+      repo("shipyard-kit/accounts"),
+      repo("shipyard-kit/edge-gateway"),
     ],
-    downloads: [latestRelease("ai-workspace-services/portal", "AI Workspace Portal release")],
+    downloads: [latestRelease("shipyard-kit/portal", "AI Workspace Portal release")],
   },
   "open-platform": {
     organization: {
-      label: "ai-workspace-infra",
-      href: "https://github.com/ai-workspace-infra",
+      label: "cloud-neutral-infra",
+      href: "https://github.com/cloud-neutral-infra",
     },
     repositories: [
-      repo("ai-workspace-services/portal"),
-      repo("ai-workspace-services/accounts"),
-      repo("ai-workspace-infra/platform-ops-toolkit"),
-      repo("ai-workspace-infra/gitops"),
-      repo("ai-workspace-infra/iac_modules"),
-      repo("ai-workspace-infra/playbooks"),
+      repo("shipyard-kit/portal"),
+      repo("shipyard-kit/accounts"),
+      repo("cloud-neutral-infra/platform-ops-toolkit"),
+      repo("cloud-neutral-infra/gitops"),
+      repo("cloud-neutral-infra/iac_modules"),
+      repo("cloud-neutral-infra/playbooks"),
     ],
     downloads: [
-      latestRelease("ai-workspace-infra/platform-ops-toolkit", "Platform Ops Toolkit release"),
+      latestRelease("cloud-neutral-infra/platform-ops-toolkit", "Platform Ops Toolkit release"),
     ],
   },
   "global-mesh": {
-    repositories: [repo("ai-workspace-infra/global-mesh")],
+    repositories: [repo("cloud-neutral-infra/global-mesh")],
     downloads: [],
   },
 };

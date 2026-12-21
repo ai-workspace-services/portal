@@ -106,7 +106,7 @@ describe("SnapshotOperationsPage", () => {
     fireEvent.click(screen.getByRole("radio", { name: "指定仓库" }));
     expect(screen.getByRole("button", { name: "创建计划" })).toBeDisabled();
     fireEvent.change(screen.getByRole("textbox", { name: "指定仓库" }), {
-      target: { value: "ai-workspace-services/accounts" },
+      target: { value: "shipyard-kit/accounts" },
     });
     expect(screen.getByRole("button", { name: "创建计划" })).toBeEnabled();
     expect(fetch).not.toHaveBeenCalled();

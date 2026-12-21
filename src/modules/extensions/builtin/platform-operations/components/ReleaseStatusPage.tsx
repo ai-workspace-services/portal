@@ -28,7 +28,7 @@ import type {
 } from "../lib/release-status";
 
 const WORKFLOW_URL =
-  "https://github.com/ai-workspace-infra/platform-ops-toolkit/actions/workflows/daily-main-snapshot.yaml";
+  "https://github.com/cloud-neutral-infra/platform-ops-toolkit/actions/workflows/daily-main-snapshot.yaml";
 const COLORS: Record<ReleaseState, string> = {
   success: "bg-blue-600 text-white",
   failed: "bg-red-600 text-white",
@@ -780,7 +780,7 @@ export default function ReleaseStatusPage({
                 <li key={g.runId}>
                   <a
                     className="text-[var(--color-primary)]"
-                    href={`https://github.com/ai-workspace-infra/platform-ops-toolkit/actions/runs/${g.runId}`}
+                    href={`https://github.com/cloud-neutral-infra/platform-ops-toolkit/actions/runs/${g.runId}`}
                     target="_blank"
                     rel="noreferrer"
                   >

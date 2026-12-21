@@ -2,7 +2,7 @@
 
 /**
  * 产品页收尾 CTA —— Micro SaaS 模版
- * 设计稿：ai-workspace-services/.github → design-system/micro-saas-模版
+ * 设计稿：shipyard-kit/.github → design-system/micro-saas-模版
  */
 
 import { Download } from "lucide-react";

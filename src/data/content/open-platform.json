@@ -79,19 +79,19 @@
           },
           {
             "label": "platform-ops-toolkit",
-            "href": "https://github.com/ai-workspace-infra/platform-ops-toolkit"
+            "href": "https://github.com/cloud-neutral-infra/platform-ops-toolkit"
           },
           {
             "label": "gitops",
-            "href": "https://github.com/ai-workspace-infra/gitops"
+            "href": "https://github.com/cloud-neutral-infra/gitops"
           },
           {
             "label": "iac_modules",
-            "href": "https://github.com/ai-workspace-infra/iac_modules"
+            "href": "https://github.com/cloud-neutral-infra/iac_modules"
           },
           {
             "label": "playbooks",
-            "href": "https://github.com/ai-workspace-infra/playbooks"
+            "href": "https://github.com/cloud-neutral-infra/playbooks"
           }
         ]
       },
@@ -119,7 +119,7 @@
         "links": [
           {
             "label": "GitHub 组织：ai-workspace-infra",
-            "href": "https://github.com/ai-workspace-infra"
+            "href": "https://github.com/cloud-neutral-infra"
           },
           {
             "label": "OIDC 无密钥 CI",
@@ -225,19 +225,19 @@
           },
           {
             "label": "platform-ops-toolkit",
-            "href": "https://github.com/ai-workspace-infra/platform-ops-toolkit"
+            "href": "https://github.com/cloud-neutral-infra/platform-ops-toolkit"
           },
           {
             "label": "gitops",
-            "href": "https://github.com/ai-workspace-infra/gitops"
+            "href": "https://github.com/cloud-neutral-infra/gitops"
           },
           {
             "label": "iac_modules",
-            "href": "https://github.com/ai-workspace-infra/iac_modules"
+            "href": "https://github.com/cloud-neutral-infra/iac_modules"
           },
           {
             "label": "playbooks",
-            "href": "https://github.com/ai-workspace-infra/playbooks"
+            "href": "https://github.com/cloud-neutral-infra/playbooks"
           }
         ]
       },
@@ -265,7 +265,7 @@
         "links": [
           {
             "label": "GitHub organization: ai-workspace-infra",
-            "href": "https://github.com/ai-workspace-infra"
+            "href": "https://github.com/cloud-neutral-infra"
           },
           {
             "label": "OIDC keyless CI",

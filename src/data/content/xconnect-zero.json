@@ -57,11 +57,11 @@
         "links": [
           {
             "label": "XConnect-One 源码与 Release",
-            "href": "https://github.com/ai-workspace-xstream/xconnect-one"
+            "href": "https://github.com/shipyard-products/xconnect-one"
           },
           {
             "label": "XConnect-Gateway 中继源码",
-            "href": "https://github.com/ai-workspace-xstream/xconnect-gateway"
+            "href": "https://github.com/shipyard-products/xconnect-gateway"
           },
           {
             "label": "XWorkmate（内置 XConnect-One 插件）",
@@ -133,11 +133,11 @@
         "links": [
           {
             "label": "XConnect-One Source & Releases",
-            "href": "https://github.com/ai-workspace-xstream/xconnect-one"
+            "href": "https://github.com/shipyard-products/xconnect-one"
           },
           {
             "label": "XConnect-Gateway Relay",
-            "href": "https://github.com/ai-workspace-xstream/xconnect-gateway"
+            "href": "https://github.com/shipyard-products/xconnect-gateway"
           },
           {
             "label": "XWorkmate (Built-in XConnect-One Plugin)",

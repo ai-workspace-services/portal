@@ -78,7 +78,7 @@ export function isReleaseCatalog(value: unknown): value is ReleaseCatalog {
         validDate(r.startedAt) &&
         (r.completedAt === null || validDate(r.completedAt)) &&
         r.url ===
-          `https://github.com/ai-workspace-infra/platform-ops-toolkit/actions/runs/${r.runId}` &&
+          `https://github.com/cloud-neutral-infra/platform-ops-toolkit/actions/runs/${r.runId}` &&
         Array.isArray(r.repositories) &&
         r.repositories.every(
           (p) =>

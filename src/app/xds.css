@@ -1,7 +1,7 @@
 /* ============================================================
    XConnect Micro SaaS 模版 — 作用域化设计系统 v1.0
    ------------------------------------------------------------
-   规范来源：ai-workspace-services/.github → design-system/micro-saas-模版
+   规范来源：shipyard-kit/.github → design-system/micro-saas-模版
 
    全部变量挂在 .xds 作用域下，全部组件类以 xds- 前缀命名。
    只有显式挂了 .xds 的页面会受影响，panel / dashboard / editor

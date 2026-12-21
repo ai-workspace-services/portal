@@ -9,23 +9,23 @@ const xconnect: ProductConfig = {
   tagline_en:
     "The connector for AI workspaces, with AI acceleration and real-time collaboration.",
   ogImage: "https://xworktech.com/assets/og/xconnect.png",
-  repoUrl: "https://github.com/ai-workspace-xstream",
-  docsQuickstart: "https://github.com/ai-workspace-xstream#readme",
-  docsApi: "https://github.com/ai-workspace-xstream/tree/main/docs",
-  docsIssues: "https://github.com/ai-workspace-xstream/issues",
+  repoUrl: "https://github.com/shipyard-products",
+  docsQuickstart: "https://github.com/shipyard-products/xconnect-app#readme",
+  docsApi: "https://github.com/shipyard-products/xconnect-docs",
+  docsIssues: "https://github.com/shipyard-products/xconnect-app/issues",
   blogUrl: "https://xworktech.com/blogs",
   videosUrl: "https://xworktech.com/docs",
-  downloadUrl: "https://github.com/ai-workspace-xstream/releases",
+  downloadUrl: "https://github.com/shipyard-products/xconnect-app/releases",
   editions: {
     selfhost: [
       {
         label: "GitHub 仓库",
-        href: "https://github.com/ai-workspace-xstream",
+        href: "https://github.com/shipyard-products",
         external: true,
       },
       {
         label: "部署指南",
-        href: "https://github.com/ai-workspace-xstream#readme",
+        href: "https://github.com/shipyard-products/xconnect-app#readme",
         external: true,
       },
     ],

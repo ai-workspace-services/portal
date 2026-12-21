@@ -21,7 +21,7 @@
         },
         {
           "label": "GitHub",
-          "href": "https://github.com/ai-workspace-lab"
+          "href": "https://github.com/shipyard-products"
         }
       ],
       "cta": {
@@ -111,7 +111,7 @@
       "description": "通过标准 stdio worker 协议无缝衔接各类 CLI 工具（Codex CLI、Claude Code CLI 等），长程研发成果结构化落盘并支持实时比对与热重载。",
       "cta": {
         "label": "查看架构指南",
-        "href": "https://github.com/ai-workspace-lab"
+        "href": "https://github.com/shipyard-products"
       },
       "note": "支持搭配 XWorkmate 客户端获得全功能桌面协同体验。",
       "image": "/marketing/ai-workspace/agent-flow.png",
@@ -123,7 +123,7 @@
       "description": "AI Workspace 依托开源生态构建，核心仓库归档于 GitHub 组织下，欢迎参与、反馈与共建。",
       "cta": {
         "label": "前往 GitHub 组织",
-        "href": "https://github.com/ai-workspace-lab"
+        "href": "https://github.com/shipyard-products"
       },
       "downloadCta": {
         "label": "下载 XWorkmate 客户端",
@@ -199,7 +199,7 @@
         },
         {
           "label": "GitHub",
-          "href": "https://github.com/ai-workspace-lab"
+          "href": "https://github.com/shipyard-products"
         }
       ],
       "cta": {
@@ -289,7 +289,7 @@
       "description": "Interfaces with standard CLI engines (Codex CLI, Claude Code CLI, etc.) via stdio worker contracts. Verified deliverables land directly on disk with live diffing and hot reload.",
       "cta": {
         "label": "Read Architecture Guide",
-        "href": "https://github.com/ai-workspace-lab"
+        "href": "https://github.com/shipyard-products"
       },
       "note": "Pair seamlessly with the XWorkmate client for the complete desktop workflow experience.",
       "image": "/marketing/ai-workspace/agent-flow.png",
@@ -301,7 +301,7 @@
       "description": "AI Workspace is fostered by the open-source community. Core projects and runtimes are hosted under our GitHub organization for open collaboration.",
       "cta": {
         "label": "Visit GitHub Organization",
-        "href": "https://github.com/ai-workspace-lab"
+        "href": "https://github.com/shipyard-products"
       },
       "downloadCta": {
         "label": "Get XWorkmate Client",

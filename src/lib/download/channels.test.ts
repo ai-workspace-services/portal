@@ -48,7 +48,7 @@ describe("download channels config & resolution", () => {
     const pkg = {
       path: "/releases/xconnect/v1.0.0/xconnect-windows.msi",
       githubUrl:
-        "https://github.com/ai-workspace-xstream/xconnect-app/releases/download/v1.0.0/xconnect-windows.msi",
+        "https://github.com/shipyard-products/xconnect-app/releases/download/v1.0.0/xconnect-windows.msi",
     };
 
     expect(

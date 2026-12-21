@@ -62,10 +62,10 @@ type ProductDefinition = Omit<DownloadCatalogProduct, "platforms"> & {
 };
 
 const GITHUB_RELEASES = {
-  xconnectApp: "https://github.com/ai-workspace-xstream/xconnect-app/releases",
-  xconnectOne: "https://github.com/ai-workspace-xstream/xconnect-one/releases",
-  xworkmateApp: "https://github.com/ai-workspace-lab/xworkmate-app/releases",
-  openPlatform: "https://github.com/ai-workspace-infra/artifacts/releases",
+  xconnectApp: "https://github.com/shipyard-products/xconnect-app/releases",
+  xconnectOne: "https://github.com/shipyard-products/xconnect-one/releases",
+  xworkmateApp: "https://github.com/shipyard-products/xworkmate-app/releases",
+  openPlatform: "https://github.com/cloud-neutral-infra/artifacts/releases",
 } as const;
 
 const PRODUCT_DEFINITIONS: ProductDefinition[] = [
@@ -80,7 +80,7 @@ const PRODUCT_DEFINITIONS: ProductDefinition[] = [
     cliProductSlug: "xconnect",
     releaseUrl: GITHUB_RELEASES.xconnectApp,
     workflowUrl:
-      "https://github.com/ai-workspace-xstream/xconnect-app/actions/workflows/build-and-release.yml",
+      "https://github.com/shipyard-products/xconnect-app/actions/workflows/build-and-release.yml",
     productMatches: [/xconnect/i],
     excludeMatches: undefined,
     platforms: [
@@ -147,7 +147,7 @@ const PRODUCT_DEFINITIONS: ProductDefinition[] = [
     cliProductSlug: "xconnect-one",
     releaseUrl: GITHUB_RELEASES.xconnectOne,
     workflowUrl:
-      "https://github.com/ai-workspace-xstream/xconnect-one/actions/workflows/build-and-release.yml",
+      "https://github.com/shipyard-products/xconnect-one/actions/workflows/build-and-release.yml",
     productMatches: [/xconnect-one/i, /xconnect-(?:macos|linux|windows)-(?:amd64|arm64)/i],
     platforms: [
       {
@@ -192,7 +192,7 @@ const PRODUCT_DEFINITIONS: ProductDefinition[] = [
     cliProductSlug: "xworkmate",
     releaseUrl: GITHUB_RELEASES.xworkmateApp,
     workflowUrl:
-      "https://github.com/ai-workspace-lab/xworkmate-app/actions/workflows/build-and-release.yml",
+      "https://github.com/shipyard-products/xworkmate-app/actions/workflows/build-and-release.yml",
     productMatches: [/xworkmate/i],
     platforms: [
       {
@@ -254,7 +254,7 @@ const PRODUCT_DEFINITIONS: ProductDefinition[] = [
     kind: "offline",
     docsUrl: "https://console.svc.plus/docs/",
     releaseUrl: GITHUB_RELEASES.openPlatform,
-    workflowUrl: "https://github.com/ai-workspace-infra/artifacts/actions",
+    workflowUrl: "https://github.com/cloud-neutral-infra/artifacts/actions",
     productMatches: [
       /offline-(?:package|setup)-(?:k3s|sealos|gitea|gitlab|argocd|fluxcd|apisix|nginx|terraform|pulumi|dify|flowise|n8n|ragflow|autogen)/i,
       /(?:k3s|sealos|gitea|gitlab|argocd|fluxcd|apisix|nginx|terraform|pulumi)-offline-package/i,
