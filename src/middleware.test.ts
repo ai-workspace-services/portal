@@ -603,7 +603,6 @@ describe.each(["GET", "HEAD"])("%s legacy www marketing pages", (method) => {
       "support",
       "products",
       "ebooks",
-      "services",
       "xworkmate-suite",
     ].flatMap((name) => [`/${name}`, `/${name}/example`]),
   ])("redirects %s to the brand home with safe campaign data", (path) => {
@@ -643,6 +642,9 @@ describe.each(["GET", "HEAD"])("%s legacy www marketing pages", (method) => {
     "/aboutness",
     "/cloud_iac",
     "/github",
+    "/services",
+    "/services/openclaw",
+    "/services/insight",
     "/products/image.png",
     "/products/callback",
   ])("does not send %s to the brand home", (path) => {
