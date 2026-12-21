@@ -578,3 +578,40 @@ describe("public account intent", () => {
     ).toBe("");
   });
 });
+
+describe.each(["GET", "HEAD"])("%s legacy www marketing pages", (method) => {
+  it.each([
+    "/about",
+    "/products/xconnect",
+    "/blogs/example",
+    "/download",
+    "/pricing",
+  ])("redirects %s to the brand home with safe campaign data", (path) => {
+    const response = middleware(
+      new NextRequest(
+        `${SVC_PLUS_ORIGIN}${path}?utm_source=test&token=secret`,
+        { method },
+      ),
+    );
+    expect(response?.status).toBe(307);
+    expect(response?.headers.get("location")).toBe(
+      `${BRAND_ORIGIN}/?utm_source=test`,
+    );
+    expect(response?.headers.get("cache-control")).toContain("no-store");
+  });
+  it.each([
+    "/login",
+    "/register",
+    "/api/ping",
+    "/.well-known/security.txt",
+    "/robots.txt",
+    "/docs",
+    "/products/image.png",
+    "/products/callback",
+  ])("does not send %s to the brand home", (path) => {
+    const location = middleware(
+      new NextRequest(`${SVC_PLUS_ORIGIN}${path}`, { method }),
+    )?.headers.get("location");
+    if (location) expect(new URL(location).origin).toBe(SVC_PLUS_ORIGIN);
+  });
+});

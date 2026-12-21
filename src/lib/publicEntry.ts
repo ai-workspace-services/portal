@@ -18,6 +18,19 @@ const campaignKeys = [
 
 export function publicEntry(host: string, path: string): URL | undefined {
   if (path === "/login/" || path === "/register/") path = path.slice(0, -1);
+  // Only known legacy marketing pages move; operational and discovery routes
+  // stay on this host. Nested pages under these marketing sections move too.
+  if (
+    host === new URL(SVC_PLUS_ORIGIN).hostname &&
+    !/\/(?:api|auth|login|register|callback|webhook|return)(?:\/|$)/i.test(
+      path,
+    ) &&
+    !/\.[a-z0-9]{1,8}$/i.test(path) &&
+    /^\/(?:about|company|contact|products|prices|pricing|download|blogs|ebooks|services|support|cloud_iac|xworkmate-suite|referral|github)(?:\/|$)/.test(
+      path,
+    )
+  )
+    return new URL(BRAND_ORIGIN);
   if (path === "/") {
     if (host === new URL(SVC_PLUS_ORIGIN).hostname)
       return new URL(BRAND_ORIGIN);
