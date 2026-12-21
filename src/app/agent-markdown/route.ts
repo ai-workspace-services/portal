@@ -13,9 +13,10 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  const pathname = normalizeAgentMarkdownPath(
-    request.nextUrl.searchParams.get("path"),
-  );
+  const rawPath =
+    request.nextUrl.searchParams.get("path") ??
+    request.headers.get("x-agent-markdown-path");
+  const pathname = normalizeAgentMarkdownPath(rawPath);
   const origin = getRequestOrigin(request);
   const profile = getRequestHostProfile(request);
   const markdown = buildPublicMarkdownDocument(origin, profile, pathname);

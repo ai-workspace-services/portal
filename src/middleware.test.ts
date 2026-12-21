@@ -265,7 +265,7 @@ describe("uppercase /products/* 301 canonical lowercase redirect", () => {
           method,
           headers: {
             "x-forwarded-host": "xworktech.com",
-            "x-forwarded-proto": "https",
+            "x-forwarded-proto": "http",
           },
         }),
       );
@@ -579,6 +579,21 @@ describe("/agent-markdown route handler", () => {
     expect(headResponse.headers.get("x-markdown-tokens")).toBe(
       getResponse.headers.get("x-markdown-tokens"),
     );
+
+    const headerFallbackRequest = new NextRequest(
+      `${BRAND_ORIGIN}/agent-markdown`,
+      {
+        headers: {
+          "x-agent-markdown-path": "/en",
+          "x-forwarded-host": "xworktech.com",
+        },
+      },
+    );
+    const headerFallbackResponse = await agentMarkdownGet(headerFallbackRequest);
+    const headerFallbackBody = await headerFallbackResponse.text();
+    expect(headerFallbackResponse.status).toBe(200);
+    expect(headerFallbackBody).toContain(`Canonical URL: ${BRAND_ORIGIN}/en`);
+    expect(headerFallbackBody).toContain(`Alternate (zh-CN): ${BRAND_ORIGIN}/`);
   });
 
   it("normalizes paths safely and renders profile-specific markdown and generic fallbacks", () => {
