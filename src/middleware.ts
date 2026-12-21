@@ -100,14 +100,22 @@ export function middleware(request: NextRequest) {
     (request.method === "GET" || request.method === "HEAD") &&
     prefersMarkdown(request.headers.get("accept"));
 
-  if (host === XCONNECT_HOST && pathname === "/") {
+  const productHostRoutes: Record<string, string> = {
+    [XCONNECT_HOST]: "/products/xconnect",
+    "xworkmate.svc.plus": "/products/xworkmate",
+    "xconnect-zero.svc.plus": "/products/xconnect-zero",
+    "openplatform.svc.plus": "/products/open-platform",
+  };
+  const productHomePath = productHostRoutes[host];
+
+  if (productHomePath && pathname === "/") {
     const origin = getRequestOrigin(request);
     if (canNegotiateMarkdown) {
-      return rewriteToAgentMarkdown(request, "/products/xconnect", origin);
+      return rewriteToAgentMarkdown(request, productHomePath, origin);
     }
 
     const target = request.nextUrl.clone();
-    target.pathname = "/products/xconnect";
+    target.pathname = productHomePath;
     return attachAgentDiscoveryHeaders(NextResponse.rewrite(target), origin);
   }
 
