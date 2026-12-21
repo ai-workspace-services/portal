@@ -260,7 +260,6 @@ it.each([
   "/panelish",
   "/.well-known/api-catalog",
   "/robots.txt",
-  "/docs",
 ])("keeps %s on its own host", (path) => {
   for (const origin of [
     SVC_PLUS_ORIGIN,
@@ -401,7 +400,7 @@ describe("agent markdown negotiation and Link headers", () => {
   });
 
   it("attaches RFC 8288 Link and Vary: Accept headers on browser HTML requests", () => {
-    const request = new NextRequest(`${SVC_PLUS_ORIGIN}/docs`, {
+    const request = new NextRequest(`${BRAND_ORIGIN}/docs`, {
       headers: {
         accept:
           "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -576,5 +575,82 @@ describe("public account intent", () => {
           "&ref=bad&code=ABCDEFGH",
       ).search,
     ).toBe("");
+  });
+});
+
+describe.each(["GET", "HEAD"])("%s legacy www marketing pages", (method) => {
+  it.each([
+    "/about",
+    "/products/xconnect",
+    "/blogs/example",
+    "/blog/example.en",
+    "/download",
+    "/pricing",
+    "/prices",
+    "/privacy",
+    "/terms",
+    "/docs",
+    "/docs/guide.zh",
+    "/xcloudflow",
+    "/xscopehub",
+    "/xconnect",
+    "/global-mesh",
+    "/referral",
+    ...[
+      "about",
+      "company",
+      "contact",
+      "support",
+      "products",
+      "ebooks",
+      "xworkmate-suite",
+    ].flatMap((name) => [`/${name}`, `/${name}/example`]),
+  ])("redirects %s to the brand home with safe campaign data", (path) => {
+    const response = middleware(
+      new NextRequest(
+        `${SVC_PLUS_ORIGIN}${path}?utm_source=test&token=secret`,
+        { method },
+      ),
+    );
+    expect(response?.status).toBe(307);
+    expect(response?.headers.get("location")).toBe(
+      `${BRAND_ORIGIN}/?utm_source=test`,
+    );
+    expect(response?.headers.get("cache-control")).toContain("no-store");
+  });
+  it.each([
+    "/login",
+    "/register",
+    "/api/ping",
+    "/.well-known/security.txt",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/products/xconnect.md",
+    "/products/example.EN",
+    "/products/oauth/callback",
+    "/products/.well-known/config",
+    "/products/api/status",
+    "/products/login",
+    "/products/register",
+    "/products/webhook",
+    "/products/return",
+    "/products/_edge/test",
+    "/products/_next/test",
+    "/products/assets/icon",
+    "/products/static/icon",
+    "/unknown",
+    "/aboutness",
+    "/cloud_iac",
+    "/github",
+    "/services",
+    "/services/openclaw",
+    "/services/insight",
+    "/products/image.png",
+    "/products/callback",
+  ])("does not send %s to the brand home", (path) => {
+    const location = middleware(
+      new NextRequest(`${SVC_PLUS_ORIGIN}${path}`, { method }),
+    )?.headers.get("location");
+    if (location) expect(new URL(location).origin).toBe(SVC_PLUS_ORIGIN);
   });
 });

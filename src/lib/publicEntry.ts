@@ -18,6 +18,22 @@ const campaignKeys = [
 
 export function publicEntry(host: string, path: string): URL | undefined {
   if (path === "/login/" || path === "/register/") path = path.slice(0, -1);
+  // Keep this policy aligned with frontend-router and the VPS Nginx map.
+  if (
+    host === new URL(SVC_PLUS_ORIGIN).hostname &&
+    !path
+      .split("/")
+      .some((part) =>
+        /^(?:api|auth|login|register|oauth|callback|webhook|return|\.well-known|_edge|_next|assets|static)$/i.test(
+          part,
+        ),
+      ) &&
+    (!/\.[^/]+$/.test(path) || /\.(?:zh|en)$/.test(path)) &&
+    /^\/(?:about|company|contact|privacy|terms|support|products|prices|pricing|referral|download|docs|blogs|blog|ebooks|xworkmate-suite|xcloudflow|xscopehub|xconnect|global-mesh)(?:\/|$)/.test(
+      path,
+    )
+  )
+    return new URL(BRAND_ORIGIN);
   if (path === "/") {
     if (host === new URL(SVC_PLUS_ORIGIN).hostname)
       return new URL(BRAND_ORIGIN);
