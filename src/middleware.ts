@@ -96,7 +96,12 @@ function rewriteToAgentMarkdown(
   target.pathname = "/agent-markdown";
   target.search = "";
   target.searchParams.set("path", targetPath);
-  return attachAgentDiscoveryHeaders(NextResponse.rewrite(target), origin);
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-agent-markdown-path", targetPath);
+  return attachAgentDiscoveryHeaders(
+    NextResponse.rewrite(target, { request: { headers: requestHeaders } }),
+    origin,
+  );
 }
 
 function buildLowercaseProductRedirectUrl(request: NextRequest): URL {
@@ -106,19 +111,10 @@ function buildLowercaseProductRedirectUrl(request: NextRequest): URL {
     .get("x-forwarded-host")
     ?.split(",")[0]
     ?.trim();
-  if (forwardedHost) {
-    const forwardedProto = request.headers
-      .get("x-forwarded-proto")
-      ?.split(",")[0]
-      ?.trim();
-    const protocol =
-      forwardedProto === "http" || forwardedProto === "https"
-        ? `${forwardedProto}:`
-        : target.protocol;
-    return new URL(
-      `${target.pathname}${target.search}`,
-      `${protocol}//${forwardedHost}`,
-    );
+  const host = forwardedHost || request.headers.get("host")?.split(",")[0]?.trim();
+  if (host) {
+    const canonicalOrigin = getRequestOrigin(request);
+    return new URL(`${target.pathname}${target.search}`, canonicalOrigin);
   }
   return target;
 }
