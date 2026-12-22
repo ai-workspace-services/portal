@@ -150,7 +150,7 @@ jobs:
       NEXT_PUBLIC_DOCS_BASE_URL: https://console.svc.plus/docs
       # Generic Git backend CMS configuration. These are repository variables,
       # not GitHub API integrations: any Git URL reachable by the runner works.
-      WEBSITE_CONTENT_REPOSITORY: ${{ vars.WEBSITE_CONTENT_REPOSITORY || 'https://github.com/haitaopanhq/knowledge.git' }}
+      WEBSITE_CONTENT_REPOSITORY: ${{ vars.WEBSITE_CONTENT_REPOSITORY || 'https://github.com/shipyard-kit/knowledge.git' }}
       WEBSITE_CONTENT_REF: ${{ vars.WEBSITE_CONTENT_REF || 'main' }}
       WEBSITE_CONTENT_SUBDIR: ${{ vars.WEBSITE_CONTENT_SUBDIR || 'content/website' }}
       REQUIRE_EXTERNAL_WEBSITE_CONTENT: "true"
