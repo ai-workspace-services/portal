@@ -4,19 +4,35 @@ import useSWR from "swr";
 import { ADMIN_API_BASE } from "../../lib/adminApi";
 import type { SubscriptionRecord } from "./UserGroupManagement";
 
+export type ChannelSubscriptionItem = {
+  id?: string;
+  provider?: string;
+  planId?: string;
+  status?: string;
+  externalId?: string;
+  currentPeriodStart?: string | null;
+  currentPeriodEnd?: string | null;
+  environment?: string;
+  granted?: boolean;
+  meta?: Record<string, unknown>;
+};
+
 export type BillingSnapshot = {
   billingProfile?: {
     packageName: string;
     includedQuotaBytes: number;
+    highSpeedQuotaBytes?: number;
     pricingRuleVersion: string;
   } | null;
   quotaState?: {
     remainingIncludedQuota: number;
+    remainingHighSpeedQuota?: number;
     proxyAccessState: string;
     suspendState: string;
     periodStart?: string | null;
     periodEnd?: string | null;
   } | null;
+  subscriptions?: ChannelSubscriptionItem[] | null;
   subscriptionRecord?: SubscriptionRecord | null;
   subscriptionValidFrom?: string | null;
   subscriptionValidUntil?: string | null;
@@ -53,13 +69,31 @@ export function quotaBytes(value?: number | null): string {
 function date(value?: string | null): string {
   return value ? value.slice(0, 10) : "未配置";
 }
+function channelLabel(provider?: string): string {
+  switch ((provider ?? "").trim().toLowerCase()) {
+    case "apple":
+      return "Apple App Store";
+    case "google_play":
+    case "google":
+      return "Google Play";
+    case "stripe":
+      return "Web Stripe";
+    default:
+      return provider || "未知渠道";
+  }
+}
+
 export function BillingFacts({ snapshot }: { snapshot: BillingSnapshot }) {
   const {
     billingProfile: profile,
     quotaState: quota,
     subscriptionRecord: record,
+    subscriptions,
   } = snapshot;
   const unlimited = profile?.pricingRuleVersion === "plan:UNLIMITED-BETA";
+  const hasHighSpeed =
+    (profile?.highSpeedQuotaBytes ?? 0) > 0 ||
+    (quota?.remainingHighSpeedQuota ?? 0) > 0;
   const temporaryUnlimited =
     (snapshot.groups ?? []).includes("segment:subscription:unlimited") &&
     (!snapshot.subscriptionValidFrom ||
@@ -84,6 +118,14 @@ export function BillingFacts({ snapshot }: { snapshot: BillingSnapshot }) {
       <dd>
         {unlimited ? "不限额" : quotaBytes(quota?.remainingIncludedQuota)}
       </dd>
+      {hasHighSpeed ? (
+        <>
+          <dt>高速额度</dt>
+          <dd>{quotaBytes(profile?.highSpeedQuotaBytes)}</dd>
+          <dt>剩余高速额度</dt>
+          <dd>{quotaBytes(quota?.remainingHighSpeedQuota)}</dd>
+        </>
+      ) : null}
       {!temporaryUnlimited &&
       profile &&
       quota &&
@@ -122,6 +164,68 @@ export function BillingFacts({ snapshot }: { snapshot: BillingSnapshot }) {
           </dd>
           <dt>订阅备注</dt>
           <dd className="break-words">{record.note || "—"}</dd>
+        </>
+      ) : null}
+      {subscriptions?.length ? (
+        <>
+          <dt>应用内与渠道订阅</dt>
+          <dd className="space-y-2">
+            {subscriptions.map((sub, idx) => {
+              const isApp =
+                sub.provider === "apple" ||
+                sub.provider === "google_play" ||
+                sub.provider === "google";
+              const txId =
+                typeof sub.meta?.transactionId === "string"
+                  ? sub.meta.transactionId
+                  : undefined;
+              return (
+                <div
+                  key={sub.id ?? sub.externalId ?? `${sub.provider}-${idx}`}
+                  className="rounded-md border border-[color:var(--color-surface-border)] bg-[var(--color-surface-muted)]/40 p-2 text-xs"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5 font-medium text-[var(--color-heading)]">
+                    <span>{channelLabel(sub.provider)}</span>
+                    {sub.environment ? (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[11px] ${
+                          sub.environment === "Sandbox"
+                            ? "bg-amber-50 text-amber-700"
+                            : "bg-sky-50 text-sky-700"
+                        }`}
+                      >
+                        {sub.environment}
+                      </span>
+                    ) : null}
+                    <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700">
+                      {sub.planId || "未配置套餐"}
+                    </span>
+                    <span className="text-[var(--color-text-muted)]">
+                      {sub.status || "—"}
+                    </span>
+                    {isApp ? (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[11px] ${
+                          sub.granted
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-orange-50 text-orange-700"
+                        }`}
+                      >
+                        {sub.granted ? "已同步放行" : "待复核同步"}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-1 text-[var(--color-text-muted)]">
+                    周期：{date(sub.currentPeriodStart)} —{" "}
+                    {date(sub.currentPeriodEnd)}
+                  </p>
+                  <p className="mt-0.5 break-all font-mono text-[11px] text-[var(--color-text-subtle)]">
+                    {sub.externalId || txId || "—"}
+                  </p>
+                </div>
+              );
+            })}
+          </dd>
         </>
       ) : null}
     </dl>

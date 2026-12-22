@@ -59,6 +59,8 @@ export function isBatchArchiveCandidate(u: ManagedUser) {
     u.role === "user" &&
     !u.archivedAt &&
     !u.temporaryUnlimited &&
+    !u.subscriptionActive &&
+    !u.subscriptionProvider &&
     !u.subscriptionValidUntil &&
     !u.subscriptionValidFrom &&
     (!u.subscriptionRecord || u.subscriptionRecord.planCode === "FREE") &&
