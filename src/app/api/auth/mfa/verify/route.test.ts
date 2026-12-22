@@ -73,7 +73,7 @@ describe("/api/auth/mfa/verify", () => {
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(
-      "https://prod-accounts-1004637461064.asia-northeast1.run.app/api/auth/mfa/totp/verify",
+      "https://accounts-selfhost-prod-v6.svc.plus/api/auth/mfa/totp/verify",
     );
     expect(JSON.parse(String(init.body))).toEqual({
       token: "challenge-token",

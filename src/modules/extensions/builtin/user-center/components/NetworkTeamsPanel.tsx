@@ -70,7 +70,7 @@ export default function NetworkTeamsPanel({ users }: { users?: User[] }) {
     { refreshInterval: 30_000 },
   );
   const teams = useSWR<{ teams: Team[] }>(users ? "network-teams" : null, () =>
-    request<{ teams: Team[] }>("/api/admin/network-teams"),
+    request<{ teams: Team[] }>("/api/auth/admin/network-teams"),
   );
   const teamMemberships = useSWR<Array<Access | null>>(
     users ? ["network-team-memberships", users.map((user) => user.id)] : null,
@@ -79,7 +79,7 @@ export default function NetworkTeamsPanel({ users }: { users?: User[] }) {
         (users ?? []).map(async (user) => {
           try {
             return await request<Access>(
-              `/api/admin/users/${encodeURIComponent(user.id)}/network-access`,
+              `/api/auth/admin/users/${encodeURIComponent(user.id)}/network-access`,
             );
           } catch {
             return null;
@@ -101,7 +101,7 @@ export default function NetworkTeamsPanel({ users }: { users?: User[] }) {
   const [memberRole, setMemberRole] = useState<"admin" | "member" | null>(null);
   const member = useSWR<Access>(
     userId
-      ? `/api/admin/users/${encodeURIComponent(userId)}/network-access`
+      ? `/api/auth/admin/users/${encodeURIComponent(userId)}/network-access`
       : null,
     (url: string) => request<Access>(url),
   );
@@ -412,7 +412,7 @@ export default function NetworkTeamsPanel({ users }: { users?: User[] }) {
             }
             onClick={() =>
               void save(
-                `/api/admin/network-teams/${encodeURIComponent(team.id)}`,
+                `/api/auth/admin/network-teams/${encodeURIComponent(team.id)}`,
                 {
                   ...team,
                   validFrom: new Date(team.validFrom).toISOString(),
@@ -487,7 +487,7 @@ export default function NetworkTeamsPanel({ users }: { users?: User[] }) {
             }
             onClick={() =>
               void save(
-                `/api/admin/users/${encodeURIComponent(userId)}/network-access`,
+                `/api/auth/admin/users/${encodeURIComponent(userId)}/network-access`,
                 {
                   mode: chosen === "@personal" ? "personal" : "dedicated",
                   teamId:

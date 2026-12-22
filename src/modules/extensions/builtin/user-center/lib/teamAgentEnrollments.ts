@@ -35,7 +35,7 @@ export function decideTeamAgent(
   teamId: string,
   reason: string,
 ): Promise<{ success: boolean }> {
-  return teamAgentRequest("/api/admin/agents/team-enrollments", {
+  return teamAgentRequest("/api/auth/admin/agents/team-enrollments", {
     agentId: agent.agentId,
     status,
     teamId: status === "approved" ? teamId : "",

@@ -20,8 +20,8 @@ describe("protected panel route rendering", () => {
   it("keeps session-scoped panel routes out of static caching", () => {
     for (const route of panelRoutes) {
       const source = readFileSync(resolve(process.cwd(), route), "utf8");
-      expect(source, route).toContain("export const dynamic = 'force-dynamic'");
-      expect(source, route).not.toContain("export const dynamic = 'error'");
+      expect(source, route).toMatch(/export const dynamic = ['"]force-dynamic['"]/);
+      expect(source, route).not.toMatch(/export const dynamic = ['"]error['"]/);
     }
   });
 });

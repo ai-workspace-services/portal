@@ -11,7 +11,7 @@ import {
 } from "../lib/teamAgentEnrollments";
 
 type Team = { id: string; name: string };
-const endpoint = "/api/admin/agents/team-enrollments";
+const endpoint = "/api/auth/admin/agents/team-enrollments";
 
 export default function TeamAgentEnrollments({ zh }: { zh: boolean }) {
   const copy = content[zh ? "zh" : "en"];
@@ -25,7 +25,7 @@ export default function TeamAgentEnrollments({ zh }: { zh: boolean }) {
     { refreshInterval: 30_000 },
   );
   const teams = useSWR<{ teams: Team[] }>(
-    account?.isRoot ? "/api/admin/network-teams" : null,
+    account?.isRoot ? "/api/auth/admin/network-teams" : null,
     teamAgentRequest,
   );
   if (!canInspect) return null;

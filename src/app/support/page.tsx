@@ -42,7 +42,7 @@ import {
   getDocsHome,
   type DocCollectionPayload,
 } from "@/lib/docsServiceClient";
-import docsHomeContent from "@/data/content/docs-home";
+import docsHomeContent from "@/data/content/docs-home.json";
 import DocsSearch from "../docs/DocsSearch";
 import HelpfulButtons from "./HelpfulButtons";
 

@@ -22,7 +22,7 @@ import {
   Wrench,
 } from "lucide-react";
 import Breadcrumbs from "@/app/panel/components/Breadcrumbs";
-import operationsContent from "@/data/content/operations";
+import operationsContent from "@/data/content/operations.json";
 import { createSnapshotPlan, snapshotCatalog } from "../lib/snapshot-plan";
 import type { DataMode, SnapshotEnvironment } from "../lib/snapshot-plan";
 import { isReleaseCatalog, RELEASE_LABELS } from "../lib/release-status";

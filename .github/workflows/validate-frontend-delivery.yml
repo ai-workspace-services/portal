@@ -18,6 +18,8 @@ on:
       - "scripts/**"
       - "src/**"
       - "static-dashboard/**"
+      - "tests/**"
+      - "tsconfig.json"
   push:
     branches:
       - "feature/**"
@@ -35,6 +37,8 @@ on:
       - "scripts/**"
       - "src/**"
       - "static-dashboard/**"
+      - "tests/**"
+      - "tsconfig.json"
 
 permissions:
   contents: read
@@ -62,6 +66,30 @@ jobs:
         run: node scripts/check-boundary-links.mjs
       - name: Check SSR BFF route ownership
         run: node --test scripts/ssr-bff-boundaries.test.mjs
+
+  typecheck-and-unit:
+    name: Typecheck & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Typecheck
+        run: yarn typecheck
+
+      - name: Unit tests
+        run: yarn test:unit
 
   next-builds:
     name: Node 24 / ${{ matrix.target }}
