@@ -40,6 +40,13 @@ export type ManagedUser = {
   temporaryUnlimited?: boolean;
   subscriptionActive?: boolean;
   subscriptionKind?: string;
+  subscriptionProvider?: string;
+  subscriptionPlanId?: string;
+  subscriptionStatus?: string;
+  subscriptionStartsAt?: string | null;
+  subscriptionExpiresAt?: string | null;
+  subscriptionEnvironment?: string;
+  subscriptionGranted?: boolean;
 };
 export type CreateManagedUserInput = {
   email: string;
@@ -1298,19 +1305,57 @@ function UserGroupManagement({
                               {primarySegment(user).label}
                             </td>
                             <td className="px-3 py-3">
-                              <span
-                                className={`rounded-full px-2 py-1 text-xs ${isManual ? "bg-purple-50 text-purple-700" : "bg-emerald-50 text-emerald-700"}`}
-                              >
-                                {isManual ? "手动覆盖" : "账单同步"}
-                              </span>
+                              {user.subscriptionProvider ? (
+                                <span
+                                  className={`rounded-full px-2 py-1 text-xs ${
+                                    user.subscriptionProvider === "apple"
+                                      ? user.subscriptionEnvironment === "Sandbox"
+                                        ? "bg-amber-50 text-amber-700"
+                                        : "bg-sky-50 text-sky-700"
+                                      : user.subscriptionProvider === "google_play" ||
+                                          user.subscriptionProvider === "google"
+                                        ? "bg-indigo-50 text-indigo-700"
+                                        : isManual
+                                          ? "bg-purple-50 text-purple-700"
+                                          : "bg-emerald-50 text-emerald-700"
+                                  }`}
+                                >
+                                  {user.subscriptionProvider === "apple"
+                                    ? user.subscriptionEnvironment === "Sandbox"
+                                      ? "Apple Sandbox"
+                                      : "Apple App Store"
+                                    : user.subscriptionProvider === "google_play" ||
+                                        user.subscriptionProvider === "google"
+                                      ? "Google Play"
+                                      : "Stripe"}
+                                </span>
+                              ) : (
+                                <span
+                                  className={`rounded-full px-2 py-1 text-xs ${isManual ? "bg-purple-50 text-purple-700" : "bg-emerald-50 text-emerald-700"}`}
+                                >
+                                  {isManual ? "手动覆盖" : "账单同步"}
+                                </span>
+                              )}
                             </td>
                             <td className="px-3 py-3 text-xs text-[var(--color-text-muted)]">
-                              {user.subscriptionValidFrom ||
-                              user.subscriptionValidUntil ? (
+                              {user.subscriptionActive &&
+                              user.subscriptionExpiresAt ? (
+                                <>
+                                  {formatDate(user.subscriptionStartsAt)} —{" "}
+                                  {formatDate(user.subscriptionExpiresAt)}
+                                  {user.subscriptionPlanId ? (
+                                    <span className="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-slate-600">
+                                      {user.subscriptionPlanId}
+                                    </span>
+                                  ) : null}
+                                </>
+                              ) : user.subscriptionValidFrom ||
+                                user.subscriptionValidUntil ? (
                                 <>
                                   {formatDate(user.subscriptionValidFrom)} —{" "}
                                   {formatDate(user.subscriptionValidUntil)}
-                                  {user.subscriptionValidUntil &&
+                                  {!user.subscriptionActive &&
+                                  user.subscriptionValidUntil &&
                                   user.subscriptionValidUntil.slice(0, 10) <
                                     new Date().toISOString().slice(0, 10) ? (
                                     <span className="ml-1 rounded-full bg-amber-50 px-1.5 py-0.5 text-amber-700">

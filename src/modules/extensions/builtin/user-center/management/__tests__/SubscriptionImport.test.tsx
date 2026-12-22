@@ -322,4 +322,68 @@ describe("file import compatibility", () => {
     expect(screen.getByRole("button", { name: /暂停用户/ })).toHaveTextContent("1");
     expect(screen.getByRole("button", { name: /归档（黑名单）/ })).toHaveTextContent("1");
   });
+
+  it("renders Apple IAP subscription details and high-speed quota in BillingFacts and UserGroupManagement", () => {
+    render(
+      <BillingFacts
+        snapshot={{
+          billingProfile: {
+            packageName: "pro",
+            includedQuotaBytes: 60 * 1024 ** 3,
+            highSpeedQuotaBytes: 30 * 1024 ** 3,
+            pricingRuleVersion: "plan:PRO-MONTHLY-V2",
+          },
+          quotaState: {
+            remainingIncludedQuota: 30 * 1024 ** 3,
+            remainingHighSpeedQuota: 30 * 1024 ** 3,
+            proxyAccessState: "active",
+            suspendState: "active",
+            periodStart: "2026-12-22T07:53:10Z",
+            periodEnd: "2026-12-23T07:53:10Z",
+          },
+          subscriptions: [
+            {
+              id: "sub-apple-1",
+              provider: "apple",
+              planId: "PRO-MONTHLY-V2",
+              status: "active",
+              environment: "Sandbox",
+              granted: true,
+              externalId: "apple:Sandbox:2000001282201136",
+              currentPeriodStart: "2026-12-22T07:53:10Z",
+              currentPeriodEnd: "2026-12-23T07:53:10Z",
+            },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText("Apple App Store")).toBeInTheDocument();
+    expect(screen.getByText("Sandbox")).toBeInTheDocument();
+    expect(screen.getByText("已同步放行")).toBeInTheDocument();
+    expect(screen.getByText("高速额度")).toBeInTheDocument();
+    expect(screen.getByText("apple:Sandbox:2000001282201136")).toBeInTheDocument();
+
+    render(
+      <UserGroupManagement
+        canEditRoles={false}
+        users={[
+          {
+            id: "apple-user",
+            email: "apple-iap@example.invalid",
+            active: true,
+            subscriptionActive: true,
+            subscriptionProvider: "apple",
+            subscriptionEnvironment: "Sandbox",
+            subscriptionPlanId: "PRO-MONTHLY-V2",
+            subscriptionStartsAt: "2026-12-22T07:53:10Z",
+            subscriptionExpiresAt: "2026-12-23T07:53:10Z",
+            subscriptionValidUntil: "2026-11-14",
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Apple Sandbox")).toBeInTheDocument();
+    expect(screen.getAllByText("PRO-MONTHLY-V2").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText("已降级 Free")).not.toBeInTheDocument();
+  });
 });
