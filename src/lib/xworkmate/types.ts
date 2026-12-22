@@ -11,7 +11,6 @@ export type XWorkmateProfile = {
   vaultNamespace: string;
   vaultSecretPath: string;
   vaultSecretKey: string;
-  apisixUrl: string;
   bridgeUrl?: string;
   bridgeToken?: string;
 };
@@ -31,7 +30,6 @@ export type XWorkmateProfileResponse = {
   tokenConfigured: {
     openclaw: boolean;
     vault: boolean;
-    apisix: boolean;
   };
 };
 
@@ -47,8 +45,6 @@ export function toXWorkmateIntegrationDefaults(
     vaultTokenConfigured: Boolean(payload?.tokenConfigured.vault),
     vaultSecretPath: payload?.profile.vaultSecretPath ?? "",
     vaultSecretKey: payload?.profile.vaultSecretKey ?? "",
-    apisixUrl: payload?.profile.apisixUrl ?? "",
-    apisixTokenConfigured: Boolean(payload?.tokenConfigured.apisix),
   };
 }
 

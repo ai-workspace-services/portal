@@ -88,8 +88,6 @@ export type IntegrationDefaults = {
   vaultTokenConfigured: boolean
   vaultSecretPath: string
   vaultSecretKey: string
-  apisixUrl: string
-  apisixTokenConfigured: boolean
   externalServices?: string[]
 }
 

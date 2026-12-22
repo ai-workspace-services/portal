@@ -1,7 +1,6 @@
 import type { NextRequest } from 'next/server'
 
 import {
-  resolveApisixProbeConfig,
   resolveOpenClawGatewayConfig,
   resolveVaultProbeConfig,
 } from '@/server/consoleIntegrations'
@@ -11,7 +10,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 type ProbeBody = {
-  target?: 'openclaw' | 'vault' | 'apisix'
+  target?: 'openclaw' | 'vault'
   gatewayUrl?: string
   gatewayOrigin?: string
   gatewayToken?: string
@@ -20,8 +19,6 @@ type ProbeBody = {
   vaultToken?: string
   vaultSecretPath?: string
   vaultSecretKey?: string
-  apisixUrl?: string
-  apisixToken?: string
 }
 
 function jsonError(message: string, status = 400): Response {
@@ -179,55 +176,6 @@ async function probeVault(body: ProbeBody): Promise<Response> {
   }
 }
 
-async function probeApisix(body: ProbeBody): Promise<Response> {
-  const config = await resolveApisixProbeConfig({
-    apisixUrl: body.apisixUrl,
-    apisixToken: body.apisixToken,
-    vaultUrl: body.vaultUrl,
-    vaultToken: body.vaultToken,
-    vaultNamespace: body.vaultNamespace,
-    vaultSecretPath: body.vaultSecretPath,
-  })
-
-  if (!config.apisixUrl) {
-    return jsonError('APISIX AI gateway URL is not configured.', 400)
-  }
-
-  try {
-    const response = await fetch(`${config.apisixUrl}/v1/models`, {
-      method: 'GET',
-      headers: config.apisixToken
-        ? {
-            Authorization: `Bearer ${config.apisixToken}`,
-          }
-        : undefined,
-      cache: 'no-store',
-    })
-
-    const text = await response.text()
-
-    return Response.json({
-      ok: response.ok,
-      target: 'apisix',
-      apisixUrl: config.apisixUrl,
-      tokenSource: config.tokenSource,
-      status: response.status,
-      body: text.slice(0, 2000),
-    })
-  } catch (error) {
-    return Response.json(
-      {
-        ok: false,
-        target: 'apisix',
-        apisixUrl: config.apisixUrl,
-        tokenSource: config.tokenSource,
-        error: error instanceof Error ? error.message : 'Failed to probe APISIX AI gateway.',
-      },
-      { status: 502 },
-    )
-  }
-}
-
 export async function POST(request: NextRequest): Promise<Response> {
   let body: ProbeBody
 
@@ -242,8 +190,6 @@ export async function POST(request: NextRequest): Promise<Response> {
       return probeOpenClaw(body, request)
     case 'vault':
       return probeVault(body)
-    case 'apisix':
-      return probeApisix(body)
     default:
       return jsonError('Unsupported probe target.', 400)
   }

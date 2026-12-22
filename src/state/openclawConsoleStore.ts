@@ -18,8 +18,6 @@ type OpenClawScopedSnapshot = {
   vaultToken: string;
   vaultSecretPath: string;
   vaultSecretKey: string;
-  apisixUrl: string;
-  apisixToken: string;
   assistantMode: AssistantMode;
   thinking: ThinkingLevel;
   selectedAgentId: string;
@@ -40,8 +38,6 @@ type OpenClawConsoleState = OpenClawScopedSnapshot & {
   setVaultToken: (value: string) => void;
   setVaultSecretPath: (value: string) => void;
   setVaultSecretKey: (value: string) => void;
-  setApisixUrl: (value: string) => void;
-  setApisixToken: (value: string) => void;
   setAssistantMode: (value: AssistantMode) => void;
   setThinking: (value: ThinkingLevel) => void;
   setSelectedAgentId: (value: string) => void;
@@ -59,8 +55,6 @@ const EMPTY_SCOPE: OpenClawScopedSnapshot = {
   vaultToken: "",
   vaultSecretPath: "",
   vaultSecretKey: "",
-  apisixUrl: "",
-  apisixToken: "",
   assistantMode: "ask",
   thinking: "high",
   selectedAgentId: "",
@@ -83,7 +77,6 @@ function buildScopedDefaults(
     vaultNamespace: defaults?.vaultNamespace ?? "",
     vaultSecretPath: defaults?.vaultSecretPath ?? "",
     vaultSecretKey: defaults?.vaultSecretKey ?? "",
-    apisixUrl: defaults?.apisixUrl ?? "",
   };
 }
 
@@ -104,7 +97,6 @@ function mergeScopeSnapshot(
     vaultNamespace: snapshot.vaultNamespace || base.vaultNamespace,
     vaultSecretPath: snapshot.vaultSecretPath || base.vaultSecretPath,
     vaultSecretKey: snapshot.vaultSecretKey || base.vaultSecretKey,
-    apisixUrl: snapshot.apisixUrl || base.apisixUrl,
   };
 }
 
@@ -120,8 +112,6 @@ function snapshotFromState(
     vaultToken: state.vaultToken,
     vaultSecretPath: state.vaultSecretPath,
     vaultSecretKey: state.vaultSecretKey,
-    apisixUrl: state.apisixUrl,
-    apisixToken: state.apisixToken,
     assistantMode: state.assistantMode,
     thinking: state.thinking,
     selectedAgentId: state.selectedAgentId,
@@ -213,8 +203,6 @@ export const useOpenClawConsoleStore = create<OpenClawConsoleState>()(
           updateScopedSession({ vaultSecretPath }),
         setVaultSecretKey: (vaultSecretKey) =>
           updateScopedSession({ vaultSecretKey }),
-        setApisixUrl: (apisixUrl) => updateScopedSession({ apisixUrl }),
-        setApisixToken: (apisixToken) => updateScopedSession({ apisixToken }),
         setAssistantMode: (assistantMode) =>
           updateScopedSession({ assistantMode }),
         setThinking: (thinking) => updateScopedSession({ thinking }),

@@ -565,8 +565,8 @@ export function OpenClawAssistantPane({
       ),
       configureGatewayHint: pickCopy(
         isChinese,
-        "当前没有可用的 OpenClaw 地址。先到融合设置填写 gateway / vault / APISIX，再回来启动 XWorkmate。",
-        "No OpenClaw endpoint is available yet. Configure gateway, vault, and APISIX first, then return to XWorkmate.",
+        "当前没有可用的 OpenClaw 地址。先到融合设置填写 gateway / vault，再回来启动 XWorkmate。",
+        "No OpenClaw endpoint is available yet. Configure gateway and vault first, then return to XWorkmate.",
       ),
       openIntegrations: pickCopy(
         isChinese,

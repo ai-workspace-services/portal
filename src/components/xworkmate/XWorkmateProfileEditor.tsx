@@ -10,7 +10,7 @@ import type { XWorkmateProfileResponse } from "@/lib/xworkmate/types";
 import { toXWorkmateIntegrationDefaults } from "@/lib/xworkmate/types";
 import { useOpenClawConsoleStore } from "@/state/openclawConsoleStore";
 
-type ProbeTarget = "openclaw" | "vault" | "apisix";
+type ProbeTarget = "openclaw" | "vault";
 
 type ProbeState = {
   ok: boolean;
@@ -100,8 +100,6 @@ export function XWorkmateProfileEditor({
   const vaultSecretKey = useOpenClawConsoleStore(
     (state) => state.vaultSecretKey,
   );
-  const apisixUrl = useOpenClawConsoleStore((state) => state.apisixUrl);
-  const apisixToken = useOpenClawConsoleStore((state) => state.apisixToken);
   const setOpenclawUrl = useOpenClawConsoleStore(
     (state) => state.setOpenclawUrl,
   );
@@ -122,10 +120,6 @@ export function XWorkmateProfileEditor({
   const setVaultSecretKey = useOpenClawConsoleStore(
     (state) => state.setVaultSecretKey,
   );
-  const setApisixUrl = useOpenClawConsoleStore((state) => state.setApisixUrl);
-  const setApisixToken = useOpenClawConsoleStore(
-    (state) => state.setApisixToken,
-  );
 
   const [saving, setSaving] = useState(false);
   const [loadingTarget, setLoadingTarget] = useState<ProbeTarget | null>(null);
@@ -135,7 +129,6 @@ export function XWorkmateProfileEditor({
   >({
     openclaw: { ok: false },
     vault: { ok: false },
-    apisix: { ok: false },
   });
 
   useEffect(() => {
@@ -164,26 +157,10 @@ export function XWorkmateProfileEditor({
         tokenConfigured:
           payload.tokenConfigured.vault || Boolean(vaultToken.trim()),
       },
-      {
-        key: "apisix",
-        label: "APISIX",
-        configured: Boolean(apisixUrl.trim()),
-        tokenConfigured: resolveCredentialReady({
-          inlineToken: apisixToken,
-          storedTokenConfigured: payload.tokenConfigured.apisix,
-          vaultUrl,
-          vaultSecretPath,
-          vaultAuthToken: vaultToken,
-          storedVaultAuthConfigured: payload.tokenConfigured.vault,
-        }),
-      },
     ],
     [
-      apisixToken,
-      apisixUrl,
       openclawToken,
       openclawUrl,
-      payload.tokenConfigured.apisix,
       payload.tokenConfigured.openclaw,
       payload.tokenConfigured.vault,
       vaultSecretPath,
@@ -210,8 +187,6 @@ export function XWorkmateProfileEditor({
           vaultToken,
           vaultSecretPath,
           vaultSecretKey,
-          apisixUrl,
-          apisixToken,
         }),
       });
 
@@ -247,7 +222,6 @@ export function XWorkmateProfileEditor({
             vaultNamespace,
             vaultSecretPath,
             vaultSecretKey,
-            apisixUrl,
           },
         }),
       });
@@ -483,51 +457,6 @@ export function XWorkmateProfileEditor({
               测试
             </button>
           </div>
-        </div>
-      </div>
-
-      <div className="rounded-[24px] border border-[color:var(--color-surface-border)] bg-white/96 p-5 shadow-[var(--shadow-sm)]">
-        <div className="grid gap-4 xl:grid-cols-[1.35fr_0.65fr]">
-          <Field label="APISIX URL">
-            <input
-              value={apisixUrl}
-              onChange={(event) => setApisixUrl(event.target.value)}
-              placeholder="https://ai-gateway.svc.plus"
-              className={inputClassName()}
-            />
-          </Field>
-          <Field label="APISIX Token" hint="同样只保留在当前浏览器 session。">
-            <input
-              type="password"
-              value={apisixToken}
-              onChange={(event) => setApisixToken(event.target.value)}
-              placeholder="Session token only"
-              className={inputClassName()}
-            />
-          </Field>
-        </div>
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-[18px] border border-[color:var(--color-surface-border)] bg-[var(--color-surface-muted)] px-4 py-3">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-[var(--color-heading)]">
-              探测 APISIX
-            </p>
-            <p className="mt-1 text-xs text-[var(--color-text-subtle)]">
-              {probeResults.apisix.error ||
-                "验证 AI Gateway 地址和临时 token。"}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => probe("apisix")}
-            className="inline-flex h-10 items-center gap-2 rounded-[12px] border border-[color:var(--color-surface-border)] bg-white px-4 text-sm font-semibold text-[var(--color-heading)] transition hover:bg-[var(--color-surface-hover)]"
-          >
-            {loadingTarget === "apisix" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <RefreshCw className="h-4 w-4" />
-            )}
-            测试
-          </button>
         </div>
       </div>
     </div>
