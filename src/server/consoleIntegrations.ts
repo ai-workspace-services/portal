@@ -11,15 +11,6 @@ const OPENCLAW_URL_KEYS = [
 
 const OPENCLAW_TOKEN_KEYS = ['OPENCLAW_GATEWAY_TOKEN'] as const
 
-const APISIX_URL_KEYS = [
-  'APISIX_AI_GATEWAY_URL',
-  'AI_GATEWAY_URL',
-  'AI_GATEWAY_BASE_URL',
-  'API_GATEWAY_URL',
-] as const
-
-const APISIX_TOKEN_KEYS = ['AI_GATEWAY_ACCESS_TOKEN', 'AI_GATEWAY_API_KEY'] as const
-
 const VAULT_URL_KEYS = ['VAULT_SERVER_URL', 'VAULT_ADDR', 'vault_addr'] as const
 const VAULT_NAMESPACE_KEYS = ['VAULT_NAMESPACE'] as const
 const VAULT_TOKEN_KEYS = ['VAULT_TOKEN', 'VAULT_SERVER_ROOT_ACCESS_TOKEN'] as const
@@ -108,8 +99,6 @@ export function getConsoleIntegrationDefaults(): IntegrationDefaults {
     vaultTokenConfigured: Boolean(readEnvValue(...VAULT_TOKEN_KEYS)),
     vaultSecretPath: '',
     vaultSecretKey: '',
-    apisixUrl: normalizeHttpUrl(readEnvValue(...APISIX_URL_KEYS)),
-    apisixTokenConfigured: Boolean(readEnvValue(...APISIX_TOKEN_KEYS)),
     externalServices: parseServiceList(readEnvValue(...EXTERNAL_SERVICES_KEYS)),
   }
 }
@@ -255,33 +244,6 @@ export async function resolveOpenClawGatewayConfig(overrides?: {
   return {
     gatewayUrl: requestUrl || envUrl,
     gatewayToken: resolvedToken.token,
-    tokenSource: resolvedToken.tokenSource,
-  }
-}
-
-export async function resolveApisixProbeConfig(overrides?: {
-  apisixUrl?: string
-  apisixToken?: string
-  vaultUrl?: string
-  vaultToken?: string
-  vaultNamespace?: string
-  vaultSecretPath?: string
-}): Promise<{ apisixUrl: string; apisixToken: string; tokenSource: 'env' | 'request' | 'vault' | 'none' }> {
-  const requestUrl = normalizeHttpUrl(overrides?.apisixUrl)
-  const envUrl = normalizeHttpUrl(readEnvValue(...APISIX_URL_KEYS))
-  const resolvedToken = await resolveVaultBackedToken({
-    requestToken: overrides?.apisixToken,
-    envToken: readEnvValue(...APISIX_TOKEN_KEYS) ?? '',
-    vaultUrl: overrides?.vaultUrl ?? readEnvValue(...VAULT_URL_KEYS) ?? '',
-    vaultToken: overrides?.vaultToken ?? readEnvValue(...VAULT_TOKEN_KEYS) ?? '',
-    vaultNamespace: overrides?.vaultNamespace ?? readEnvValue(...VAULT_NAMESPACE_KEYS) ?? '',
-    vaultSecretPath: overrides?.vaultSecretPath,
-    fallbackKeys: ['AI_GATEWAY_ACCESS_TOKEN', 'AI_GATEWAY_API_KEY', 'APISIX_AI_GATEWAY_TOKEN'],
-  })
-
-  return {
-    apisixUrl: requestUrl || envUrl,
-    apisixToken: resolvedToken.token,
     tokenSource: resolvedToken.tokenSource,
   }
 }

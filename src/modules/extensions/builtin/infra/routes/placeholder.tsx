@@ -41,8 +41,6 @@ const EMPTY_DEFAULTS: IntegrationDefaults = {
   vaultTokenConfigured: false,
   vaultSecretPath: "",
   vaultSecretKey: "",
-  apisixUrl: "",
-  apisixTokenConfigured: false,
 };
 
 function getWorkspaceKind(pathname: string): WorkspaceKind {
