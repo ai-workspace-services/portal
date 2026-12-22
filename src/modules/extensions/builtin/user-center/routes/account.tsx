@@ -150,10 +150,15 @@ export default function UserCenterAccountRoute() {
     fetchAccountUsageSummary,
     { refreshInterval: mobile ? 5_000 : 60_000, revalidateOnFocus: true },
   );
-  const { data: accountPolicy } = useSWR("account-policy", fetchAccountPolicy);
-  const { data: subscriptionData } = useSWR(
+  const { data: accountPolicy, mutate: mutatePolicy } = useSWR(
+    "account-policy",
+    fetchAccountPolicy,
+    { revalidateOnFocus: true },
+  );
+  const { data: subscriptionData, mutate: mutateSubscriptions } = useSWR(
     user ? "/api/auth/subscriptions" : null,
     fetchSubscriptionRecords,
+    { refreshInterval: mobile ? 5_000 : 60_000, revalidateOnFocus: true },
   );
   const subscriptionRecords = useMemo(
     () => subscriptionData?.subscriptions ?? [],
@@ -230,8 +235,10 @@ export default function UserCenterAccountRoute() {
   const handleRefresh = useCallback(() => {
     void mutateUsage();
     void mutateBuckets();
-    if (mobile) void mutateNodes();
-  }, [mobile, mutateBuckets, mutateNodes, mutateUsage]);
+    void mutateSubscriptions();
+    void mutatePolicy();
+    void mutateNodes();
+  }, [mutateBuckets, mutateNodes, mutatePolicy, mutateSubscriptions, mutateUsage]);
 
   const onboarding = !isReadOnlyRole ? (
     <OnboardingProgress
