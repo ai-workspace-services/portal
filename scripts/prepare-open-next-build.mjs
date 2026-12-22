@@ -48,8 +48,6 @@ const HEAVY_WORKER_EXCLUDES = [
   path.join("@opentelemetry", "instrumentation-http"),
   path.join("@opentelemetry", "instrumentation-undici"),
   path.join("@opentelemetry", "resources"),
-  "pdfjs-dist",
-  "react-pdf",
   path.join("next", "dist", "compiled", "@vercel", "og"),
 ]
 let strippedCount = 0

@@ -165,8 +165,7 @@ RUN if [ "$ENABLE_APM" != "true" ]; then \
              ./node_modules/require-in-the-middle ./node_modules/import-in-the-middle \
              ./scripts/ddtrace-preload.cjs; \
     fi && \
-    rm -rf ./node_modules/next/dist/compiled/@vercel/og \
-           ./node_modules/pdfjs-dist ./node_modules/react-pdf && \
+    rm -rf ./node_modules/next/dist/compiled/@vercel/og && \
     find ./node_modules -type f \( -name "*.map" -o -name "*.md" -o -name "*.ts" ! -name "*.d.ts" \) -delete 2>/dev/null || true
 COPY scripts/start-all-in-one.sh /usr/local/bin/start-all-in-one
 RUN chmod +x /usr/local/bin/start-all-in-one
