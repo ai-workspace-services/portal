@@ -30,7 +30,7 @@ concurrency:
 jobs:
   build:
     if: >-
-      github.repository == 'ai-workspace-services/portal' &&
+      github.repository == 'shipyard-kit/portal' &&
       github.ref_type == 'tag' &&
       startsWith(github.ref, 'refs/tags/v') &&
       github.ref_protected == true
@@ -42,7 +42,7 @@ jobs:
       RELEASE_TAG: ${{ inputs.release_tag }}
       EXPECTED_SHA: ${{ inputs.expected_sha }}
       WEBSITE_CONTENT_SHA: ${{ inputs.website_content_sha }}
-      WEBSITE_CONTENT_REPOSITORY: https://github.com/ai-workspace-services/knowledge.git
+      WEBSITE_CONTENT_REPOSITORY: https://github.com/shipyard-kit/knowledge.git
       WEBSITE_CONTENT_SUBDIR: content/website
       SKIP_CONTENTLAYER: 'true'
       CONTENT_LANGUAGE_MODE: static
@@ -73,7 +73,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$SOURCE_REPOSITORY" == 'ai-workspace-services/portal' ]]
+          [[ "$SOURCE_REPOSITORY" == 'shipyard-kit/portal' ]]
           [[ "$REF_PROTECTED" == 'true' ]]
           [[ "$WORKFLOW_REF" == "refs/tags/${RELEASE_TAG}" ]]
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
@@ -82,10 +82,10 @@ jobs:
           [[ "$EXPECTED_SHA" == "$WORKFLOW_SHA" ]]
           [[ "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
 
-          compare_status=$(gh api "repos/ai-workspace-services/portal/compare/${EXPECTED_SHA}...main" --jq .status)
+          compare_status=$(gh api "repos/shipyard-kit/portal/compare/${EXPECTED_SHA}...main" --jq .status)
           [[ "$compare_status" == 'ahead' || "$compare_status" == 'identical' ]]
-          [[ "$(gh api "repos/ai-workspace-services/portal/commits/${RELEASE_TAG}" --jq .sha)" == "$EXPECTED_SHA" ]]
-          [[ "$(gh api "repos/ai-workspace-services/knowledge/commits/${WEBSITE_CONTENT_SHA}" --jq .sha)" == "$WEBSITE_CONTENT_SHA" ]]
+          [[ "$(gh api "repos/shipyard-kit/portal/commits/${RELEASE_TAG}" --jq .sha)" == "$EXPECTED_SHA" ]]
+          [[ "$(gh api "repos/shipyard-kit/knowledge/commits/${WEBSITE_CONTENT_SHA}" --jq .sha)" == "$WEBSITE_CONTENT_SHA" ]]
           printf 'WEBSITE_CONTENT_REF=%s\n' "$WEBSITE_CONTENT_SHA" >> "$GITHUB_ENV"
           echo "Verified Portal release ${RELEASE_TAG} and pinned website content revision."
 
@@ -150,7 +150,7 @@ jobs:
   publish:
     needs: build
     if: >-
-      github.repository == 'ai-workspace-services/portal' &&
+      github.repository == 'shipyard-kit/portal' &&
       github.ref_type == 'tag' &&
       startsWith(github.ref, 'refs/tags/v') &&
       github.ref_protected == true

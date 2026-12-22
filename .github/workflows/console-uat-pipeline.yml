@@ -1,12 +1,12 @@
 name: Console-only UAT Pipeline
 run-name: Console UAT / ${{ inputs.release_tag }}
 
-# owner: ai-workspace-services/portal; caller: manual dispatch on protected main.
+# owner: shipyard-kit/portal; caller: manual dispatch on protected main.
 # Side effects: existing frontend-ssr-console-uat code + Worker-owned assets only.
 # No Toolkit orchestration, Pages, router, DNS, database, or PROD deployment.
 # Prerequisite (managed outside Portal): dedicated Vault JWT role
 # github-actions-console-uat-deploy, exact job_workflow_ref for this file@main,
-# repository=ai-workspace-services/portal, ref=refs/heads/main; policy grants
+# repository=shipyard-kit/portal, ref=refs/heads/main; policy grants
 # read ONLY kv/data/uat/serverless/cloudflare. Never fall back to shared CICD.
 on:
   workflow_dispatch:
@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.repository == 'ai-workspace-services/portal' && github.ref == 'refs/heads/main'
+    if: github.repository == 'shipyard-kit/portal' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: uat
     timeout-minutes: 45
@@ -47,7 +47,7 @@ jobs:
       NEXT_PUBLIC_STATIC_CDN_URL: ''
       ACCOUNT_SERVICE_URL: https://accounts-serverless-uat.onwalk.net
       REQUIRE_EXTERNAL_WEBSITE_CONTENT: 'true'
-      WEBSITE_CONTENT_REPOSITORY: https://github.com/ai-workspace-services/knowledge.git
+      WEBSITE_CONTENT_REPOSITORY: https://github.com/shipyard-kit/knowledge.git
       # Resolved to the latest Knowledge main commit before the build.
       WEBSITE_CONTENT_REF: main
       WEBSITE_CONTENT_SUBDIR: content/website
@@ -71,8 +71,8 @@ jobs:
           [[ "$RELEASE_TAG" =~ ^(uat-)?daily-build-[0-9]{4}\.[0-9]{2}\.[0-9]{2}(-r[1-9][0-9]*)?$ ]]
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           # Resolve via GitHub as well as local git; fetch-depth=0 includes tags.
-          main_sha=$(gh api repos/ai-workspace-services/portal/commits/main --jq .sha)
-          tag_sha=$(gh api "repos/ai-workspace-services/portal/commits/$RELEASE_TAG" --jq .sha)
+          main_sha=$(gh api repos/shipyard-kit/portal/commits/main --jq .sha)
+          tag_sha=$(gh api "repos/shipyard-kit/portal/commits/$RELEASE_TAG" --jq .sha)
           [[ "$tag_sha" == "$EXPECTED_SHA" ]]
           [[ "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" == "$EXPECTED_SHA" ]]
           git cat-file -e "$main_sha^{commit}"
@@ -91,16 +91,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          website_sha=$(gh api repos/ai-workspace-services/knowledge/commits/main --jq .sha)
+          website_sha=$(gh api repos/shipyard-kit/knowledge/commits/main --jq .sha)
           [[ "$website_sha" =~ ^[0-9a-f]{40}$ ]]
-          gh api "repos/ai-workspace-services/knowledge/contents/content/website/discovery.json?ref=$website_sha" >/dev/null
+          gh api "repos/shipyard-kit/knowledge/contents/content/website/discovery.json?ref=$website_sha" >/dev/null
           printf 'WEBSITE_CONTENT_REF=%s\n' "$website_sha" >> "$GITHUB_ENV"
           echo "Resolved website content revision: ${website_sha}"
 
       - name: Checkout fixed GitOps configuration
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
-          repository: ai-workspace-infra/gitops
+          repository: cloud-neutral-infra/gitops
           ref: b1a96c7cdd5cd3aa44506ce5355d006e5d766849
           path: .console-gitops
           persist-credentials: false
@@ -187,8 +187,8 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
-          [[ "$(gh api "repos/ai-workspace-services/portal/commits/$RELEASE_TAG" --jq .sha)" == "$EXPECTED_SHA" ]]
-          gh api "repos/ai-workspace-services/portal/compare/$EXPECTED_SHA...main" --jq .status | \
+          [[ "$(gh api "repos/shipyard-kit/portal/commits/$RELEASE_TAG" --jq .sha)" == "$EXPECTED_SHA" ]]
+          gh api "repos/shipyard-kit/portal/compare/$EXPECTED_SHA...main" --jq .status | \
             node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(!["ahead","identical"].includes(s.trim()))process.exit(1)})'
 
       - name: Read only UAT Cloudflare deployment credentials
