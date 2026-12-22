@@ -1,0 +1,46 @@
+# Analyze-only jscpd copy-paste / duplication detection config for shipyard-kit/portal.
+# Adapted from shipyard-kit/.github static-analysis/templates/configs/jscpd.yaml.
+# Feeds the 90-day Churn hotspot score:
+#   score = log2(1 + commits_90d) * (1 + cognitive_complexity / 20 + duplicated_lines / 50)
+
+minLines: 10
+minTokens: 50
+
+# Fail threshold disabled (analyze-only report mode — never blocks builds by itself).
+threshold: null
+
+# Emit machine-readable JSON for `static-analysis/scripts/render_weekly_report.py`.
+reporters:
+  - json
+  - console
+
+output: "./.audit-reports/jscpd"
+
+# Case-insensitive & comment-tolerant tokenization for structural duplication.
+mode: mild
+gitignore: true
+absolute: false
+blame: false
+
+# Paths excluded from duplication scoring.
+ignore:
+  - "**/*.test.*"
+  - "**/*.spec.*"
+  - "**/*.generated.*"
+  - "**/*.gen.*"
+  - "**/public/**"
+  - "**/static-dashboard/out/**"
+  - "**/node_modules/**"
+  - "**/.next/**"
+  - "**/.open-next/**"
+  - "**/.contentlayer/**"
+  - "**/dist/**"
+  - "**/build/**"
+  - "**/coverage/**"
+  - "**/.audit-reports/**"
+
+format:
+  - typescript
+  - tsx
+  - javascript
+  - jsx

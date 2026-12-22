@@ -1,0 +1,102 @@
+# Analyze-only Knip configuration for shipyard-kit/portal (Next.js App Router + Cloudflare OpenNext).
+# Tailored from shipyard-kit/.github static-analysis/templates/configs/knip.yaml.
+
+$schema: https://unpkg.com/knip@5/schema.json
+
+# Primary entry points that static import tracing cannot infer automatically.
+entry:
+  - "src/app/**/page.{ts,tsx}"
+  - "src/app/**/layout.{ts,tsx}"
+  - "src/app/**/loading.{ts,tsx}"
+  - "src/app/**/error.{ts,tsx}"
+  - "src/app/**/not-found.{ts,tsx}"
+  - "src/app/**/route.{ts,tsx}"
+  - "src/app/**/template.{ts,tsx}"
+  - "src/app/**/default.{ts,tsx}"
+  - "src/app/**/opengraph-image.{ts,tsx}"
+  - "src/app/**/sitemap.{ts,tsx}"
+  - "src/app/**/robots.{ts,tsx}"
+  - "src/middleware.ts"
+  - "instrumentation.ts"
+  - "contentlayer.config.ts"
+  - "open-next.config.ts"
+  - "next.config.{js,mjs,cjs,ts}"
+  - "tailwind.config.{js,cjs,ts}"
+  - "postcss.config.{js,mjs,cjs,ts}"
+  # Sub-app: static-dashboard (built independently by Dockerfile.static-dashboard)
+  - "static-dashboard/app/**/page.{ts,tsx}"
+  - "static-dashboard/app/**/layout.{ts,tsx}"
+  - "static-dashboard/app/**/route.{ts,tsx}"
+  - "static-dashboard/next.config.{js,mjs,cjs,ts}"
+  - "static-dashboard/tailwind.config.{js,cjs,ts}"
+  - "static-dashboard/postcss.config.{js,mjs,cjs,ts}"
+  # Build / CI / runtime-config / local-dev scripts
+  - "scripts/*.{cjs,mjs,ts,js}"
+  - "scripts/dev/*.ts"
+  # Unit & E2E test suites (Vitest + Playwright)
+  - "tests/unit/vitest.config.{ts,mts,js,mjs}"
+  - "tests/e2e/playwright.config.{ts,mts,js,mjs}"
+  - "src/**/*.test.{ts,tsx}"
+  - "scripts/**/*.test.{js,mjs,cjs,ts}"
+  - "tests/**/*.{test,spec}.{ts,tsx,js,mjs}"
+
+project:
+  - "src/**/*.{ts,tsx,js,jsx,mjs,cjs}"
+  - "static-dashboard/**/*.{ts,tsx,js,jsx,mjs,cjs}"
+  - "scripts/**/*.{ts,js,mjs,cjs}"
+  - "tests/**/*.{ts,tsx,js,mjs}"
+  - "!src/**/*.d.ts"
+  - "!static-dashboard/out/**"
+
+ignore:
+  - ".next/**"
+  - ".open-next/**"
+  - ".contentlayer/**"
+  - "static-dashboard/.next/**"
+  - "static-dashboard/out/**"
+  - "public/**"
+  - "coverage/**"
+  - "playwright-report/**"
+  - "test-results/**"
+  - "docs/**"
+  # Local-dev proxy helper script
+  - "scripts/dev/**"
+
+# Dependencies loaded indirectly via runtime guard or Next.js plugins.
+ignoreDependencies:
+  - "next-themes"
+
+ignoreBinaries:
+  - "opennextjs-cloudflare"
+  - "contentlayer"
+  - "playwright"
+  - "vitest"
+
+vitest:
+  config:
+    - "tests/unit/vitest.config.ts"
+    - "vitest.config.{ts,mts,js,mjs}"
+
+playwright:
+  config:
+    - "tests/e2e/playwright.config.ts"
+    - "playwright.config.{ts,mts,js,mjs}"
+
+next:
+  config:
+    - "next.config.{js,mjs,cjs,ts}"
+    - "static-dashboard/next.config.{js,mjs,cjs,ts}"
+
+# Report-only rules: keep unused exports/types visible as warnings in weekly audits.
+rules:
+  files: warn
+  dependencies: warn
+  devDependencies: warn
+  unlisted: warn
+  binaries: warn
+  exports: warn
+  types: warn
+  nsExports: warn
+  nsTypes: warn
+  enumMembers: warn
+  duplicates: warn
