@@ -279,6 +279,15 @@ export default function BillingOptionsPanel({
       </div>
 
       <CheckoutStatusBanner />
+      <div
+        role="note"
+        data-testid="web-subscription-notice"
+        className="col-span-full rounded-lg border border-[color:var(--color-surface-border)] bg-[var(--color-primary-muted)] p-3 text-xs leading-5 text-[var(--color-text-muted)]"
+      >
+        {zh
+          ? "网页订阅（Stripe）仅在网页端计费管理，不会同步到 Apple App Store 或 Google Play 应用内订阅（单向隔离）。选择网页订阅后，在客户端使用邮箱或用户名登录即可同步节点与额度；应用内订阅则会自动同步至控制台展示。"
+          : "Web subscriptions (Stripe) are billed on the web and do not sync to Apple App Store or Google Play in-app subscriptions (one-way). Sign in to the app with your email or username to sync nodes and quota; in-app store subscriptions sync back to this console automatically."}
+      </div>
       {activeStoreProvider ? (
         <div
           role="alert"

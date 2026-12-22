@@ -25,13 +25,20 @@ vi.mock("@components/auth/AuthLayout", () => ({
     alert,
     description,
     bottomNote,
+    socialButtons = [],
   }: {
     children: ReactNode;
     alert?: { message: string };
     description?: string;
     bottomNote?: string;
+    socialButtons?: { label: string; href: string }[];
   }) => (
     <div>
+      {socialButtons.map((button) => (
+        <a key={button.label} data-testid="social-button" href={button.href}>
+          {button.label}
+        </a>
+      ))}
       {description && <p>{description}</p>}
       {alert && <div role="alert">{alert.message}</div>}
       {children}
@@ -197,5 +204,35 @@ describe("open registration", () => {
       await screen.findByText("注册服务暂不可用，请稍后重试。"),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "完成注册" })).toBeDisabled();
+  });
+  it("offers GitHub, Google and Apple registration on the web", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({ mode: "open", emailVerificationRequired: false }),
+      ),
+    );
+    render(
+      <RegisterContent accountServiceBaseUrl="https://accounts.example" />,
+    );
+    const buttons = await screen.findAllByTestId("social-button");
+    expect(buttons.map((b) => b.getAttribute("href"))).toEqual(
+      ["github", "google", "apple"].map(
+        (provider) =>
+          `/api/auth/token/exchange?provider=${provider}`,
+      ),
+    );
+  });
+  it("keeps the XConnect app registration email-only", async () => {
+    navigation.params.set("returnTo", "/register/complete");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({ mode: "email", emailVerificationRequired: false }),
+      ),
+    );
+    render(
+      <RegisterContent accountServiceBaseUrl="https://accounts.example" />,
+    );
+    await screen.findByRole("button", { name: "完成注册" });
+    expect(screen.queryAllByTestId("social-button")).toHaveLength(0);
   });
 });
