@@ -1,6 +1,7 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { safeAuthDestination } from "@/lib/auth-navigation";
+import { SESSION_COOKIE_NAME } from "@lib/authGateway";
 import { normalizeReferralCode } from "@/lib/referral-code";
 import { resolveForwardedHost } from "@/server/account/requestHost";
 import { getAccountServiceApiBaseUrl } from "@/server/serviceConfig";
@@ -68,8 +69,28 @@ export async function startBrowserOAuth(
   if (destination) target.searchParams.set("return_to", destination);
   if (referral) target.searchParams.set("ref", referral);
 
+  // mode=link binds the provider identity to the signed-in account, so the
+  // session must reach accounts; never forward it for ordinary logins.
+  const linkMode = request.nextUrl.searchParams.get("mode") === "link";
+  const headers: Record<string, string> = {
+    "X-OAuth-Browser-Key": browserKey,
+  };
+  if (linkMode) {
+    const session = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+    if (!session) {
+      const login = new URL("/login", origin);
+      login.searchParams.set("redirect", destination ?? "/panel");
+      return NextResponse.redirect(login, {
+        status: 307,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+    target.searchParams.set("mode", "link");
+    headers.Authorization = `Bearer ${session}`;
+  }
+
   const upstream = await fetch(target, {
-    headers: { "X-OAuth-Browser-Key": browserKey },
+    headers,
     redirect: "manual",
     cache: "no-store",
   });

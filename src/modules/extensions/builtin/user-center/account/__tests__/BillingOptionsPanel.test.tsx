@@ -154,6 +154,14 @@ describe("BillingOptionsPanel", () => {
     preview.mockClear();
   });
 
+  it("explains that web subscriptions are one-way and use email/username sign-in", async () => {
+    pending.mockResolvedValue({ pending: false });
+    render(<BillingOptionsPanel />);
+    const notice = await screen.findByTestId("web-subscription-notice");
+    expect(notice).toHaveTextContent("不会同步到 Apple App Store 或 Google Play");
+    expect(notice).toHaveTextContent("邮箱或用户名登录");
+  });
+
   it("renders the 3 commercial families dynamically without Free or PAYG tabs", async () => {
     pending.mockResolvedValue({ pending: false });
     render(<BillingOptionsPanel />);

@@ -56,7 +56,17 @@ import {
   XdsValueBox,
 } from "@/components/ui/xds";
 
+import ConnectedAccountsCard from "../account/ConnectedAccountsCard";
 import MfaSetupPanel from "../account/MfaSetupPanel";
+import PanelSubscriptionCard from "../account/PanelSubscriptionCard";
+import {
+  getStoreSubscriptionProvider,
+  isActiveSubscriptionRecord,
+  storeProviderLabel,
+  storeProviderManageHint,
+  storeProviderShortLabel,
+  type SubscriptionStatusRecord,
+} from "../account/SubscriptionStatusCard";
 import SelfServiceSecurityPanel from "../account/SelfServiceSecurityPanel";
 import AccountPolicySecurityPanel from "../components/AccountPolicySecurityPanel";
 import ServiceReadinessCard from "../components/ServiceReadinessCard";
@@ -77,6 +87,19 @@ import { fetchAgentNodes } from "../lib/fetchAgentNodes";
 import type { VlessNode } from "../lib/vless";
 
 const DASH = "—";
+
+async function fetchSubscriptionRecords(
+  url: string,
+): Promise<{ subscriptions?: SubscriptionStatusRecord[] }> {
+  const response = await fetch(url, {
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`subscriptions_${response.status}`);
+  return (await response.json()) as {
+    subscriptions?: SubscriptionStatusRecord[];
+  };
+}
 
 /**
  * 分钟级桶在客户端聚合成小时 / 天 / 月三档 —— accounts 没有单独的 rollup
@@ -128,6 +151,20 @@ export default function UserCenterAccountRoute() {
     { refreshInterval: mobile ? 5_000 : 60_000, revalidateOnFocus: true },
   );
   const { data: accountPolicy } = useSWR("account-policy", fetchAccountPolicy);
+  const { data: subscriptionData } = useSWR(
+    user ? "/api/auth/subscriptions" : null,
+    fetchSubscriptionRecords,
+  );
+  const subscriptionRecords = useMemo(
+    () => subscriptionData?.subscriptions ?? [],
+    [subscriptionData?.subscriptions],
+  );
+  const activeStoreProvider = getStoreSubscriptionProvider(
+    subscriptionRecords
+      .filter(isActiveSubscriptionRecord)
+      .find((record) => getStoreSubscriptionProvider(record.provider) !== null)
+      ?.provider,
+  );
   const {
     data: nodes,
     error: nodesError,
@@ -282,7 +319,25 @@ export default function UserCenterAccountRoute() {
             </dd>
           </div>
         </dl>
-        {!isReadOnlyRole && purchase ? (
+        {activeStoreProvider ? (
+          <div className="space-y-2 rounded-xl border border-[color:var(--color-surface-border)] p-4 text-sm">
+            <XdsBadge tone="success">
+              {storeProviderShortLabel(activeStoreProvider)}
+            </XdsBadge>
+            <p className="font-medium">
+              {storeProviderLabel(activeStoreProvider, zh)}
+            </p>
+            <p className="text-[var(--color-text-muted)]">
+              {storeProviderManageHint(activeStoreProvider, zh)}
+            </p>
+            <a
+              className="xds-btn xds-btn-primary flex min-h-12 w-full justify-center"
+              href="/panel/subscription"
+            >
+              {zh ? "查看订阅详情" : "View subscription details"}
+            </a>
+          </div>
+        ) : !isReadOnlyRole && purchase ? (
           <a
             className="xds-btn xds-btn-primary flex min-h-12 w-full justify-center"
             href={
@@ -593,6 +648,13 @@ export default function UserCenterAccountRoute() {
           />
         ) : null}
 
+        {/* ── 订阅（含 App IAP / 网页订阅来源） ── */}
+        <PanelSubscriptionCard
+          records={subscriptionRecords}
+          usageSummary={usageSummary}
+          zh={zh}
+        />
+
         {/* ── 实时流量 + 配额 ── */}
         <section
           className="xds-grid"
@@ -629,6 +691,7 @@ export default function UserCenterAccountRoute() {
             mfaPending={Boolean(user?.mfaPending)}
             canManageMfa={!isReadOnlyRole}
           />
+          {!isReadOnlyRole ? <ConnectedAccountsCard zh={zh} /> : null}
           {!isReadOnlyRole ? <ServiceReadinessCard /> : null}
           {!isReadOnlyRole ? <SelfServiceSecurityPanel /> : null}
           {!isReadOnlyRole ? <MfaSetupPanel showSummary={false} /> : null}

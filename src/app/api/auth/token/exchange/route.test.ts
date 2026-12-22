@@ -72,6 +72,52 @@ describe("OAuth on the Portal auth boundary", () => {
     },
   );
 
+  it("forwards mode=link with the session only for account linking", async () => {
+    const fetching = vi.fn().mockImplementation(
+      async () =>
+        new Response(null, {
+          status: 307,
+          headers: { location: "https://github.com/login/oauth/authorize?x=1" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetching);
+    const headers = {
+      "X-Forwarded-Host": "xconnect.svc.plus",
+      cookie: "xc_session=sess-token",
+    };
+    const linked = await GET(
+      new NextRequest(
+        `${nextURL}?provider=github&mode=link&return_to=%2Fpanel`,
+        { headers },
+      ),
+    );
+    expect(linked.status).toBe(307);
+    const [target, options] = fetching.mock.calls[0];
+    expect(target.searchParams.get("mode")).toBe("link");
+    expect(options.headers.Authorization).toBe("Bearer sess-token");
+
+    await GET(
+      new NextRequest(`${nextURL}?provider=github`, { headers }),
+    );
+    const [plainTarget, plainOptions] = fetching.mock.calls[1];
+    expect(plainTarget.searchParams.has("mode")).toBe(false);
+    expect(plainOptions.headers.Authorization).toBeUndefined();
+  });
+
+  it("sends unauthenticated link requests to login without calling Accounts", async () => {
+    const fetching = vi.fn();
+    vi.stubGlobal("fetch", fetching);
+    const response = await GET(
+      new NextRequest(`${nextURL}?provider=google&mode=link&return_to=%2Fpanel`, {
+        headers: { "X-Forwarded-Host": "xconnect.svc.plus" },
+      }),
+    );
+    expect(fetching).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toBe(
+      "https://xconnect.svc.plus/login?redirect=%2Fpanel",
+    );
+  });
+
   it("stores the enrollment proof in an HttpOnly cookie without making a session", async () => {
     const fetching = vi.fn().mockResolvedValue(
       Response.json({

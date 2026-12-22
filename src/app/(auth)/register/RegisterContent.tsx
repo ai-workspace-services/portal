@@ -105,9 +105,9 @@ export default function RegisterContent({
   );
   const fromXConnectApp = returnTo === XCONNECT_APP_REGISTRATION_COMPLETE;
 
-  const isSocialAuthVisible = false;
-  const githubAuthUrl = `${accountServiceBaseUrl}/api/auth/oauth/login/github`;
-  const googleAuthUrl = `${accountServiceBaseUrl}/api/auth/oauth/login/google`;
+  const isSocialAuthVisible = !fromXConnectApp;
+  const githubAuthUrl = buildOAuthHref("github", returnTo, referralCode);
+  const googleAuthUrl = buildOAuthHref("google", returnTo, referralCode);
   const appleAuthUrl = buildOAuthHref("apple", returnTo, referralCode);
 
   const socialButtons = useMemo<AuthLayoutSocialButton[]>(() => {
