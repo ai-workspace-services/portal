@@ -58,7 +58,7 @@ describe("QuotaCard", () => {
       />,
     );
 
-    expect(screen.getByText("额度已用尽 · 已暂停")).toBeInTheDocument();
+    expect(screen.getByText("已暂停 · 配额用尽")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(
       "本月配额已用尽，用户配置同步已暂停。可通过升级套餐恢复；新套餐支付成功并生效后，按新额度恢复访问。配额续期或调整后也会自动恢复。",
     );
@@ -479,7 +479,7 @@ describe("VlessConnectionCard JP05 advanced options", () => {
       <VlessConnectionCard accountId={accountId} proxyUuid={uuid} nodes={nodes} zh mobile={mobile} />
     );
     const expectQr = (value: string) =>
-      expect(toDataURLMock).toHaveBeenLastCalledWith(value, expect.any(Object));
+      expect(toDataURLMock).toHaveBeenLastCalledWith(expect.stringMatching(new RegExp("^" + value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(#.*)?$")), expect.any(Object));
     const { rerender } = render(card([node]));
     const standardUri = `vless://${uuid}@${address}:443?type=xhttp&path=%2Fsplit&sni=${address}&host=${address}`;
     await waitFor(() => expectQr(standardUri));

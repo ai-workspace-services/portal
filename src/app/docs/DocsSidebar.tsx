@@ -8,7 +8,7 @@ import { ChevronDown, Menu } from "lucide-react";
 import { SidebarRoot } from "../../components/layout/SidebarRoot";
 import { DocsSidebarContent } from "./DocsSidebarContent";
 import { useLanguage } from "@/i18n/LanguageProvider";
-import docsHomeContent from "@/data/content/docs-home";
+import docsHomeContent from "@/data/content/docs-home.json";
 import type { DocCollection } from "./types";
 
 const DocsSearch = dynamic(() => import("./DocsSearch"), { ssr: false });

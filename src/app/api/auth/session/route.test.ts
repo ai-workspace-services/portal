@@ -275,7 +275,7 @@ describe("/api/auth/session", () => {
     }
     const urls = fetchMock.mock.calls.map(([url]) => String(url));
     expect(urls[0]).toContain("uat");
-    expect(urls[1]).toBe("https://accounts.svc.plus/api/auth/session");
+    expect(urls[1]).toBe("https://accounts-selfhost-prod-v6.svc.plus/api/auth/session");
     expect(urls[0]).not.toBe(urls[1]);
   });
 

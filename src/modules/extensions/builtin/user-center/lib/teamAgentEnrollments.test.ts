@@ -66,7 +66,7 @@ describe("Team agent administrator decisions", () => {
         }),
     );
     await expect(
-      teamAgentRequest("/api/admin/agents/team-enrollments"),
+      teamAgentRequest("/api/auth/admin/agents/team-enrollments"),
     ).rejects.toThrow("forbidden");
   });
 });

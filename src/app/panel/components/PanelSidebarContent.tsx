@@ -21,7 +21,7 @@ import { translations } from "@i18n/translations";
 import { resolveAccess } from "@lib/accessControl";
 import { cn } from "@lib/utils";
 import { useUserStore } from "@lib/userStore";
-import operationsContent from "@/data/content/operations";
+import operationsContent from "@/data/content/operations.json";
 
 const registry = getExtensionRegistry();
 const PlaceholderIcon: ComponentType<{ className?: string }> = () => null;

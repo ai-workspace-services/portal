@@ -113,7 +113,7 @@ export function createSnapshotPlan(value: unknown) {
     !inputs.repositories
       .split(",")
       .every((r) =>
-        /^ai-workspace-(infra|lab|services|xstream)\/[A-Za-z0-9._-]+$/.test(
+        /^(shipyard-kit|shipyard-products|cloud-neutral-infra|ai-workspace-(infra|lab|services|xstream))\/[A-Za-z0-9._-]+$/.test(
           r.trim(),
         ),
       )

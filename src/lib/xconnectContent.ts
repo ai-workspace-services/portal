@@ -220,14 +220,15 @@ export function validateXConnectLocale(
     const plans = record.plans;
     string(plans.title, "plans.title");
     string(plans.benefitLabel, "plans.benefitLabel");
-    if (!Array.isArray(plans.names) || plans.names.length !== 3)
+    if (!Array.isArray(plans.names) || plans.names.length < 3)
       fail("plans.names");
-    (plans.names as unknown[]).forEach((name) => string(name, "plans.names"));
+    const planNames = plans.names as unknown[];
+    planNames.forEach((name) => string(name, "plans.names"));
     if (!Array.isArray(plans.rows) || plans.rows.length !== 6)
       fail("plans.rows");
     (plans.rows as { label: string; values: unknown[] }[]).forEach((row) => {
       string(row?.label, "plans.rows.label");
-      if (!Array.isArray(row?.values) || row.values.length !== 3)
+      if (!Array.isArray(row?.values) || row.values.length !== planNames.length)
         fail("plans.rows.values");
       row.values.forEach((value) => string(value, "plans.rows.values"));
     });

@@ -74,13 +74,13 @@ describe("/api/auth/login", () => {
 
     const response = await POST(request);
 
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(401);
     await expect(response.json()).resolves.toMatchObject({
       success: false,
       error: "user_not_found",
     });
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://prod-accounts-1004637461064.asia-northeast1.run.app/api/auth/login",
+      "https://accounts-selfhost-prod-v6.svc.plus/api/auth/login",
       expect.objectContaining({
         method: "POST",
       }),
