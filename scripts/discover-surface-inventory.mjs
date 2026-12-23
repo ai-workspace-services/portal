@@ -3,15 +3,23 @@
  * Dynamic Route, SSR & Backend API Discovery Tool (`Core API v1` Convergence).
  *
  * Scans:
+ *   Core 7 repos:
  *   1. `portal` (Next.js pages, API/protocol route handlers, middleware,
  *      cloudflare-boundaries.json, ssr-boundary-routes, ssr-bff-boundaries,
- *      builtinExtensions + capabilities.generated.ts, feature_flags.yaml)
- *   2. `accounts` (Go Gin route groups, guards, auth middleware)
- *   3. `billing-service` (Go net/http ServeMux routes)
+ *      builtinExtensions + capabilities.generated.ts, feature_flags.yaml,
+ *      MCP tools & A2A agent cards)
+ *   2. `accounts` (Go Gin route groups, guards, auth middleware, webhooks, DB contracts)
+ *   3. `billing-service` (Go net/http ServeMux routes, webhooks, DB contracts)
  *   4. `content-service` (Go net/http ServeMux public & /api/v1 routes)
  *   5. `frontend-router` (Cloudflare Worker edge dispatch & static sections)
  *   6. `observability` (Grafana plugin xconnect-user-diagnostics-app)
  *   7. `gitops` (EdgeRoutingConfig runtime-topology.yaml & Grafana dashboards)
+ *
+ *   Extended interface categories (optional sibling/flag repos & cross-repo scanners):
+ *   - Webhook / Async Callbacks & Event Contracts (`webhook_callback`, `workflow_dispatch`)
+ *   - Additional Independent Backend / Edge Service APIs (`xconnect-controller`,
+ *     `marketing-email-service`, `task-session-orchestrator`, `fluxgate`, `ai-aggregator-gateway`)
+ *   - Non-HTTP Interface Surfaces (`mcp_tool`, `client_protocol`, `db_contract`)
  *
  * Zero external runtime npm dependencies (pure Node.js ESM).
  */
@@ -29,12 +37,12 @@ import {
 } from "./ssr-boundary-routes.mjs";
 import { bffBoundaryForRoute } from "./ssr-bff-boundaries.mjs";
 
-export const SCHEMA_VERSION = "1.0.0";
+export const SCHEMA_VERSION = "1.1.0";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_PORTAL_DIR = path.resolve(SCRIPT_DIR, "..");
 
-const REPO_ORDER = [
+const CORE_REPO_ORDER = [
   "portal",
   "accounts",
   "billing-service",
@@ -43,6 +51,20 @@ const REPO_ORDER = [
   "observability",
   "gitops",
 ];
+
+const EXTENDED_REPO_ORDER = [
+  "xconnect-controller",
+  "marketing-email-service",
+  "task-session-orchestrator",
+  "fluxgate",
+  "ai-aggregator-gateway",
+  "xconnect-one",
+  "xconnect-app",
+  "xworkmate-app",
+  ".github",
+];
+
+const REPO_ORDER = [...CORE_REPO_ORDER, ...EXTENDED_REPO_ORDER];
 
 // ---------------------------------------------------------------------------
 // Source Reader (working_tree or strictly read-only git_ref)
@@ -55,7 +77,12 @@ function walkDirectory(rootDir, currentDir = rootDir, out = []) {
       entry.name === "node_modules" ||
       entry.name === ".next" ||
       entry.name === "dist" ||
-      entry.name === "out"
+      entry.name === "out" ||
+      entry.name === "target" ||
+      entry.name === ".dart_tool" ||
+      entry.name === "build" ||
+      entry.name === "vendor" ||
+      entry.name === ".turbo"
     ) {
       continue;
     }
@@ -510,6 +537,7 @@ export function makeEntry(fields) {
     id: fields.id ?? `${repo}:${method}:${pathNormalized}`,
     repo,
     kind: fields.kind,
+    extendedCategory: fields.extendedCategory ?? null,
     method,
     path: pathNormalized,
     sourceFile: fields.sourceFile,
@@ -521,6 +549,63 @@ export function makeEntry(fields) {
     coreV1Target: fields.coreV1Target ?? null,
     notes: fields.notes ?? "",
   };
+}
+
+function detectWebhookCallbackInfo(routePath, handlerExpr = "", handlerBody = "") {
+  const lowerPath = String(routePath ?? "").toLowerCase();
+  const lowerExpr = String(handlerExpr ?? "").toLowerCase();
+  const lowerBody = String(handlerBody ?? "").toLowerCase();
+
+  const isStripeWebhook =
+    (lowerPath.includes("stripe") && lowerPath.includes("webhook")) ||
+    lowerExpr.includes("stripewebhook");
+  if (isStripeWebhook) {
+    const notes = [
+      "webhook:stripe",
+      "sig_verify:Stripe-Signature/HMAC-SHA256",
+      "idempotency:event_id_dedup",
+    ];
+    if (lowerBody.includes("beginstripewebhookevent") || lowerBody.includes("idempoten")) {
+      notes.push("idempotency_verified_in_code:true");
+    }
+    return {
+      provider: "stripe",
+      notes,
+    };
+  }
+
+  const isAppleNotification =
+    (lowerPath.includes("apple") &&
+      (lowerPath.includes("notification") || lowerPath.includes("webhook"))) ||
+    lowerPath.includes("/iap/notification") ||
+    lowerExpr.includes("applenotification");
+  if (isAppleNotification) {
+    const notes = [
+      "webhook:apple_iap",
+      "sig_verify:JWS_x5c_AppStore",
+      "idempotency:notification_uuid_dedup",
+    ];
+    if (lowerBody.includes("notificationuuid") || lowerBody.includes("signedpayload")) {
+      notes.push("idempotency_verified_in_code:true");
+    }
+    return {
+      provider: "apple_iap",
+      notes,
+    };
+  }
+
+  if (lowerPath.includes("/webhook") || lowerPath.includes("/callbacks/")) {
+    return {
+      provider: "generic",
+      notes: [
+        "webhook:generic",
+        "sig_verify:s2s_signature_required",
+        "idempotency:replay_guard_required",
+      ],
+    };
+  }
+
+  return null;
 }
 
 function classifyAccountsRoute({ method, path: p, authMode, guards }) {
@@ -1659,6 +1744,15 @@ export function scanAccounts(reader) {
             const handlerName = args[args.length - 1]?.startsWith("func(")
               ? "inline_handler"
               : args[args.length - 1];
+            const handlerFnName = handlerName?.match(/^(?:h\.)?([A-Za-z_]\w*)$/)?.[1];
+            const handlerBody = handlerFnName
+              ? funcMap.get(handlerFnName)?.body ?? ""
+              : "";
+            const webhookInfo = detectWebhookCallbackInfo(
+              fullPath,
+              handlerName,
+              handlerBody,
+            );
             const noteParts = [];
             if (activeGuards.length > 0) {
               noteParts.push(`guards:${activeGuards.join(",")}`);
@@ -1666,17 +1760,23 @@ export function scanAccounts(reader) {
             if (handlerName) {
               noteParts.push(`handler:${handlerName}`);
             }
+            if (webhookInfo) {
+              noteParts.push(...webhookInfo.notes);
+            }
 
             entries.push(
               makeEntry({
                 repo: "accounts",
-                kind: "backend_api",
+                kind: webhookInfo ? "webhook_callback" : "backend_api",
+                extendedCategory: webhookInfo ? "webhook_async_event" : null,
                 method,
                 path: fullPath,
                 sourceFile: `${fn.file}:${line}`,
-                surfaceLayer,
+                surfaceLayer: webhookInfo
+                  ? "Internal S2S /v1/internal/*"
+                  : surfaceLayer,
                 ssrBoundary: "none",
-                authMode,
+                authMode: webhookInfo ? "webhook_signature" : authMode,
                 coreV1Group: cls.coreV1Group,
                 disposition: cls.disposition,
                 coreV1Target: cls.coreV1Target,
@@ -1752,7 +1852,13 @@ export function scanBillingService(reader) {
     const handleRe =
       /\b([A-Za-z_]\w*)\.(HandleFunc|Handle)\(\s*"([^"]+)"\s*,\s*([^)]+)\)/g;
     for (const match of raw.matchAll(handleRe)) {
-      const routePath = normalizeUrlPath(match[3]);
+      const rawPattern = match[3].trim();
+      const patternMethodMatch = rawPattern.match(
+        /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(.+)$/,
+      );
+      const routePath = normalizeUrlPath(
+        patternMethodMatch ? patternMethodMatch[2] : rawPattern,
+      );
       const targetExpr = match[4].trim();
       const line = lineNumberAt(raw, match.index);
 
@@ -1761,14 +1867,26 @@ export function scanBillingService(reader) {
         ? fnSources.get(handlerMethodName)?.body ?? ""
         : "";
 
-      let method = "GET";
-      if (/http\.MethodPost/.test(handlerBody)) method = "POST";
-      else if (/DebugTracingHandler/.test(targetExpr)) method = "ANY";
+      let method = patternMethodMatch ? patternMethodMatch[1] : "GET";
+      if (!patternMethodMatch) {
+        if (/http\.MethodPost/.test(handlerBody)) method = "POST";
+        else if (/DebugTracingHandler/.test(targetExpr)) method = "ANY";
+      }
+
+      const webhookInfo = detectWebhookCallbackInfo(
+        routePath,
+        targetExpr,
+        handlerBody,
+      );
 
       const requiresToken =
         /Authorization|DebugTracingHandler/.test(handlerBody) ||
         /DebugTracingHandler/.test(targetExpr);
-      const authMode = requiresToken ? "service_token" : "public";
+      const authMode = webhookInfo
+        ? "webhook_signature"
+        : requiresToken
+          ? "service_token"
+          : "public";
 
       let coreV1Group = "Out-of-Scope/Static";
       let disposition = "observability_probe";
@@ -1776,7 +1894,12 @@ export function scanBillingService(reader) {
       let surfaceLayer = "Internal S2S /v1/internal/*";
       let notes = `handler:${targetExpr}`;
 
-      if (routePath === "/healthz" || routePath === "/readyz" || routePath === "/api/ping") {
+      if (webhookInfo) {
+        coreV1Group = "Provisioning & Entitlements";
+        disposition = "keep_product_owned";
+        coreV1Target = "POST /v1/internal/entitlements/grants";
+        notes += `; ${webhookInfo.notes.join("; ")}`;
+      } else if (routePath === "/healthz" || routePath === "/readyz" || routePath === "/api/ping") {
         surfaceLayer = "Edge/Router";
       } else if (routePath === "/internal/debug/tracing") {
         coreV1Group = "Usage & Audit";
@@ -1796,7 +1919,8 @@ export function scanBillingService(reader) {
       entries.push(
         makeEntry({
           repo: "billing-service",
-          kind: "backend_api",
+          kind: webhookInfo ? "webhook_callback" : "backend_api",
+          extendedCategory: webhookInfo ? "webhook_async_event" : null,
           method,
           path: routePath,
           sourceFile: `${file}:${line}`,
@@ -2524,6 +2648,1637 @@ export function scanGitops(reader) {
 }
 
 // ---------------------------------------------------------------------------
+// Extended Scanner A: GitHub Actions Workflow & Repository Dispatches
+// ---------------------------------------------------------------------------
+
+export function parseWorkflowDispatches(yamlText) {
+  const result = {
+    workflowName: "",
+    workflowDispatch: null,
+    repositoryDispatches: [],
+  };
+  if (!yamlText) return result;
+
+  const lines = yamlText.split(/\r?\n/);
+  for (const line of lines) {
+    const nameMatch = line.match(/^name:\s*["']?([^"'#]+?)["']?\s*(?:#.*)?$/);
+    if (nameMatch) {
+      result.workflowName = nameMatch[1].trim();
+      break;
+    }
+  }
+
+  let inOn = false;
+  let onIndent = 0;
+  let activeTrigger = null;
+  let triggerIndent = 0;
+  let inInputs = false;
+  let inputsIndent = 0;
+  let inputKeyIndent = null;
+  let inRepoTypes = false;
+  let repoTypesIndent = 0;
+  let sawRepoDispatch = false;
+  let repoDispatchLine = 1;
+
+  for (let idx = 0; idx < lines.length; idx++) {
+    const rawLine = lines[idx];
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+
+    const indent = rawLine.search(/\S/);
+
+    // Inline `on: workflow_dispatch` or `on: [push, workflow_dispatch]`
+    if (indent === 0 && /^on:\s*\S/.test(rawLine)) {
+      const rest = rawLine.replace(/^on:\s*/, "").replace(/#.*$/, "").trim();
+      if (/\bworkflow_dispatch\b/.test(rest)) {
+        result.workflowDispatch = { line: idx + 1, inputs: [] };
+      }
+      if (/\brepository_dispatch\b/.test(rest)) {
+        sawRepoDispatch = true;
+        repoDispatchLine = idx + 1;
+      }
+      inOn = false;
+      continue;
+    }
+
+    if (indent === 0 && /^on:\s*(?:#.*)?$/.test(rawLine)) {
+      inOn = true;
+      onIndent = 0;
+      activeTrigger = null;
+      inInputs = false;
+      inRepoTypes = false;
+      continue;
+    }
+
+    if (inOn && indent <= onIndent) {
+      inOn = false;
+      activeTrigger = null;
+      inInputs = false;
+      inRepoTypes = false;
+      continue;
+    }
+
+    if (!inOn) continue;
+
+    // Reset sub-sections when indentation decreases
+    if (activeTrigger && indent <= triggerIndent) {
+      activeTrigger = null;
+      inInputs = false;
+      inRepoTypes = false;
+    }
+    if (inInputs && indent <= inputsIndent) {
+      inInputs = false;
+      inputKeyIndent = null;
+    }
+    if (inRepoTypes && indent <= repoTypesIndent) {
+      inRepoTypes = false;
+    }
+
+    const wdMatch = trimmed.match(/^workflow_dispatch:\s*(?:#.*)?$/);
+    if (wdMatch && !activeTrigger) {
+      activeTrigger = "workflow_dispatch";
+      triggerIndent = indent;
+      if (!result.workflowDispatch) {
+        result.workflowDispatch = { line: idx + 1, inputs: [] };
+      }
+      continue;
+    }
+
+    const rdMatch = trimmed.match(/^repository_dispatch:\s*(?:#.*)?$/);
+    if (rdMatch && !activeTrigger) {
+      activeTrigger = "repository_dispatch";
+      triggerIndent = indent;
+      sawRepoDispatch = true;
+      repoDispatchLine = idx + 1;
+      continue;
+    }
+
+    if (activeTrigger === "workflow_dispatch") {
+      if (/^inputs:\s*(?:#.*)?$/.test(trimmed)) {
+        inInputs = true;
+        inputsIndent = indent;
+        inputKeyIndent = null;
+        continue;
+      }
+      if (inInputs && indent > inputsIndent) {
+        if (inputKeyIndent === null) inputKeyIndent = indent;
+        if (indent === inputKeyIndent) {
+          const inputKey = trimmed.match(/^([A-Za-z0-9_-]+):\s*/);
+          if (inputKey && result.workflowDispatch) {
+            result.workflowDispatch.inputs.push(inputKey[1]);
+          }
+        }
+      }
+    }
+
+    if (activeTrigger === "repository_dispatch") {
+      const inlineTypes = trimmed.match(/^types:\s*\[([^\]]*)\]/);
+      if (inlineTypes) {
+        for (const item of inlineTypes[1].split(",")) {
+          const clean = item.trim().replace(/^["']|["']$/g, "");
+          if (clean) {
+            result.repositoryDispatches.push({ type: clean, line: idx + 1 });
+          }
+        }
+        continue;
+      }
+      const singleType = trimmed.match(/^types:\s*["']?([A-Za-z0-9_.:/-]+)["']?\s*(?:#.*)?$/);
+      if (singleType) {
+        result.repositoryDispatches.push({ type: singleType[1], line: idx + 1 });
+        continue;
+      }
+      if (/^types:\s*(?:#.*)?$/.test(trimmed)) {
+        inRepoTypes = true;
+        repoTypesIndent = indent;
+        continue;
+      }
+      if (inRepoTypes) {
+        const itemMatch = trimmed.match(/^-\s*["']?([^"'#]+?)["']?\s*(?:#.*)?$/);
+        if (itemMatch) {
+          result.repositoryDispatches.push({
+            type: itemMatch[1].trim(),
+            line: idx + 1,
+          });
+        }
+      }
+    }
+  }
+
+  if (sawRepoDispatch && result.repositoryDispatches.length === 0) {
+    result.repositoryDispatches.push({ type: "*", line: repoDispatchLine });
+  }
+
+  return result;
+}
+
+export function scanWorkflowDispatches(reader) {
+  const entries = [];
+  if (!reader.available) return entries;
+
+  const wfFiles = reader
+    .listFiles(".github/workflows/")
+    .filter((f) => /\.ya?ml$/i.test(f))
+    .sort();
+
+  for (const file of wfFiles) {
+    const raw = reader.readFile(file);
+    if (!raw) continue;
+    const parsed = parseWorkflowDispatches(raw);
+    const filename = path.basename(file);
+
+    for (const rd of parsed.repositoryDispatches) {
+      const noteParts = [
+        "trigger:repository_dispatch",
+        `event_type:${rd.type}`,
+      ];
+      if (parsed.workflowName) noteParts.push(`workflow:${parsed.workflowName}`);
+      entries.push(
+        makeEntry({
+          repo: reader.repo,
+          kind: "workflow_dispatch",
+          extendedCategory: "webhook_async_event",
+          method: "EVENT",
+          path: `/workflows/${filename}#repository_dispatch:${rd.type}`,
+          sourceFile: `${file}:${rd.line}`,
+          surfaceLayer: "Async/Workflow",
+          ssrBoundary: "none",
+          authMode: "github_token",
+          coreV1Group: "Out-of-Scope/Static",
+          disposition: "keep_edge_or_static",
+          coreV1Target: null,
+          notes: noteParts.join("; "),
+        }),
+      );
+    }
+
+    if (parsed.workflowDispatch) {
+      const inputs = [...new Set(parsed.workflowDispatch.inputs)].sort();
+      const noteParts = [
+        "trigger:workflow_dispatch",
+        `inputs:${inputs.length > 0 ? inputs.join(",") : "none"}`,
+      ];
+      if (parsed.workflowName) noteParts.push(`workflow:${parsed.workflowName}`);
+      entries.push(
+        makeEntry({
+          repo: reader.repo,
+          kind: "workflow_dispatch",
+          extendedCategory: "webhook_async_event",
+          method: "DISPATCH",
+          path: `/workflows/${filename}#workflow_dispatch`,
+          sourceFile: `${file}:${parsed.workflowDispatch.line}`,
+          surfaceLayer: "Async/Workflow",
+          ssrBoundary: "none",
+          authMode: "github_token",
+          coreV1Group: "Out-of-Scope/Static",
+          disposition: "keep_edge_or_static",
+          coreV1Target: null,
+          notes: noteParts.join("; "),
+        }),
+      );
+    }
+  }
+
+  return entries;
+}
+
+// ---------------------------------------------------------------------------
+// Extended Scanner B: Independent Go / Worker / Rust-Pingora / AI Services
+// ---------------------------------------------------------------------------
+
+function scanHonoWorkerRoutes(reader, { repo, extendedCategory = "independent_service_api" }) {
+  const entries = [];
+  if (!reader.available) return entries;
+
+  const workerFiles = reader
+    .listFiles("workers/")
+    .filter(
+      (f) =>
+        /\.(ts|tsx|js|mjs)$/.test(f) &&
+        !f.includes(".test.") &&
+        !f.includes(".spec.") &&
+        !f.includes("/test/"),
+    )
+    .sort();
+
+  const seen = new Set();
+  for (const file of workerFiles) {
+    const raw = reader.readFile(file);
+    if (!raw) continue;
+    const routeRe =
+      /\b(?:app|router)\.(get|post|put|patch|delete|head|options|all)\s*\(\s*["'](\/[^"']*)["']\s*,([^)]*)/gi;
+    for (const m of raw.matchAll(routeRe)) {
+      const rawMethod = m[1].toUpperCase();
+      const method = rawMethod === "ALL" ? "ANY" : rawMethod;
+      const routePath = normalizeUrlPath(m[2]);
+      const handlerSnippet = m[3] ?? "";
+      const key = `${method}:${routePath}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      const line = lineNumberAt(raw, m.index);
+      const isProbe = routePath === "/healthz" || routePath === "/readyz";
+      let authMode = "public";
+      if (!isProbe) {
+        if (
+          routePath.startsWith("/api/internal/") ||
+          /scheduler|internal|serviceToken/i.test(handlerSnippet)
+        ) {
+          authMode = "scoped_token";
+        } else if (/userAuth|bearer|auth/i.test(handlerSnippet)) {
+          authMode = "oidc_jwt";
+        }
+      }
+
+      entries.push(
+        makeEntry({
+          id: `${repo}:worker:${method}:${routePath}`,
+          repo,
+          kind: "edge_route",
+          extendedCategory,
+          method,
+          path: routePath,
+          sourceFile: `${file}:${line}`,
+          surfaceLayer: "Edge/Router",
+          ssrBoundary: "none",
+          authMode,
+          coreV1Group: isProbe ? "Out-of-Scope/Static" : "Product-Owned",
+          disposition: isProbe ? "observability_probe" : "keep_product_owned",
+          coreV1Target: null,
+          notes: "runtime:cloudflare-worker; framework:hono",
+        }),
+      );
+    }
+  }
+
+  return entries;
+}
+
+function scanGenericGoService(reader, { repo, classifyRoute }) {
+  const entries = [];
+  if (!reader.available) return entries;
+
+  const goFiles = reader
+    .listFiles()
+    .filter((f) => f.endsWith(".go") && !f.endsWith("_test.go"))
+    .sort();
+
+  const fnSources = new Map();
+  const seen = new Set();
+
+  for (const file of goFiles) {
+    const raw = reader.readFile(file);
+    if (!raw) continue;
+    const clean = stripGoCommentsKeepLines(raw);
+    for (const fn of extractGoFunctions(clean)) {
+      fnSources.set(`${file}::${fn.name}`, { ...fn, file, raw });
+      fnSources.set(fn.name, { ...fn, file, raw });
+    }
+  }
+
+  const emitRoute = ({ method, routePath, sourceFile, handlerExpr, handlerBody, authHint, runtimeNote }) => {
+    const key = `${method}:${routePath}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+
+    const webhookInfo = detectWebhookCallbackInfo(routePath, handlerExpr, handlerBody);
+    const isProbe =
+      routePath === "/healthz" ||
+      routePath === "/readyz" ||
+      routePath === "/metrics" ||
+      routePath === "/api/ping";
+
+    let authMode = authHint || "public";
+    if (webhookInfo) {
+      authMode = "webhook_signature";
+    } else if (!isProbe && authMode === "public") {
+      if (
+        routePath.startsWith("/api/internal/") ||
+        /withSchedulerAuth|InternalAuth|RequireServiceToken|ServiceToken/i.test(
+          `${handlerExpr} ${handlerBody}`,
+        )
+      ) {
+        authMode = /scheduler/i.test(`${routePath} ${handlerExpr}`)
+          ? "scoped_token"
+          : "service_token";
+      } else if (
+        routePath.includes("/admin/") ||
+        routePath.startsWith("/api/admin/")
+      ) {
+        authMode = "admin_rbac";
+      } else if (
+        /withUserAuth|AuthMiddleware|VerifyBearerToken|RequireActiveUser/i.test(
+          `${handlerExpr} ${handlerBody}`,
+        )
+      ) {
+        authMode = "oidc_jwt";
+      }
+    }
+
+    const custom = classifyRoute
+      ? classifyRoute({ method, routePath, authMode, isProbe, webhookInfo })
+      : null;
+
+    const surfaceLayer =
+      custom?.surfaceLayer ??
+      (isProbe
+        ? "Edge/Router"
+        : webhookInfo || routePath.startsWith("/api/internal/")
+          ? "Internal S2S /v1/internal/*"
+          : "Client/Product /v1/*");
+    const coreV1Group =
+      custom?.coreV1Group ??
+      (isProbe ? "Out-of-Scope/Static" : "Product-Owned");
+    const disposition =
+      custom?.disposition ??
+      (isProbe ? "observability_probe" : "keep_product_owned");
+    const coreV1Target = custom?.coreV1Target ?? null;
+
+    const noteParts = [];
+    if (runtimeNote) noteParts.push(runtimeNote);
+    if (handlerExpr) noteParts.push(`handler:${handlerExpr}`);
+    if (webhookInfo) noteParts.push(...webhookInfo.notes);
+    if (custom?.notes) noteParts.push(custom.notes);
+
+    entries.push(
+      makeEntry({
+        repo,
+        kind: webhookInfo ? "webhook_callback" : "backend_api",
+        extendedCategory: webhookInfo
+          ? "webhook_async_event"
+          : "independent_service_api",
+        method,
+        path: routePath,
+        sourceFile,
+        surfaceLayer,
+        ssrBoundary: "none",
+        authMode,
+        coreV1Group,
+        disposition,
+        coreV1Target,
+        notes: noteParts.join("; "),
+      }),
+    );
+  };
+
+  for (const file of goFiles) {
+    const raw = reader.readFile(file);
+    if (!raw) continue;
+    const clean = stripGoCommentsKeepLines(raw);
+
+    // 1. Go http.ServeMux HandleFunc / Handle (including Go 1.22+ "METHOD /path" patterns)
+    const muxRe =
+      /\b([A-Za-z_][\w.]*)\.(HandleFunc|Handle)\s*\(\s*"([^"]+)"\s*,/g;
+    for (const match of clean.matchAll(muxRe)) {
+      const parenStart = clean.indexOf("(", match.index);
+      const paren = parenStart !== -1 ? extractBalanced(clean, parenStart, "(", ")") : null;
+      const args = paren ? splitTopLevelArgs(paren.text.slice(1, -1)) : [];
+      const rawPattern = match[3].trim();
+      const methodPattern = rawPattern.match(
+        /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(.+)$/,
+      );
+      const routePath = normalizeUrlPath(
+        methodPattern ? methodPattern[2] : rawPattern,
+      );
+      const targetExpr = (args[1] ?? "").trim();
+      const handlerName = targetExpr.match(/(?:^|\.)([A-Za-z_]\w*)\s*\)*$/)?.[1];
+      const handlerBody = handlerName
+        ? fnSources.get(`${file}::${handlerName}`)?.body ??
+          fnSources.get(handlerName)?.body ??
+          ""
+        : "";
+
+      let method = methodPattern ? methodPattern[1] : "GET";
+      if (!methodPattern) {
+        if (/http\.MethodPost/.test(handlerBody)) method = "POST";
+        else if (/http\.MethodPut/.test(handlerBody)) method = "PUT";
+        else if (/http\.MethodDelete/.test(handlerBody)) method = "DELETE";
+        else if (/DebugTracingHandler/.test(targetExpr)) method = "ANY";
+      }
+
+      emitRoute({
+        method,
+        routePath,
+        sourceFile: `${file}:${lineNumberAt(clean, match.index)}`,
+        handlerExpr: targetExpr,
+        handlerBody,
+        authHint: "public",
+        runtimeNote: "runtime:go-origin",
+      });
+    }
+
+    // 2. Gin Router / RouterGroup routes (per-function variable tracking)
+    for (const fn of extractGoFunctions(clean)) {
+      const body = fn.body;
+      const vars = new Map();
+      if (fn.params[0]) vars.set(fn.params[0], { prefix: "", authMode: "public" });
+      vars.set("r", vars.get("r") ?? { prefix: "", authMode: "public" });
+
+      let i = 1;
+      while (i < body.length) {
+        const ch = body[i];
+        if (ch === '"' || ch === "'" || ch === "`") {
+          const quote = ch;
+          i++;
+          while (i < body.length) {
+            if (quote !== "`" && body[i] === "\\") {
+              i += 2;
+              continue;
+            }
+            if (body[i] === quote) {
+              i++;
+              break;
+            }
+            i++;
+          }
+          continue;
+        }
+
+        const groupMatch = body
+          .slice(i)
+          .match(/^([A-Za-z_]\w*)\s*:=\s*([A-Za-z_]\w*)\.Group\s*\(/);
+        if (groupMatch && (i === 0 || /[\s;{}]/.test(body[i - 1]))) {
+          const [full, lhs, recv] = groupMatch;
+          const paren = extractBalanced(body, i + full.length - 1, "(", ")");
+          if (paren) {
+            const parentCtx = vars.get(recv) ?? { prefix: "", authMode: "public" };
+            const { path: subPath, args } = parseFirstStringArg(paren.text.slice(1, -1));
+            vars.set(lhs, {
+              prefix: joinUrlPaths(parentCtx.prefix, subPath ?? ""),
+              authMode: inferAuthFromMiddlewares(args.slice(1).join(","), parentCtx.authMode),
+            });
+            i = paren.end;
+            continue;
+          }
+        }
+
+        const useMatch = body.slice(i).match(/^([A-Za-z_]\w*)\.Use\s*\(/);
+        if (useMatch && (i === 0 || /[\s;{}]/.test(body[i - 1]))) {
+          const [full, recv] = useMatch;
+          const paren = extractBalanced(body, i + full.length - 1, "(", ")");
+          if (paren) {
+            const ctx = vars.get(recv);
+            if (ctx) {
+              ctx.authMode = inferAuthFromMiddlewares(paren.text.slice(1, -1), ctx.authMode);
+            }
+            i = paren.end;
+            continue;
+          }
+        }
+
+        const ginRouteMatch = body
+          .slice(i)
+          .match(/^([A-Za-z_]\w*)\.(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|Any)\s*\(/);
+        if (ginRouteMatch && (i === 0 || /[\s;{}]/.test(body[i - 1]))) {
+          const [full, recv, rawMethod] = ginRouteMatch;
+          const paren = extractBalanced(body, i + full.length - 1, "(", ")");
+          if (paren) {
+            const ctx = vars.get(recv) ?? { prefix: "", authMode: "public" };
+            const { path: subPath, args } = parseFirstStringArg(paren.text.slice(1, -1));
+            if (subPath !== null) {
+              const routePath = normalizeUrlPath(joinUrlPaths(ctx.prefix, subPath));
+              const method = rawMethod === "Any" ? "ANY" : rawMethod;
+              const handlerExpr = args[args.length - 1]?.startsWith("func(")
+                ? "inline_handler"
+                : args[args.length - 1] ?? "";
+              const mwAuth = inferAuthFromMiddlewares(args.slice(1).join(","), ctx.authMode);
+              emitRoute({
+                method,
+                routePath,
+                sourceFile: `${file}:${lineNumberAt(clean, fn.bodyStart + i)}`,
+                handlerExpr,
+                handlerBody: "",
+                authHint: mwAuth,
+                runtimeNote: "runtime:go-gin",
+              });
+            }
+            i = paren.end;
+            continue;
+          }
+        }
+        i++;
+      }
+    }
+  }
+
+  return entries;
+}
+
+export function scanXConnectController(reader) {
+  if (!reader.available) return [];
+  const goEntries = scanGenericGoService(reader, {
+    repo: "xconnect-controller",
+    classifyRoute: ({ routePath, isProbe }) => {
+      if (isProbe) {
+        return {
+          surfaceLayer: "Edge/Router",
+          coreV1Group: "Out-of-Scope/Static",
+          disposition: "observability_probe",
+        };
+      }
+      if (routePath.includes("/heartbeat") || routePath.includes("/telemetry")) {
+        return {
+          coreV1Group: "Usage & Audit",
+          disposition: "keep_product_owned",
+          coreV1Target: "POST /v1/internal/usage/events",
+        };
+      }
+      return {
+        coreV1Group: "Product-Owned",
+        disposition: "keep_product_owned",
+      };
+    },
+  });
+  const workerEntries = scanHonoWorkerRoutes(reader, {
+    repo: "xconnect-controller",
+  });
+  return [...goEntries, ...workerEntries];
+}
+
+export function scanMarketingEmailService(reader) {
+  if (!reader.available) return [];
+  const goEntries = scanGenericGoService(reader, {
+    repo: "marketing-email-service",
+    classifyRoute: ({ isProbe }) => {
+      if (isProbe) {
+        return {
+          surfaceLayer: "Edge/Router",
+          coreV1Group: "Out-of-Scope/Static",
+          disposition: "observability_probe",
+        };
+      }
+      return {
+        coreV1Group: "Product-Owned",
+        disposition: "keep_product_owned",
+      };
+    },
+  });
+  const workerEntries = scanHonoWorkerRoutes(reader, {
+    repo: "marketing-email-service",
+  });
+  return [...goEntries, ...workerEntries];
+}
+
+export function scanTaskSessionOrchestrator(reader) {
+  if (!reader.available) return [];
+  const goEntries = scanGenericGoService(reader, {
+    repo: "task-session-orchestrator",
+    classifyRoute: ({ isProbe }) => {
+      if (isProbe) {
+        return {
+          surfaceLayer: "Edge/Router",
+          coreV1Group: "Out-of-Scope/Static",
+          disposition: "observability_probe",
+        };
+      }
+      return {
+        coreV1Group: "Product-Owned",
+        disposition: "keep_product_owned",
+      };
+    },
+  });
+  const workerEntries = scanHonoWorkerRoutes(reader, {
+    repo: "task-session-orchestrator",
+  });
+  return [...goEntries, ...workerEntries];
+}
+
+export function parseFluxgateConfig(configText) {
+  const routes = [];
+  if (!configText) return routes;
+
+  const lines = configText.split(/\r?\n/);
+  let i = 0;
+
+  while (i < lines.length) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("import ")) {
+      i++;
+      continue;
+    }
+
+    // Global options block `{ ... }`
+    if (trimmed === "{") {
+      let depth = 1;
+      i++;
+      while (i < lines.length && depth > 0) {
+        const l = lines[i].replace(/#.*$/, "");
+        for (const c of l) {
+          if (c === "{") depth++;
+          else if (c === "}") depth--;
+        }
+        i++;
+      }
+      continue;
+    }
+
+    // Site block: `<host1> <host2> {`
+    const siteMatch = trimmed.match(/^([A-Za-z0-9.*_: -]+?)\s*\{$/);
+    if (!siteMatch) {
+      i++;
+      continue;
+    }
+
+    const hosts = siteMatch[1]
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    const siteBodyStart = i + 1;
+    let depth = 1;
+    i++;
+    const siteLines = [];
+    while (i < lines.length && depth > 0) {
+      const l = lines[i];
+      const noComment = l.replace(/#.*$/, "");
+      for (const c of noComment) {
+        if (c === "{") depth++;
+        else if (c === "}") depth--;
+      }
+      if (depth > 0) siteLines.push({ text: l, lineNo: i + 1 });
+      i++;
+    }
+
+    // 1. Collect named matchers inside this site block
+    const matchers = new Map();
+    for (let j = 0; j < siteLines.length; j++) {
+      const t = siteLines[j].text.trim();
+      const singleLineMatcher = t.match(/^(@[A-Za-z0-9_-]+)\s+path\s+(.+)$/);
+      if (singleLineMatcher) {
+        const paths = singleLineMatcher[2]
+          .replace(/#.*$/, "")
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean);
+        matchers.set(singleLineMatcher[1], paths);
+        continue;
+      }
+      const blockMatcher = t.match(/^(@[A-Za-z0-9_-]+)\s*\{$/);
+      if (blockMatcher) {
+        const matcherName = blockMatcher[1];
+        const paths = [];
+        let mDepth = 1;
+        j++;
+        while (j < siteLines.length && mDepth > 0) {
+          const mt = siteLines[j].text.replace(/#.*$/, "").trim();
+          if (mt.includes("{")) mDepth++;
+          if (mt.includes("}")) mDepth--;
+          const pMatch = mt.match(/^path\s+(.+)$/);
+          if (pMatch) {
+            paths.push(...pMatch[1].trim().split(/\s+/).filter(Boolean));
+          }
+          if (mDepth > 0) j++;
+        }
+        matchers.set(matcherName, paths);
+      }
+    }
+
+    // 2. Collect `handle` and `handle_path` directives
+    for (let j = 0; j < siteLines.length; j++) {
+      const t = siteLines[j].text.replace(/#.*$/, "").trim();
+      const handleMatch = t.match(/^(handle_path|handle)\s+(\S+)\s*\{$/);
+      if (!handleMatch) continue;
+
+      const directive = handleMatch[1];
+      const targetRef = handleMatch[2];
+      const handleLine = siteLines[j].lineNo;
+      const resolvedPaths = targetRef.startsWith("@")
+        ? matchers.get(targetRef) ?? [targetRef]
+        : [targetRef];
+
+      let hDepth = 1;
+      const blockLines = [];
+      j++;
+      while (j < siteLines.length && hDepth > 0) {
+        const bl = siteLines[j].text.replace(/#.*$/, "").trim();
+        for (const c of bl) {
+          if (c === "{") hDepth++;
+          else if (c === "}") hDepth--;
+        }
+        if (hDepth > 0) blockLines.push(bl);
+        if (hDepth > 0) j++;
+      }
+
+      const upstreams = [];
+      let proxyMode = "respond";
+      let hybridMode = null;
+
+      for (const bl of blockLines) {
+        if (bl.startsWith("hybrid_proxy")) {
+          proxyMode = "hybrid_proxy";
+        }
+        const modeMatch = bl.match(/^mode\s+(\S+)/);
+        if (modeMatch && proxyMode === "hybrid_proxy") {
+          hybridMode = modeMatch[1];
+        }
+        const rpMatch = bl.match(/^reverse_proxy\s+(\S+)/);
+        if (rpMatch && rpMatch[1] !== "{") {
+          if (proxyMode !== "hybrid_proxy") proxyMode = "reverse_proxy";
+          upstreams.push(rpMatch[1]);
+        }
+        const upMatch = bl.match(/^upstream\s+([A-Za-z0-9_-]+)\s+(\S+)/);
+        if (upMatch) {
+          upstreams.push(`${upMatch[1]}=${upMatch[2]}`);
+        }
+      }
+
+      for (const p of resolvedPaths) {
+        routes.push({
+          directive,
+          hosts,
+          path: normalizeUrlPath(p),
+          proxyMode: hybridMode ? `${proxyMode}:${hybridMode}` : proxyMode,
+          upstreams,
+          line: handleLine || siteBodyStart,
+        });
+      }
+    }
+  }
+
+  return routes;
+}
+
+export function scanFluxgate(reader) {
+  const entries = [];
+  if (!reader.available) return entries;
+
+  const configFiles = reader
+    .listFiles()
+    .filter(
+      (f) =>
+        /(?:^|\/)Fluxgatefile(?:\.[^/]+)?$/i.test(f) ||
+        /^(?:examples|deploy|charts|conf\.d)\/.*\.conf$/i.test(f),
+    )
+    .sort();
+
+  const seen = new Set();
+  for (const file of configFiles) {
+    const raw = reader.readFile(file);
+    if (!raw) continue;
+    for (const r of parseFluxgateConfig(raw)) {
+      const isProbe = r.path === "/healthz" || r.path === "/readyz" || r.path === "/metrics";
+      const hostKey = r.hosts[0] ?? "default";
+      const id = `fluxgate:ROUTE:${r.path}@${hostKey}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+
+      const noteParts = [
+        `directive:${r.directive}`,
+        `mode:${r.proxyMode}`,
+        `hosts:${r.hosts.join(",")}`,
+      ];
+      if (r.upstreams.length > 0) {
+        noteParts.push(`upstreams:${r.upstreams.join(",")}`);
+      }
+
+      entries.push(
+        makeEntry({
+          id,
+          repo: "fluxgate",
+          kind: "edge_route",
+          extendedCategory: "independent_service_api",
+          method: "ROUTE",
+          path: r.path,
+          sourceFile: `${file}:${r.line}`,
+          surfaceLayer: "Edge/Router",
+          ssrBoundary: "none",
+          authMode: "public",
+          coreV1Group: "Out-of-Scope/Static",
+          disposition: isProbe ? "observability_probe" : "keep_edge_or_static",
+          coreV1Target: null,
+          notes: noteParts.join("; "),
+        }),
+      );
+    }
+  }
+
+  // Rust built-in telemetry endpoints (`src/metrics.rs`)
+  const metricsRs = reader.readFile("src/metrics.rs");
+  if (metricsRs) {
+    for (const probePath of ["/metrics", "/healthz"]) {
+      const idx = metricsRs.indexOf(probePath);
+      if (idx === -1) continue;
+      const line = lineNumberAt(metricsRs, idx);
+      entries.push(
+        makeEntry({
+          repo: "fluxgate",
+          kind: "edge_route",
+          extendedCategory: "independent_service_api",
+          method: "GET",
+          path: probePath,
+          sourceFile: `src/metrics.rs:${line}`,
+          surfaceLayer: "Edge/Router",
+          ssrBoundary: "none",
+          authMode: "public",
+          coreV1Group: "Out-of-Scope/Static",
+          disposition: "observability_probe",
+          coreV1Target: null,
+          notes: "runtime:rust-pingora; builtin_metrics_listener",
+        }),
+      );
+    }
+  }
+
+  return entries;
+}
+
+export function scanAiAggregatorGateway(reader) {
+  if (!reader.available) return [];
+  const entries = [];
+  const seen = new Set();
+
+  // 1. Go routes if present
+  const goEntries = scanGenericGoService(reader, {
+    repo: "ai-aggregator-gateway",
+    classifyRoute: ({ routePath, isProbe }) => {
+      if (isProbe) {
+        return {
+          surfaceLayer: "Edge/Router",
+          coreV1Group: "Out-of-Scope/Static",
+          disposition: "observability_probe",
+        };
+      }
+      return {
+        surfaceLayer: routePath.startsWith("/mcp") || routePath.startsWith("/sse")
+          ? "Non-HTTP/MCP"
+          : "Client/Product /v1/*",
+        coreV1Group: "Product-Owned",
+        disposition: "keep_product_owned",
+      };
+    },
+  });
+  for (const e of goEntries) {
+    seen.add(`${e.method}:${e.path}`);
+    entries.push(e);
+  }
+
+  // 2. Hono / Express / Caddy / YAML / Shell gateway route declarations
+  const files = reader
+    .listFiles()
+    .filter(
+      (f) =>
+        /\.(ts|js|mjs|py|conf|ya?ml|sh)$/.test(f) ||
+        /(?:^|\/)(?:Caddyfile|Fluxgatefile)/i.test(f),
+    )
+    .filter((f) => !f.includes(".test.") && !f.includes(".spec."))
+    .sort();
+
+  const knownGatewayPaths = [
+    { re: /["'`\s](\/v1\/chat\/completions)\b/, method: "POST", path: "/v1/chat/completions", layer: "Client/Product /v1/*", auth: "scoped_token", note: "llm_gateway:openai_chat" },
+    { re: /["'`\s](\/v1\/responses)\b/, method: "POST", path: "/v1/responses", layer: "Client/Product /v1/*", auth: "scoped_token", note: "llm_gateway:openai_responses" },
+    { re: /["'`\s](\/v1\/messages)\b/, method: "POST", path: "/v1/messages", layer: "Client/Product /v1/*", auth: "scoped_token", note: "llm_gateway:anthropic_messages" },
+    { re: /["'`\s](\/v1\/models)\b/, method: "GET", path: "/v1/models", layer: "Client/Product /v1/*", auth: "scoped_token", note: "llm_gateway:models_list" },
+    { re: /["'`\s](\/v1\/embeddings)\b/, method: "POST", path: "/v1/embeddings", layer: "Client/Product /v1/*", auth: "scoped_token", note: "llm_gateway:embeddings" },
+    { re: /["'`\s](\/api\/mcp|\/mcp)(?:["'`\s/*]|$)/, method: "POST", path: "/mcp", layer: "Non-HTTP/MCP", auth: "service_token", note: "mcp_gateway_entrypoint" },
+    { re: /["'`\s](\/sse)(?:["'`\s/*]|$)/, method: "GET", path: "/sse", layer: "Non-HTTP/MCP", auth: "service_token", note: "mcp_sse_entrypoint" },
+    { re: /["'`\s](\/healthz)\b/, method: "GET", path: "/healthz", layer: "Edge/Router", auth: "public", note: "health_probe" },
+  ];
+
+  for (const file of files) {
+    const raw = reader.readFile(file);
+    if (!raw) continue;
+
+    // Hono/Express route handlers
+    const httpRe =
+      /\b(?:app|router)\.(get|post|put|patch|delete|all)\s*\(\s*["'](\/[^"']*)["']/gi;
+    for (const m of raw.matchAll(httpRe)) {
+      const method = m[1].toUpperCase() === "ALL" ? "ANY" : m[1].toUpperCase();
+      const routePath = normalizeUrlPath(m[2]);
+      const key = `${method}:${routePath}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const isProbe = routePath === "/healthz" || routePath === "/readyz";
+      entries.push(
+        makeEntry({
+          repo: "ai-aggregator-gateway",
+          kind: "backend_api",
+          extendedCategory: "independent_service_api",
+          method,
+          path: routePath,
+          sourceFile: `${file}:${lineNumberAt(raw, m.index)}`,
+          surfaceLayer: isProbe
+            ? "Edge/Router"
+            : routePath.includes("/mcp")
+              ? "Non-HTTP/MCP"
+              : "Client/Product /v1/*",
+          ssrBoundary: "none",
+          authMode: isProbe ? "public" : "scoped_token",
+          coreV1Group: isProbe ? "Out-of-Scope/Static" : "Product-Owned",
+          disposition: isProbe ? "observability_probe" : "keep_product_owned",
+          coreV1Target: null,
+          notes: "runtime:gateway",
+        }),
+      );
+    }
+
+    for (const spec of knownGatewayPaths) {
+      const m = raw.match(spec.re);
+      if (!m) continue;
+      const matchedPath = normalizeUrlPath(m[1] || spec.path);
+      const key = `${spec.method}:${matchedPath}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const isProbe = matchedPath === "/healthz" || matchedPath === "/readyz";
+      entries.push(
+        makeEntry({
+          repo: "ai-aggregator-gateway",
+          kind: "backend_api",
+          extendedCategory: "independent_service_api",
+          method: spec.method,
+          path: matchedPath,
+          sourceFile: `${file}:${lineNumberAt(raw, m.index ?? 0)}`,
+          surfaceLayer: spec.layer,
+          ssrBoundary: "none",
+          authMode: spec.auth,
+          coreV1Group: isProbe ? "Out-of-Scope/Static" : "Product-Owned",
+          disposition: isProbe ? "observability_probe" : "keep_product_owned",
+          coreV1Target: null,
+          notes: spec.note,
+        }),
+      );
+    }
+  }
+
+  return entries;
+}
+
+// ---------------------------------------------------------------------------
+// Extended Scanner C: Non-HTTP Surfaces (MCP Tools, Client/A2A, DB Contracts)
+// ---------------------------------------------------------------------------
+
+export function scanMcpTools(reader) {
+  const entries = [];
+  if (!reader.available) return entries;
+
+  const repo = reader.repo;
+  const seen = new Set();
+
+  const candidateFiles = reader
+    .listFiles()
+    .filter((f) => {
+      if (
+        f.includes(".test.") ||
+        f.includes(".spec.") ||
+        f.endsWith("_test.go") ||
+        /(?:^|\/)test_[^/]+\.py$/.test(f)
+      ) {
+        return false;
+      }
+      return (
+        /(?:^|\/)mcp(?:\/|$)/i.test(f) ||
+        /\.(ts|tsx|js|mjs|go|py|rs|json)$/.test(f)
+      );
+    })
+    .sort();
+
+  for (const file of candidateFiles) {
+    const isMcpDir = /(?:^|\/)mcp(?:\/|$)/i.test(file);
+    const isMcpRoute = /mcp/i.test(file);
+    const raw = reader.readFile(file);
+    if (!raw) continue;
+
+    // Skip non-MCP files quickly unless they explicitly implement MCP tool contracts
+    const hasMcpProtocolSignal =
+      /tools\/list|tools\/call|mcp\.NewTool\s*\(|server\.tool\s*\(|registerTool\s*\(|@mcp\.tool|@server\.tool|server-card\.json/i.test(
+        raw,
+      );
+    if (!isMcpDir && !isMcpRoute && !hasMcpProtocolSignal) continue;
+
+    // 1. MCP Server Card route (e.g., src/app/.well-known/mcp/server-card.json/route.ts)
+    if (/server-card\.json/i.test(file)) {
+      const endpointMatch = raw.match(/endpoint:\s*[`"'](?:\$\{[^}]+\})?(\/[^`"']+)[`"']/);
+      const endpoint = endpointMatch ? normalizeUrlPath(endpointMatch[1]) : "/api/mcp";
+      const mcpPath = `mcp://${repo}/server-card${endpoint}`;
+      if (!seen.has(mcpPath)) {
+        seen.add(mcpPath);
+        entries.push(
+          makeEntry({
+            repo,
+            kind: "mcp_tool",
+            extendedCategory: "non_http_surface",
+            method: "MCP",
+            path: mcpPath,
+            sourceFile: `${file}:${lineNumberAt(raw, endpointMatch?.index ?? 0)}`,
+            surfaceLayer: "Non-HTTP/MCP",
+            ssrBoundary: "none",
+            authMode: "public",
+            coreV1Group: "Product-Owned",
+            disposition: "keep_product_owned",
+            coreV1Target: null,
+            notes: `mcp_server_card; endpoint:${endpoint}`,
+          }),
+        );
+      }
+      continue;
+    }
+
+    // Determine logical MCP scope (Next.js route path or file path)
+    let scope = file.replace(/\.(ts|tsx|js|mjs|go|py|rs|json)$/, "");
+    if (file.startsWith("src/app/") && /\/route\.(ts|tsx|js|jsx)$/.test(file)) {
+      scope = routeUrlPath(file.slice("src/app/".length));
+    }
+
+    const supportsList = /["'`]tools\/list["'`]/.test(raw);
+    const supportsCall = /["'`]tools\/call["'`]/.test(raw);
+    const authMode = /isOperationsUser|admin/i.test(raw)
+      ? "admin_rbac"
+      : /service_token|ServiceToken|INTERNAL_SERVICE_TOKEN/i.test(raw)
+        ? "service_token"
+        : /getAccountSession|cookie/i.test(raw)
+          ? "cookie_csrf_bff"
+          : "oidc_jwt";
+
+    const discoveredTools = new Map();
+
+    // Pattern 1: JS/TS `const tools = [ { name: "...", ... } ]`
+    const toolsArrayMatch = raw.match(/\bconst\s+tools\s*(?::[^=]+)?=\s*\[/);
+    if (toolsArrayMatch) {
+      const bracketIdx = raw.indexOf("[", toolsArrayMatch.index);
+      const balanced = extractBalanced(raw, bracketIdx, "[", "]");
+      if (balanced) {
+        for (const tm of balanced.text.matchAll(/\bname\s*:\s*["']([a-zA-Z0-9_.:-]+)["']/g)) {
+          const toolName = tm[1];
+          if (!discoveredTools.has(toolName)) {
+            discoveredTools.set(toolName, {
+              line: lineNumberAt(raw, bracketIdx + (tm.index ?? 0)),
+              source: "tools_array",
+            });
+          }
+        }
+      }
+    }
+
+    // Pattern 2: `server.tool("name", ...)` / `registerTool("name", ...)` / `mcp.NewTool("name", ...)`
+    for (const m of raw.matchAll(
+      /\b(?:server\.tool|registerTool|AddTool|mcp\.NewTool)\s*\(\s*["']([a-zA-Z0-9_.:-]+)["']/g,
+    )) {
+      const toolName = m[1];
+      if (!discoveredTools.has(toolName)) {
+        discoveredTools.set(toolName, {
+          line: lineNumberAt(raw, m.index ?? 0),
+          source: "tool_registration",
+        });
+      }
+    }
+
+    // Pattern 3: Python `@mcp.tool(...)` / `@server.tool(...)` followed by `def tool_name(`
+    for (const m of raw.matchAll(
+      /@(?:mcp|server)\.tool\b[^\n]*\n\s*(?:async\s+)?def\s+([a-zA-Z_]\w*)\s*\(/g,
+    )) {
+      const toolName = m[1];
+      if (!discoveredTools.has(toolName)) {
+        discoveredTools.set(toolName, {
+          line: lineNumberAt(raw, m.index ?? 0),
+          source: "python_decorator",
+        });
+      }
+    }
+
+    // Pattern 4: JSON tool manifest under `mcp/*.json`
+    if (isMcpDir && file.endsWith(".json")) {
+      try {
+        const parsed = JSON.parse(raw);
+        const list = Array.isArray(parsed?.tools) ? parsed.tools : [];
+        for (const item of list) {
+          if (typeof item?.name === "string" && !discoveredTools.has(item.name)) {
+            discoveredTools.set(item.name, { line: 1, source: "mcp_json_manifest" });
+          }
+        }
+      } catch {
+        // ignore invalid json
+      }
+    }
+
+    for (const [toolName, info] of discoveredTools.entries()) {
+      const mcpPath = `mcp://${scope}/${toolName}`;
+      if (seen.has(mcpPath)) continue;
+      seen.add(mcpPath);
+
+      const protocols = [];
+      if (supportsList) protocols.push("tools/list");
+      if (supportsCall) protocols.push("tools/call");
+      const noteParts = [`source:${info.source}`];
+      if (protocols.length > 0) noteParts.push(`rpc:${protocols.join(",")}`);
+      if (/readOnlyHint:\s*true/.test(raw)) noteParts.push("read_only_hint:true");
+
+      entries.push(
+        makeEntry({
+          repo,
+          kind: "mcp_tool",
+          extendedCategory: "non_http_surface",
+          method: "MCP",
+          path: mcpPath,
+          sourceFile: `${file}:${info.line}`,
+          surfaceLayer: "Non-HTTP/MCP",
+          ssrBoundary: "none",
+          authMode,
+          coreV1Group: "Product-Owned",
+          disposition: "keep_product_owned",
+          coreV1Target: null,
+          notes: noteParts.join("; "),
+        }),
+      );
+    }
+  }
+
+  return entries;
+}
+
+export function scanClientProtocols(reader) {
+  const entries = [];
+  if (!reader.available) return entries;
+
+  const repo = reader.repo;
+  const seen = new Set();
+
+  // Portal A2A agent card discovery endpoints
+  if (repo === "portal") {
+    const a2aFiles = [
+      {
+        file: "src/app/.well-known/agent-card.json/route.ts",
+        path: "a2a://portal/.well-known/agent-card.json",
+      },
+      {
+        file: "src/app/.well-known/agent.json/route.ts",
+        path: "a2a://portal/.well-known/agent.json",
+      },
+    ];
+    for (const spec of a2aFiles) {
+      if (!reader.hasFile(spec.file)) continue;
+      const raw = reader.readFile(spec.file) ?? "";
+      const hasJsonRpc = /jsonrpc|a2a|agent/i.test(raw);
+      entries.push(
+        makeEntry({
+          repo,
+          kind: "client_protocol",
+          extendedCategory: "non_http_surface",
+          method: "A2A",
+          path: spec.path,
+          sourceFile: spec.file,
+          surfaceLayer: "Non-HTTP/Client",
+          ssrBoundary: "public",
+          authMode: "public",
+          coreV1Group: "Product-Owned",
+          disposition: "keep_edge_or_static",
+          coreV1Target: null,
+          notes: hasJsonRpc ? "protocol:a2a_agent_card" : "protocol:agent_discovery",
+        }),
+      );
+    }
+    return entries;
+  }
+
+  const files = reader
+    .listFiles()
+    .filter((f) => {
+      if (
+        f.includes(".test.") ||
+        f.includes(".spec.") ||
+        f.endsWith("_test.go") ||
+        f.startsWith("test/") ||
+        f.startsWith("tests/")
+      ) {
+        return false;
+      }
+      return /\.(plist|xml|json|ya?ml|dart|go|ts|tsx|js|mjs|swift|kt|rs|desktop|toml)$/i.test(
+        f,
+      );
+    })
+    .sort();
+
+  const outboundApiFiles = new Map();
+
+  for (const file of files) {
+    const raw = reader.readFile(file);
+    if (!raw) continue;
+
+    // 1. iOS / macOS Info.plist URL schemes
+    if (file.endsWith("Info.plist")) {
+      const blockRe =
+        /<key>CFBundleURLSchemes<\/key>\s*<array>([\s\S]*?)<\/array>/g;
+      for (const bm of raw.matchAll(blockRe)) {
+        for (const sm of bm[1].matchAll(/<string>([^<]+)<\/string>/g)) {
+          const scheme = sm[1].trim();
+          if (!scheme || scheme.startsWith("$(")) continue;
+          const schemePath = `${scheme}://`;
+          const key = `DEEPLINK:${schemePath}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          entries.push(
+            makeEntry({
+              repo,
+              kind: "client_protocol",
+              extendedCategory: "non_http_surface",
+              method: "DEEPLINK",
+              path: schemePath,
+              sourceFile: `${file}:${lineNumberAt(raw, bm.index ?? 0)}`,
+              surfaceLayer: "Non-HTTP/Client",
+              ssrBoundary: "none",
+              authMode: "public",
+              coreV1Group: "Product-Owned",
+              disposition: "keep_product_owned",
+              coreV1Target: null,
+              notes: "platform:apple_plist; protocol:url_scheme",
+            }),
+          );
+        }
+      }
+    }
+
+    // 2. AndroidManifest.xml URL schemes / App Links
+    if (file.endsWith("AndroidManifest.xml")) {
+      for (const dm of raw.matchAll(/<data\b([^>]+)\/?>/g)) {
+        const attrs = dm[1];
+        const schemeMatch = attrs.match(/android:scheme="([^"]+)"/);
+        if (!schemeMatch) continue;
+        const scheme = schemeMatch[1].trim();
+        const hostMatch = attrs.match(/android:host="([^"]+)"/);
+        const host = hostMatch ? hostMatch[1].trim() : "";
+        if ((scheme === "http" || scheme === "https") && !host) continue;
+        const schemePath = host ? `${scheme}://${host}` : `${scheme}://`;
+        const key = `DEEPLINK:${schemePath}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        entries.push(
+          makeEntry({
+            repo,
+            kind: "client_protocol",
+            extendedCategory: "non_http_surface",
+            method: "DEEPLINK",
+            path: schemePath,
+            sourceFile: `${file}:${lineNumberAt(raw, dm.index ?? 0)}`,
+            surfaceLayer: "Non-HTTP/Client",
+            ssrBoundary: "none",
+            authMode: "public",
+            coreV1Group: "Product-Owned",
+            disposition: "keep_product_owned",
+            coreV1Target: null,
+            notes: "platform:android_manifest; protocol:deeplink",
+          }),
+        );
+      }
+    }
+
+    // 3. Custom URL schemes in source/config (`xconnect://`, `xworkmate://`, `xstream://`, etc.)
+    for (const sm of raw.matchAll(
+      /\b(xconnect(?:-one|-zero)?|xworkmate|xstream|svcplus):\/\/([A-Za-z0-9_./-]*)/gi,
+    )) {
+      const scheme = sm[1].toLowerCase();
+      const suffix = sm[2] ? sm[2].replace(/\/+$/, "") : "";
+      const schemePath = suffix ? `${scheme}://${suffix}` : `${scheme}://`;
+      const key = `DEEPLINK:${schemePath}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      entries.push(
+        makeEntry({
+          repo,
+          kind: "client_protocol",
+          extendedCategory: "non_http_surface",
+          method: "DEEPLINK",
+          path: schemePath,
+          sourceFile: `${file}:${lineNumberAt(raw, sm.index ?? 0)}`,
+          surfaceLayer: "Non-HTTP/Client",
+          ssrBoundary: "none",
+          authMode: "public",
+          coreV1Group: "Product-Owned",
+          disposition: "keep_product_owned",
+          coreV1Target: null,
+          notes: "protocol:custom_url_scheme",
+        }),
+      );
+    }
+
+    // 4. A2A JSON-RPC contracts
+    for (const am of raw.matchAll(
+      /["'`](\/\.well-known\/agent(?:-card)?\.json|\/a2a(?:\/[A-Za-z0-9_/-]*)?|tasks\/send|tasks\/get|message\/send)["'`]/g,
+    )) {
+      const a2aTarget = am[1];
+      const a2aPath = a2aTarget.startsWith("/")
+        ? `a2a://${repo}${a2aTarget}`
+        : `a2a://${repo}/rpc/${a2aTarget}`;
+      const key = `A2A:${a2aPath}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      entries.push(
+        makeEntry({
+          repo,
+          kind: "client_protocol",
+          extendedCategory: "non_http_surface",
+          method: "A2A",
+          path: a2aPath,
+          sourceFile: `${file}:${lineNumberAt(raw, am.index ?? 0)}`,
+          surfaceLayer: "Non-HTTP/Client",
+          ssrBoundary: "none",
+          authMode: "oidc_jwt",
+          coreV1Group: "Product-Owned",
+          disposition: "keep_product_owned",
+          coreV1Target: null,
+          notes: "protocol:a2a_jsonrpc",
+        }),
+      );
+    }
+
+    // 5. Outbound platform API base contracts (`https://*.svc.plus` / `https://*.xworktech.com`)
+    for (const um of raw.matchAll(
+      /https:\/\/([a-z0-9.-]+\.(?:svc\.plus|xworktech\.com))(\/[A-Za-z0-9_./-]*)?/gi,
+    )) {
+      const host = um[1].toLowerCase();
+      const rawSub = (um[2] ?? "").replace(/\/+$/, "");
+      const apiBase = `https://${host}${rawSub}`;
+      if (!outboundApiFiles.has(apiBase)) {
+        outboundApiFiles.set(apiBase, {
+          sourceFile: `${file}:${lineNumberAt(raw, um.index ?? 0)}`,
+          count: 1,
+        });
+      } else {
+        outboundApiFiles.get(apiBase).count++;
+      }
+    }
+  }
+
+  for (const [apiBase, meta] of [...outboundApiFiles.entries()].sort((a, b) =>
+    a[0].localeCompare(b[0]),
+  )) {
+    entries.push(
+      makeEntry({
+        repo,
+        kind: "client_protocol",
+        extendedCategory: "non_http_surface",
+        method: "CLIENT_API",
+        path: apiBase,
+        sourceFile: meta.sourceFile,
+        surfaceLayer: "Non-HTTP/Client",
+        ssrBoundary: "none",
+        authMode: "oidc_jwt",
+        coreV1Group: "Product-Owned",
+        disposition: "keep_product_owned",
+        coreV1Target: null,
+        notes: `protocol:outbound_api_base; references:${meta.count}`,
+      }),
+    );
+  }
+
+  return entries;
+}
+
+function stripSqlCommentsKeepLines(sql) {
+  let out = "";
+  let inSingle = false;
+  let inLineComment = false;
+  let inBlockComment = false;
+
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i];
+    const next = sql[i + 1];
+
+    if (inLineComment) {
+      if (ch === "\n") {
+        inLineComment = false;
+        out += "\n";
+      }
+      continue;
+    }
+    if (inBlockComment) {
+      if (ch === "\n") out += "\n";
+      if (ch === "*" && next === "/") {
+        inBlockComment = false;
+        i++;
+      }
+      continue;
+    }
+    if (inSingle) {
+      out += ch;
+      if (ch === "'" && next === "'") {
+        out += next;
+        i++;
+      } else if (ch === "'") {
+        inSingle = false;
+      }
+      continue;
+    }
+
+    if (ch === "-" && next === "-") {
+      inLineComment = true;
+      i++;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      inBlockComment = true;
+      i++;
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+export function parseSqlContracts(sqlText, file) {
+  const views = [];
+  const functions = [];
+  let auditQuery = null;
+  if (!sqlText) return { views, functions, auditQuery };
+
+  const clean = stripSqlCommentsKeepLines(sqlText);
+
+  // Views & materialized views
+  const viewRe =
+    /\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:MATERIALIZED\s+)?VIEW\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][\w."]*)/gi;
+  for (const m of clean.matchAll(viewRe)) {
+    const isMaterialized = /\bMATERIALIZED\b/i.test(m[0]);
+    const name = m[1].replace(/"/g, "");
+    views.push({
+      name,
+      materialized: isMaterialized,
+      line: lineNumberAt(clean, m.index ?? 0),
+    });
+  }
+
+  // Functions / RPCs / Triggers
+  const fnRe =
+    /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+([A-Za-z_][\w."]*)\s*\([^)]*\)\s*RETURNS\s+([A-Za-z0-9_.\s[\]]+?)(?:\s+LANGUAGE|\s+AS\b|\s+STABLE\b|\s+IMMUTABLE\b|\s+VOLATILE\b|\s+SECURITY\b|;)/gi;
+  for (const m of clean.matchAll(fnRe)) {
+    const name = m[1].replace(/"/g, "");
+    const returns = m[2].trim().replace(/\s+/g, " ");
+    functions.push({
+      name,
+      returns,
+      isTrigger: /^trigger$/i.test(returns),
+      line: lineNumberAt(clean, m.index ?? 0),
+    });
+  }
+
+  // Read-only pg_stat inspection scripts
+  const catalogs = [...new Set([...clean.matchAll(/\b(pg_stat_[a-z0-9_]+|pg_index)\b/gi)].map((m) => m[1].toLowerCase()))].sort();
+  if (catalogs.length > 0 || /pg-unused-objects\.sql$/i.test(file)) {
+    const hasMutatingSql = /\b(INSERT\s+INTO|UPDATE\s+\S+\s+SET|DELETE\s+FROM|DROP\s+|ALTER\s+|TRUNCATE\s+|CREATE\s+TABLE)\b/i.test(
+      clean,
+    );
+    const ctes = [...new Set([...clean.matchAll(/(?:\bWITH|,)\s*([a-zA-Z_]\w*)\s+AS\s*\(/gi)].map((m) => m[1]))];
+    auditQuery = {
+      name: path.basename(file),
+      readOnlyCatalogOnly: !hasMutatingSql,
+      catalogs,
+      ctes,
+      line: 1,
+    };
+  }
+
+  return { views, functions, auditQuery };
+}
+
+export function scanDbContracts(reader) {
+  const entries = [];
+  if (!reader.available) return entries;
+
+  const repo = reader.repo;
+  const sqlFiles = reader
+    .listFiles()
+    .filter((f) => {
+      if (!f.endsWith(".sql") || f.endsWith(".down.sql")) return false;
+      return (
+        f.startsWith("sql/") ||
+        f.startsWith("migrations/") ||
+        f.startsWith("db/") ||
+        f.startsWith("static-analysis/templates/sql/") ||
+        /pg-unused-objects\.sql$/i.test(f)
+      );
+    })
+    .sort();
+
+  const seenViews = new Set();
+  const seenFunctions = new Set();
+  const seenAudits = new Set();
+
+  for (const file of sqlFiles) {
+    const raw = reader.readFile(file);
+    if (!raw) continue;
+    const { views, functions, auditQuery } = parseSqlContracts(raw, file);
+
+    for (const v of views) {
+      if (seenViews.has(v.name)) continue;
+      seenViews.add(v.name);
+      entries.push(
+        makeEntry({
+          repo,
+          kind: "db_contract",
+          extendedCategory: "non_http_surface",
+          method: "VIEW",
+          path: `db://view/${v.name}`,
+          sourceFile: `${file}:${v.line}`,
+          surfaceLayer: "Non-HTTP/DB",
+          ssrBoundary: "none",
+          authMode: "db_role",
+          coreV1Group: "Product-Owned",
+          disposition: "keep_product_owned",
+          coreV1Target: null,
+          notes: v.materialized ? "db_object:materialized_view" : "db_object:view",
+        }),
+      );
+    }
+
+    for (const fn of functions) {
+      if (seenFunctions.has(fn.name)) continue;
+      seenFunctions.add(fn.name);
+      entries.push(
+        makeEntry({
+          repo,
+          kind: "db_contract",
+          extendedCategory: "non_http_surface",
+          method: "RPC",
+          path: `db://function/${fn.name}`,
+          sourceFile: `${file}:${fn.line}`,
+          surfaceLayer: "Non-HTTP/DB",
+          ssrBoundary: "none",
+          authMode: "db_role",
+          coreV1Group: fn.name.includes("finance") || fn.name.includes("entitlement")
+            ? "Provisioning & Entitlements"
+            : fn.name.includes("account") || fn.name.includes("user")
+              ? "Identity & Tenant"
+              : "Product-Owned",
+          disposition: "keep_product_owned",
+          coreV1Target: null,
+          notes: `db_object:${fn.isTrigger ? "trigger_function" : "rpc_function"}; returns:${fn.returns}`,
+        }),
+      );
+    }
+
+    if (auditQuery && !seenAudits.has(auditQuery.name)) {
+      seenAudits.add(auditQuery.name);
+      const noteParts = [
+        `readonly_catalog_only:${auditQuery.readOnlyCatalogOnly}`,
+      ];
+      if (auditQuery.catalogs.length > 0) {
+        noteParts.push(`catalogs:${auditQuery.catalogs.join(",")}`);
+      }
+      if (auditQuery.ctes.length > 0) {
+        noteParts.push(`ctes:${auditQuery.ctes.join(",")}`);
+      }
+      entries.push(
+        makeEntry({
+          repo,
+          kind: "db_contract",
+          extendedCategory: "non_http_surface",
+          method: "AUDIT_QUERY",
+          path: `db://audit/${auditQuery.name}`,
+          sourceFile: `${file}:${auditQuery.line}`,
+          surfaceLayer: "Non-HTTP/DB",
+          ssrBoundary: "none",
+          authMode: "db_readonly_auditor",
+          coreV1Group: "Usage & Audit",
+          disposition: "observability_probe",
+          coreV1Target: null,
+          notes: noteParts.join("; "),
+        }),
+      );
+    }
+  }
+
+  return entries;
+}
+
+// ---------------------------------------------------------------------------
 // Cross-Repo Boundary Drift Detector
 // ---------------------------------------------------------------------------
 
@@ -2657,67 +4412,186 @@ function countBy(items, keyFn) {
   );
 }
 
+function resolveOptionalSiblingDir(explicitDir, parentDir, candidates) {
+  if (explicitDir) return path.resolve(explicitDir);
+  for (const name of candidates) {
+    const candidatePath = path.join(parentDir, name);
+    if (existsSync(candidatePath)) return candidatePath;
+  }
+  return path.join(parentDir, candidates[0]);
+}
+
+function deduplicateEntries(entries) {
+  const seen = new Set();
+  const out = [];
+  for (const entry of entries) {
+    if (seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    out.push(entry);
+  }
+  return out;
+}
+
 export function discoverSurfaceInventory(options = {}) {
   const portalDir = path.resolve(options.portalDir ?? DEFAULT_PORTAL_DIR);
   const parentDir = path.dirname(portalDir);
   const gitRef = options.gitRef ?? null;
 
   const repoConfigs = [
-    { name: "portal", dir: portalDir, required: true },
+    { name: "portal", dir: portalDir, core: true, explicit: true },
     {
       name: "accounts",
       dir: options.accountsDir
         ? path.resolve(options.accountsDir)
         : path.join(parentDir, "accounts"),
-      required: Boolean(options.accountsDir),
+      core: true,
+      explicit: Boolean(options.accountsDir),
     },
     {
       name: "billing-service",
       dir: options.billingDir
         ? path.resolve(options.billingDir)
         : path.join(parentDir, "billing-service"),
-      required: Boolean(options.billingDir),
+      core: true,
+      explicit: Boolean(options.billingDir),
     },
     {
       name: "content-service",
       dir: options.contentDir
         ? path.resolve(options.contentDir)
         : path.join(parentDir, "content-service"),
-      required: Boolean(options.contentDir),
+      core: true,
+      explicit: Boolean(options.contentDir),
     },
     {
       name: "frontend-router",
       dir: options.frontendRouterDir
         ? path.resolve(options.frontendRouterDir)
         : path.join(parentDir, "frontend-router"),
-      required: Boolean(options.frontendRouterDir),
+      core: true,
+      explicit: Boolean(options.frontendRouterDir),
     },
     {
       name: "observability",
       dir: options.observabilityDir
         ? path.resolve(options.observabilityDir)
         : path.join(parentDir, "observability"),
-      required: Boolean(options.observabilityDir),
+      core: true,
+      explicit: Boolean(options.observabilityDir),
     },
     {
       name: "gitops",
       dir: options.gitopsDir
         ? path.resolve(options.gitopsDir)
         : path.join(parentDir, "gitops"),
-      required: Boolean(options.gitopsDir),
+      core: true,
+      explicit: Boolean(options.gitopsDir),
+    },
+    // Extended independent backend / edge services
+    {
+      name: "xconnect-controller",
+      dir: resolveOptionalSiblingDir(options.xconnectControllerDir, parentDir, [
+        "xconnect-controller",
+      ]),
+      core: false,
+      explicit: Boolean(options.xconnectControllerDir),
+    },
+    {
+      name: "marketing-email-service",
+      dir: resolveOptionalSiblingDir(options.marketingEmailDir, parentDir, [
+        "marketing-email-service",
+      ]),
+      core: false,
+      explicit: Boolean(options.marketingEmailDir),
+    },
+    {
+      name: "task-session-orchestrator",
+      dir: resolveOptionalSiblingDir(options.taskOrchestratorDir, parentDir, [
+        "task-session-orchestrator",
+      ]),
+      core: false,
+      explicit: Boolean(options.taskOrchestratorDir),
+    },
+    {
+      name: "fluxgate",
+      dir: resolveOptionalSiblingDir(options.fluxgateDir, parentDir, ["fluxgate"]),
+      core: false,
+      explicit: Boolean(options.fluxgateDir),
+    },
+    {
+      name: "ai-aggregator-gateway",
+      dir: resolveOptionalSiblingDir(options.aiAggregatorDir, parentDir, [
+        "ai-aggregator-gateway",
+        "ai-aggregator",
+      ]),
+      core: false,
+      explicit: Boolean(options.aiAggregatorDir),
+    },
+    // Extended client / SDK / DeepLink / A2A repos
+    {
+      name: "xconnect-one",
+      dir: resolveOptionalSiblingDir(options.xconnectOneDir, parentDir, [
+        "xconnect-one",
+      ]),
+      core: false,
+      explicit: Boolean(options.xconnectOneDir),
+    },
+    {
+      name: "xconnect-app",
+      dir: resolveOptionalSiblingDir(options.xconnectAppDir, parentDir, [
+        "xconnect-app",
+      ]),
+      core: false,
+      explicit: Boolean(options.xconnectAppDir),
+    },
+    {
+      name: "xworkmate-app",
+      dir: resolveOptionalSiblingDir(options.xworkmateAppDir, parentDir, [
+        "xworkmate-app",
+      ]),
+      core: false,
+      explicit: Boolean(options.xworkmateAppDir),
+    },
+    // Extended org .github repo (workflows + DB read-only audit SQL templates)
+    {
+      name: ".github",
+      dir: resolveOptionalSiblingDir(options.dotGithubDir, parentDir, [".github"]),
+      core: false,
+      explicit: Boolean(options.dotGithubDir),
+      validateAutoDiscovered: (reader) =>
+        reader.hasFile("static-analysis/templates/sql/pg-unused-objects.sql") ||
+        reader.listFiles("static-analysis/").length > 0 ||
+        reader.listFiles("workflow-templates/").length > 0,
     },
   ];
 
   const readers = {};
   const generatedFromRefs = {};
   const missingSources = [];
+  const missingExtendedSources = [];
   const nonMainSources = [];
 
   for (const cfg of repoConfigs) {
-    const reader = createSourceReader(cfg.name, cfg.dir, gitRef);
+    let reader = createSourceReader(cfg.name, cfg.dir, gitRef);
+    if (
+      reader.available &&
+      !cfg.explicit &&
+      typeof cfg.validateAutoDiscovered === "function" &&
+      !cfg.validateAutoDiscovered(reader)
+    ) {
+      reader = createSourceReader(cfg.name, null, gitRef);
+    }
+
     readers[cfg.name] = reader;
     if (!reader.available) {
-      missingSources.push(cfg.name);
+      if (cfg.core) {
+        missingSources.push(cfg.name);
+      } else {
+        missingExtendedSources.push(cfg.name);
+        if (cfg.explicit) {
+          missingSources.push(cfg.name);
+        }
+      }
     } else {
       generatedFromRefs[cfg.name] = reader.refInfo;
       if (!isMainRef(reader.refInfo)) {
@@ -2739,6 +4613,7 @@ export function discoverSurfaceInventory(options = {}) {
     throw new Error(`Portal directory is unavailable: ${portalDir}`);
   }
 
+  // Core 7 scanners
   const portalRes = scanPortal(readers.portal);
   const accountsEntries = scanAccounts(readers.accounts);
   const billingEntries = scanBillingService(readers["billing-service"]);
@@ -2746,6 +4621,47 @@ export function discoverSurfaceInventory(options = {}) {
   const routerRes = scanFrontendRouter(readers["frontend-router"]);
   const obsEntries = scanObservability(readers.observability);
   const gitopsRes = scanGitops(readers.gitops);
+
+  // Extended Category 2: Independent Backend / Edge Services
+  const xconnectControllerEntries = scanXConnectController(
+    readers["xconnect-controller"],
+  );
+  const marketingEmailEntries = scanMarketingEmailService(
+    readers["marketing-email-service"],
+  );
+  const taskOrchestratorEntries = scanTaskSessionOrchestrator(
+    readers["task-session-orchestrator"],
+  );
+  const fluxgateEntries = scanFluxgate(readers.fluxgate);
+  const aiAggregatorEntries = scanAiAggregatorGateway(
+    readers["ai-aggregator-gateway"],
+  );
+
+  // Extended Category 1 (GitHub workflow_dispatch / repository_dispatch) & Category 3 (MCP, Client/A2A, DB)
+  const workflowDispatchEntries = [];
+  const mcpToolEntries = [];
+  for (const cfg of repoConfigs) {
+    const reader = readers[cfg.name];
+    if (!reader.available) continue;
+    workflowDispatchEntries.push(...scanWorkflowDispatches(reader));
+    mcpToolEntries.push(...scanMcpTools(reader));
+  }
+
+  const clientProtocolEntries = [
+    ...scanClientProtocols(readers.portal),
+    ...scanClientProtocols(readers["xconnect-one"]),
+    ...scanClientProtocols(readers["xconnect-app"]),
+    ...scanClientProtocols(readers["xworkmate-app"]),
+  ];
+
+  const dbContractEntries = [
+    ...scanDbContracts(readers.accounts),
+    ...scanDbContracts(readers["billing-service"]),
+    ...scanDbContracts(readers["task-session-orchestrator"]),
+    ...scanDbContracts(readers["xconnect-controller"]),
+    ...scanDbContracts(readers["marketing-email-service"]),
+    ...scanDbContracts(readers[".github"]),
+  ];
 
   const rawEntries = [
     ...portalRes.entries,
@@ -2755,8 +4671,17 @@ export function discoverSurfaceInventory(options = {}) {
     ...routerRes.entries,
     ...obsEntries,
     ...gitopsRes.entries,
+    ...xconnectControllerEntries,
+    ...marketingEmailEntries,
+    ...taskOrchestratorEntries,
+    ...fluxgateEntries,
+    ...aiAggregatorEntries,
+    ...workflowDispatchEntries,
+    ...mcpToolEntries,
+    ...clientProtocolEntries,
+    ...dbContractEntries,
   ];
-  const entries = sortEntries(rawEntries);
+  const entries = sortEntries(deduplicateEntries(rawEntries));
   const boundaryDrifts = detectBoundaryDrifts(
     portalRes.metadata,
     routerRes.metadata,
@@ -2767,16 +4692,29 @@ export function discoverSurfaceInventory(options = {}) {
     Object.entries(generatedFromRefs).sort((a, b) => a[0].localeCompare(b[0])),
   );
 
+  const byExtendedCategory = {
+    independent_service_api: 0,
+    non_http_surface: 0,
+    webhook_async_event: 0,
+    ...countBy(
+      entries.filter((e) => e.extendedCategory !== null),
+      (e) => e.extendedCategory,
+    ),
+  };
+
   return {
     schemaVersion: SCHEMA_VERSION,
     generatedFromRefs: sortedRefs,
     summary: {
       total: entries.length,
       byRepo: countBy(entries, (e) => e.repo),
+      byKind: countBy(entries, (e) => e.kind),
       bySurfaceLayer: countBy(entries, (e) => e.surfaceLayer),
       byCoreV1Group: countBy(entries, (e) => e.coreV1Group),
       byDisposition: countBy(entries, (e) => e.disposition),
+      byExtendedCategory,
       missingSources: missingSources.sort(),
+      missingExtendedSources: missingExtendedSources.sort(),
       nonMainSources: nonMainSources.sort((a, b) =>
         a.repo.localeCompare(b.repo),
       ),
@@ -2814,6 +4752,11 @@ export function formatInventoryMarkdown(inventory) {
   lines.push(
     `- Missing Sources: ${summary.missingSources.length > 0 ? summary.missingSources.map((s) => `\`${s}\``).join(", ") : "无"}`,
   );
+  if (Array.isArray(summary.missingExtendedSources)) {
+    lines.push(
+      `- Missing Optional Extended Sources: ${summary.missingExtendedSources.length > 0 ? summary.missingExtendedSources.map((s) => `\`${s}\``).join(", ") : "无"}`,
+    );
+  }
   lines.push(
     `- Non-Main Sources: ${summary.nonMainSources.length > 0 ? summary.nonMainSources.map((s) => `\`${s.repo}\` (${s.ref} @ ${s.commit})`).join(", ") : "无（全部命中主线基线）"}`,
   );
@@ -2861,6 +4804,27 @@ export function formatInventoryMarkdown(inventory) {
     lines.push(`| \`${k}\` | ${v} |`);
   }
   lines.push("");
+
+  if (summary.byKind || summary.byExtendedCategory) {
+    lines.push("### 2.4 按表面类型（Kind）与扩展接口类别汇总");
+    lines.push("");
+    if (summary.byKind) {
+      lines.push("| Kind | Count |");
+      lines.push("| --- | ---: |");
+      for (const [k, v] of Object.entries(summary.byKind)) {
+        lines.push(`| \`${k}\` | ${v} |`);
+      }
+      lines.push("");
+    }
+    if (summary.byExtendedCategory) {
+      lines.push("| Extended Category | Count |");
+      lines.push("| --- | ---: |");
+      for (const [k, v] of Object.entries(summary.byExtendedCategory)) {
+        lines.push(`| \`${k}\` | ${v} |`);
+      }
+      lines.push("");
+    }
+  }
 
   lines.push("## 3. 跨仓库边界漂移告警（Boundary Drifts）");
   lines.push("");
@@ -2917,6 +4881,15 @@ export function parseCliArgs(argv) {
     frontendRouterDir: null,
     observabilityDir: null,
     gitopsDir: null,
+    xconnectControllerDir: null,
+    marketingEmailDir: null,
+    taskOrchestratorDir: null,
+    fluxgateDir: null,
+    aiAggregatorDir: null,
+    xconnectOneDir: null,
+    xconnectAppDir: null,
+    xworkmateAppDir: null,
+    dotGithubDir: null,
     gitRef: null,
     format: "json",
     out: null,
@@ -2953,6 +4926,33 @@ export function parseCliArgs(argv) {
       case "--gitops-dir":
         args.gitopsDir = next();
         break;
+      case "--xconnect-controller-dir":
+        args.xconnectControllerDir = next();
+        break;
+      case "--marketing-email-dir":
+        args.marketingEmailDir = next();
+        break;
+      case "--task-orchestrator-dir":
+        args.taskOrchestratorDir = next();
+        break;
+      case "--fluxgate-dir":
+        args.fluxgateDir = next();
+        break;
+      case "--ai-aggregator-dir":
+        args.aiAggregatorDir = next();
+        break;
+      case "--xconnect-one-dir":
+        args.xconnectOneDir = next();
+        break;
+      case "--xconnect-app-dir":
+        args.xconnectAppDir = next();
+        break;
+      case "--xworkmate-app-dir":
+        args.xworkmateAppDir = next();
+        break;
+      case "--dot-github-dir":
+        args.dotGithubDir = next();
+        break;
       case "--git-ref":
         args.gitRef = next();
         break;
@@ -2967,6 +4967,10 @@ export function parseCliArgs(argv) {
       case "--out":
         args.out = next();
         break;
+      case "--output-json":
+        args.out = next();
+        args.format = "json";
+        break;
       case "--fail-on-missing-sources":
         args.failOnMissingSources = true;
         break;
@@ -2976,7 +4980,7 @@ export function parseCliArgs(argv) {
           [
             "Usage: node scripts/discover-surface-inventory.mjs [options]",
             "",
-            "Options:",
+            "Core Options:",
             "  --portal-dir <path>",
             "  --accounts-dir <path>",
             "  --billing-dir <path>",
@@ -2984,10 +4988,24 @@ export function parseCliArgs(argv) {
             "  --frontend-router-dir <path>",
             "  --observability-dir <path>",
             "  --gitops-dir <path>",
+            "",
+            "Extended Surface Options (optional; auto-discovered as siblings if present):",
+            "  --xconnect-controller-dir <path>",
+            "  --marketing-email-dir <path>",
+            "  --task-orchestrator-dir <path>",
+            "  --fluxgate-dir <path>",
+            "  --ai-aggregator-dir <path>",
+            "  --xconnect-one-dir <path>",
+            "  --xconnect-app-dir <path>",
+            "  --xworkmate-app-dir <path>",
+            "  --dot-github-dir <path>",
+            "",
+            "Output & Provenance Options:",
             "  --git-ref <ref>              Read files from git ref (e.g. origin/main)",
             "  --format <json|md>           Output format (default: json)",
             "  --out <path>                 Write output to file instead of stdout",
-            "  --fail-on-missing-sources    Exit non-zero if any source repo is missing",
+            "  --output-json <path>         Alias for --format json --out <path>",
+            "  --fail-on-missing-sources    Exit non-zero if any required source repo is missing",
           ].join("\n"),
         );
         process.exit(0);
