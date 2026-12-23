@@ -94,11 +94,11 @@ export const DEFAULT_DSH_PLUGINS: DefaultDshPluginSpec[] = [
     summary: "为 DeepSeek Harness 提供 Ollama Cloud 模型接入。",
   },
   {
-    requestedName: "@haitaopanhq/dsh-nvidia-cloud-provider",
-    installName: "@haitaopanhq/dsh-nvidia-cloud-provider",
+    requestedName: "@ai-workspace-lab/dsh-nvidia-cloud-provider",
+    installName: "@ai-workspace-lab/dsh-nvidia-cloud-provider",
     policy: "enabled",
     summary: "为 DeepSeek Harness 提供 NVIDIA NIM 云端模型接入。",
-    note: "官方目录与 npm 公开库暂未检索到该包名；保留指定名称，待 Host 侧安装，不宣称已安装成功。",
+    note: "已发布至 npm 公开库（@ai-workspace-lab/dsh-nvidia-cloud-provider）；可通过 dsh plugin --profile web add @ai-workspace-lab/dsh-nvidia-cloud-provider 安装。",
   },
   {
     requestedName: "@linxin666/dsh-client-ui-task-board",
