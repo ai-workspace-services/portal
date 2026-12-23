@@ -16,10 +16,13 @@ import { Github } from "@/components/icons/brand";
 import { useLanguage } from "@i18n/LanguageProvider";
 import {
   AGENT_PLUGIN_CATEGORY_LABELS,
+  AGENT_PLUGIN_HOST_LABELS,
+  AGENT_PLUGIN_HOST_ORDER,
   INSTALL_COMMAND_MODES,
   buildPluginInstallCommand,
   type AgentPluginCategory,
   type AgentPluginCollection,
+  type AgentPluginHost,
   type InstallCommandMode,
   type ResolvedAgentPlugin,
 } from "@lib/download/agent-plugins";
@@ -31,6 +34,7 @@ type AgentPluginsSectionProps = {
 };
 
 type CategoryFilter = "all" | AgentPluginCategory;
+type HostFilter = "all" | AgentPluginHost;
 
 export default function AgentPluginsSection({
   plugins,
@@ -44,6 +48,7 @@ export default function AgentPluginsSection({
     useState<AgentPluginCollection>("first_party");
   const [selectedCategory, setSelectedCategory] =
     useState<CategoryFilter>("all");
+  const [selectedHost, setSelectedHost] = useState<HostFilter>("all");
   const [installMode, setInstallMode] = useState<InstallCommandMode>("dsh");
   const [query, setQuery] = useState("");
 
@@ -65,15 +70,38 @@ export default function AgentPluginsSection({
     return Array.from(seen);
   }, [tabPlugins]);
 
+  const hostCounts = useMemo(() => {
+    const counts = new Map<AgentPluginHost, number>();
+    for (const item of tabPlugins) {
+      for (const host of item.hosts) {
+        counts.set(host, (counts.get(host) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [tabPlugins]);
+
+  const availableHosts = useMemo(
+    () => AGENT_PLUGIN_HOST_ORDER.filter((host) => (hostCounts.get(host) ?? 0) > 0),
+    [hostCounts],
+  );
+
   const effectiveCategory: CategoryFilter =
     selectedCategory === "all" || availableCategories.includes(selectedCategory)
       ? selectedCategory
+      : "all";
+
+  const effectiveHost: HostFilter =
+    selectedHost === "all" || availableHosts.includes(selectedHost)
+      ? selectedHost
       : "all";
 
   const filteredPlugins = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return tabPlugins.filter((plugin) => {
       if (effectiveCategory !== "all" && plugin.category !== effectiveCategory) {
+        return false;
+      }
+      if (effectiveHost !== "all" && !plugin.hosts.includes(effectiveHost)) {
         return false;
       }
       if (!normalized) return true;
@@ -83,17 +111,20 @@ export default function AgentPluginsSection({
         plugin.labelZh,
         plugin.description,
         plugin.descriptionZh,
+        plugin.note ?? "",
+        plugin.noteZh ?? "",
         ...plugin.hosts,
       ]
         .join(" ")
         .toLowerCase();
       return haystack.includes(normalized);
     });
-  }, [effectiveCategory, query, tabPlugins]);
+  }, [effectiveCategory, effectiveHost, query, tabPlugins]);
 
   const handleTabChange = (nextTab: AgentPluginCollection) => {
     setActiveTab(nextTab);
     setSelectedCategory("all");
+    setSelectedHost("all");
   };
 
   const HeadingTag = focused ? "h1" : "h2";
@@ -131,8 +162,8 @@ export default function AgentPluginsSection({
             </HeadingTag>
             <p className="mt-1.5 max-w-2xl text-sm leading-6 text-text-muted">
               {isChinese
-                ? "覆盖 shipyard-products 自有 @ai-workspace-lab/* 插件与官方 npm 推荐社区 DSH 插件，支持 DSH、XWorkmate、Antigravity、Codex 与 QMD 一键复制安装。"
-                : "Curated shipyard-products @ai-workspace-lab/* plugins and recommended community DSH packages from npm, with one-click install commands."}
+                ? "覆盖 shipyard-products 自有 @ai-workspace-lab/* 插件与官方 npm 推荐社区 DSH 插件，标注原生 AGY (Antigravity)、Codex、GPT Actions、DSH 与 XWorkmate 支持并支持一键复制安装。"
+                : "Curated shipyard-products @ai-workspace-lab/* plugins and recommended community DSH packages from npm, with native AGY, Codex, GPT Actions, DSH, and XWorkmate badges."}
             </p>
           </div>
 
@@ -281,6 +312,53 @@ export default function AgentPluginsSection({
           </div>
         </div>
 
+        {availableHosts.length > 0 ? (
+          <div
+            role="group"
+            aria-label={isChinese ? "按支持宿主筛选" : "Filter by host"}
+            className="mt-3 flex flex-wrap items-center gap-1.5"
+          >
+            <span className="mr-1 text-xs font-medium text-text-muted">
+              {isChinese ? "支持宿主：" : "Host:"}
+            </span>
+            <button
+              type="button"
+              aria-pressed={effectiveHost === "all"}
+              onClick={() => setSelectedHost("all")}
+              className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                effectiveHost === "all"
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-[color:var(--color-surface-border)] text-text-muted hover:border-primary/40 hover:text-heading"
+              }`}
+            >
+              {isChinese ? "全部宿主" : "All hosts"}
+            </button>
+            {availableHosts.map((host) => {
+              const label = AGENT_PLUGIN_HOST_LABELS[host];
+              const count = hostCounts.get(host) ?? 0;
+              const active = effectiveHost === host;
+              return (
+                <button
+                  key={host}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSelectedHost(host)}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                    active
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-[color:var(--color-surface-border)] text-text-muted hover:border-primary/40 hover:text-heading"
+                  }`}
+                >
+                  <span>{isChinese ? label.zh : label.en}</span>
+                  <span className="rounded-full bg-[var(--color-surface-muted)] px-1.5 text-eyebrow text-text-muted">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
         <div
           id={`${id}-panel`}
           role="tabpanel"
@@ -402,6 +480,18 @@ export default function AgentPluginsSection({
                           <span>GitHub</span>
                           <ExternalLink className="h-3 w-3" aria-hidden />
                         </a>
+                        {plugin.hostGuides?.map((guide) => (
+                          <a
+                            key={`${plugin.id}-${guide.host}`}
+                            href={guide.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-[5px] border border-primary/25 bg-primary/5 px-1.5 py-0.5 text-eyebrow font-semibold text-primary transition hover:border-primary/50 hover:bg-primary/10"
+                          >
+                            <span>{isChinese ? guide.labelZh : guide.label}</span>
+                            <ExternalLink className="h-2.5 w-2.5" aria-hidden />
+                          </a>
+                        ))}
                       </div>
                     </div>
                   </article>

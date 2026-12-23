@@ -102,6 +102,56 @@ describe("AgentPluginsSection", () => {
     expect(screen.getByText("@deepseek-ai/dsh-cua-bundle")).toBeInTheDocument();
   });
 
+  it("filters self-maintained plugins by AGY, Codex, and GPT Actions hosts and renders integration links", () => {
+    render(<AgentPluginsSection plugins={sampleResolvedPlugins()} />);
+
+    // Filter to native AGY plugins (4 release-orch pkgs + a2a-bridge + chat-import = 6)
+    fireEvent.click(screen.getByRole("button", { name: /AGY \(Antigravity\)/ }));
+    expect(
+      screen.getByText("@ai-workspace-lab/dsh-release-orchestrator"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("@ai-workspace-lab/dsh-a2a-bridge"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("@ai-workspace-lab/dsh-chat-import"),
+    ).toBeInTheDocument();
+    // CLI-only / DSH-only wrappers must NOT appear under native AGY host filter
+    expect(
+      screen.queryByText("@ai-workspace-lab/dsh-subagent-antigravity"),
+    ).toBeNull();
+    expect(
+      screen.queryByText("@ai-workspace-lab/dsh-workbench-analytics"),
+    ).toBeNull();
+    expect(
+      screen.getAllByRole("link", { name: /AGY 原生插件/ }).length,
+    ).toBeGreaterThanOrEqual(3);
+
+    // Filter to GPT Actions (4 release-orch packages)
+    fireEvent.click(screen.getByRole("button", { name: /GPT Actions/ }));
+    expect(
+      screen.getByText("@ai-workspace-lab/release-orchestrator-mcp"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("@ai-workspace-lab/dsh-a2a-bridge"),
+    ).toBeNull();
+    expect(
+      screen.getAllByRole("link", { name: /GPT Actions OpenAPI/ }).length,
+    ).toBeGreaterThanOrEqual(1);
+
+    // Filter to Codex (GPT) (4 release-orch pkgs + a2a-bridge + chat-import = 6)
+    fireEvent.click(screen.getByRole("button", { name: /Codex \(GPT\)/ }));
+    expect(
+      screen.getByText("@ai-workspace-lab/dsh-chat-import"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("@ai-workspace-lab/dsh-a2a-bridge"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("@ai-workspace-lab/dsh-subagent-acp"),
+    ).toBeNull();
+  });
+
   it("renders focused standalone heading and back link", () => {
     render(<AgentPluginsSection plugins={sampleResolvedPlugins()} focused />);
     expect(
