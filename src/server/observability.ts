@@ -6,8 +6,6 @@ import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici'
 import { resourceFromAttributes } from '@opentelemetry/resources'
 import { NodeSDK } from '@opentelemetry/sdk-node'
 
-export { traceLogFields } from './traceLogFields'
-
 ;(globalThis as { __OTEL_TRACE_API__?: typeof trace }).__OTEL_TRACE_API__ = trace
 
 export type TracingProvider = 'otel' | 'ddtrace' | 'none'

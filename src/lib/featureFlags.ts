@@ -43,11 +43,3 @@ export function createFeatureFlag(definition: FeatureFlagDefinition): FeatureFla
     enabled,
   }
 }
-
-export function isFeatureEnabled(flag: FeatureFlag | FeatureFlagDefinition): boolean {
-  if ('enabled' in flag) {
-    return flag.enabled
-  }
-
-  return createFeatureFlag(flag).enabled
-}

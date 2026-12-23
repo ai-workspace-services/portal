@@ -342,26 +342,6 @@ export function parseAndValidateRoutingPolicy(
   };
 }
 
-export async function fetchRoutingPolicy(): Promise<RoutingPolicyResponse> {
-  const response = await fetch("/api/panel/gateway/routing-policy", {
-    credentials: "include",
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    const message =
-      payload &&
-      typeof payload === "object" &&
-      "error" in payload &&
-      typeof payload.error === "string"
-        ? payload.error
-        : `routing_policy_fetch_failed (${response.status})`;
-    throw new Error(message);
-  }
-  return payload as RoutingPolicyResponse;
-}
-
 export async function syncRoutingPolicy(input: {
   content: string;
   repository: string;

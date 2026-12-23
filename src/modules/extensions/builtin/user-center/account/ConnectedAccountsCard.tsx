@@ -10,10 +10,10 @@ import {
   XdsCardHead,
 } from "@/components/ui/xds";
 
-export const OAUTH_IDENTITIES_KEY = "/api/auth/oauth/identities";
+const OAUTH_IDENTITIES_KEY = "/api/auth/oauth/identities";
 
 export type OAuthProvider = "google" | "github" | "apple";
-export const OAUTH_PROVIDERS: OAuthProvider[] = ["google", "github", "apple"];
+const OAUTH_PROVIDERS: OAuthProvider[] = ["google", "github", "apple"];
 
 type IdentitiesResponse = {
   identities?: Array<{ provider?: string; email?: string }>;
@@ -36,7 +36,7 @@ function providerName(provider: OAuthProvider, zh: boolean) {
   return zh ? "Apple（国际版）" : "Apple (Global)";
 }
 
-export function oauthLinkHref(provider: OAuthProvider) {
+function oauthLinkHref(provider: OAuthProvider) {
   const query = new URLSearchParams({ mode: "link", return_to: "/panel" });
   return `/api/auth/oauth/login/${provider}?${query}`;
 }

@@ -26,22 +26,8 @@ export function SidebarRoot({ children, className }: SidebarRootProps) {
 }
 
 /**
- * SidebarHeader - Top section of the sidebar (e.g., Branding, Logo).
- */
-export function SidebarHeader({ children, className }: { children: React.ReactNode; className?: string }) {
-    return <div className={cn("flex-shrink-0", className)}>{children}</div>
-}
-
-/**
  * SidebarContent - Middle scrollable section of the sidebar.
  */
 export function SidebarContent({ children, className }: { children: React.ReactNode; className?: string }) {
     return <div className={cn("flex-1 overflow-y-auto min-h-0", className)}>{children}</div>
-}
-
-/**
- * SidebarFooter - Bottom fixed section of the sidebar (e.g., User, Settings, Call to Action).
- */
-export function SidebarFooter({ children, className }: { children: React.ReactNode; className?: string }) {
-    return <div className={cn("mt-auto flex-shrink-0", className)}>{children}</div>
 }

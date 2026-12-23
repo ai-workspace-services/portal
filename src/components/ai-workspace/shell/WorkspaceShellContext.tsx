@@ -42,7 +42,7 @@ export function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-export function newTask(): TaskItem {
+function newTask(): TaskItem {
   return {
     id: makeId("task"),
     title: "新对话",

@@ -2,7 +2,7 @@ import 'server-only'
 
 import { cache } from 'react'
 
-import { getDocCollections as loadDocCollections, getDocPage, getDocsHome } from '@lib/docsServiceClient'
+import { getDocCollections as loadDocCollections, getDocPage } from '@lib/docsServiceClient'
 import { getDefaultContentLanguage } from '@server/contentLanguage'
 import { isFeatureEnabled } from '@lib/featureToggles'
 import type { DocCollection } from './types'
@@ -15,17 +15,6 @@ export const getDocCollections = cache(async (): Promise<DocCollection[]> => {
   }
   return loadDocCollections(undefined, { summary: true })
 })
-
-export const getDocsHomeContent = cache(async () => {
-  if (!isDocsModuleEnabled()) {
-    return undefined
-  }
-  return getDocsHome()
-})
-
-export async function getDocResources(): Promise<DocCollection[]> {
-  return getDocCollections()
-}
 
 export async function getDocResource(slug: string): Promise<DocCollection | undefined> {
   if (!isDocsModuleEnabled()) {

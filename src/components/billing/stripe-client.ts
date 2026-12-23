@@ -132,7 +132,7 @@ function buildLoginUrl(): string {
   return `/login?redirect=${encodeURIComponent(redirect)}`;
 }
 
-export class StripeClientError extends Error {
+class StripeClientError extends Error {
   readonly code?: string;
   readonly status?: number;
 

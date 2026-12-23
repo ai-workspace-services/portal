@@ -9893,7 +9893,6 @@ __metadata:
     mermaid: "npm:^11.12.2"
     next: "npm:^16.0.9"
     next-contentlayer: "npm:^0.3.4"
-    next-themes: "npm:^0.4.6"
     postcss: "npm:^8.4.32"
     prettier: "npm:^3.3.3"
     qrcode: "npm:^1.5.4"
@@ -12581,16 +12580,6 @@ __metadata:
     react: "*"
     react-dom: "*"
   checksum: 10/dfcc09eae8fa064c2d538c6aa027b8330967e9e92263758d076a121ca58bebff4bbc3d84d2f952c8e7d5e29a7ecd98ef68cd8478e94731d7b173a7c598530168
-  languageName: node
-  linkType: hard
-
-"next-themes@npm:^0.4.6":
-  version: 0.4.6
-  resolution: "next-themes@npm:0.4.6"
-  peerDependencies:
-    react: ^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc
-    react-dom: ^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc
-  checksum: 10/48540e77a8f1967fa27338e91037df296f84d8979ba3003f71eed8d9a2f4f29b3cc6797d27b501547fd39cf33611a2accb432eec92ad8a457abe1a142cc5a02e
   languageName: node
   linkType: hard
 

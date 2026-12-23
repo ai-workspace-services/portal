@@ -99,21 +99,3 @@ export const PRODUCT_SOURCES: Record<string, ProductSources> = {
     downloads: [],
   },
 };
-
-export type ProductServiceDomain = {
-  domain: string;
-  live: boolean;
-};
-
-// Dedicated service runtime domains paired with xworktech.com product pages.
-// Keep `live: false` until DNS, TLS, and edge Ingress are active so public pages
-// never emit broken external links during crawler or ad-destination checks.
-export const PRODUCT_SERVICE_DOMAINS: Record<
-  "xworkmate" | "xconnect" | "xconnect-zero" | "open-platform",
-  ProductServiceDomain
-> = {
-  xworkmate: { domain: "xworkmate.svc.plus", live: true },
-  xconnect: { domain: "xconnect.svc.plus", live: true },
-  "xconnect-zero": { domain: "xconnect-zero.svc.plus", live: true },
-  "open-platform": { domain: "openplatform.svc.plus", live: true },
-};
