@@ -10,7 +10,7 @@ export class ContentNotFoundError extends Error {
 
 const CONTENT_ROOT = path.join(process.cwd(), 'src', 'content')
 
-export function normalizeContentPath(requestPath: string): string {
+function normalizeContentPath(requestPath: string): string {
   if (!requestPath) {
     throw new Error('Missing content path')
   }

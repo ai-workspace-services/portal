@@ -212,15 +212,3 @@ export function getDocsServiceBaseUrl(requestHost?: string | null): string {
   const resolved = (configured && !isStaticProdFallback) ? configured : (runtimeUrl || FALLBACK_DOCS_SERVICE_URL)
   return normalizeBaseUrl(resolved)
 }
-
-export const serviceConfig = {
-  account: {
-    baseUrl: getAccountServiceBaseUrl(),
-  },
-  server: {
-    baseUrl: getServerServiceBaseUrl(),
-  },
-  docs: {
-    baseUrl: getDocsServiceBaseUrl(),
-  },
-} as const

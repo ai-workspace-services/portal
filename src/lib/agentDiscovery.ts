@@ -4,14 +4,14 @@ import {
   resolveHostProfile,
 } from "@/lib/seoHostPolicy";
 
-export const AGENT_DISCOVERY_HEADERS = {
+const AGENT_DISCOVERY_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "public, max-age=300",
   "Access-Control-Allow-Origin": "*",
   Vary: "Host",
 } as const;
 
-export function buildA2AAgentCard(rawHost: string | null) {
+function buildA2AAgentCard(rawHost: string | null) {
   const origin = resolveCanonicalOrigin(rawHost);
   const profile = resolveHostProfile(rawHost);
 
