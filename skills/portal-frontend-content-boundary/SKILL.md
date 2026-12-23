@@ -12,9 +12,9 @@ Treat the repositories as separate sources of truth:
 | Concern | Owner |
 | --- | --- |
 | Portal UI, routing, interaction, API proxying, presentation | `shipyard-kit/portal` |
-| Static website and product copy | `haitaopanhq/knowledge` under `content/website/` |
-| Product documentation | `haitaopanhq/knowledge` under `docs/` |
-| Product technical blogs | `haitaopanhq/knowledge` under `content/` |
+| Static website and product copy | `shipyard-kit/knowledge` under `content/website/` |
+| Product documentation | `shipyard-kit/knowledge` under `docs/` |
+| Product technical blogs | `shipyard-kit/knowledge` under `content/` |
 | Deployment and runtime business configuration | `cloud-neutral-infra/gitops` |
 
 Portal consumes website content at build time through a normal Git clone. Do

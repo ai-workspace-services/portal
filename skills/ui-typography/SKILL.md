@@ -3,7 +3,7 @@ name: ui-typography
 description: Use when writing or reviewing any UI that renders text in this repo — picking a font size, adding a heading, styling a card, label, badge or table cell, adjusting line height or font weight, or reviewing a diff that touches globals.css, xds.css, tailwind.config.js, or any className carrying a text-* utility. Defines the single 13-step type ladder, the Tailwind class for each step, the three sanctioned exceptions, and the guard script that fails the build on violations.
 license: Internal use only
 metadata:
-  owner: x-evor
+  owner: shipyard-kit
   distribution: clawhub-compatible
   package-format: .skill
 ---

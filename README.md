@@ -28,7 +28,7 @@ Portal 只负责 UI、交互、路由与服务端代理：账户、会话与订�
 
 - **边界清晰**：同一份源码按 boundary 构建成独立 worker，跨界跳转由守卫脚本拦截。
 - **不存机密**：Stripe Secret Key、Webhook Secret 等不进入 Portal；服务端令牌只从环境变量读取。
-- **内容外置**：网站文案、产品文档与博客不再新增到 Portal，权威来源是 [`ai-workspace-services/knowledge`](https://github.com/ai-workspace-services/knowledge)。
+- **内容外置**：网站文案、产品文档与博客不再新增到 Portal，权威来源是 [`shipyard-kit/knowledge`](https://github.com/shipyard-kit/knowledge)。
 - **可追溯发布**：镜像由 CI 构建，目标主机只拉取镜像；版本信息经 `/api/ping` 与 `validate` 对齐。
 
 ---
@@ -102,7 +102,7 @@ yarn dev                 # 默认 http://localhost:3000
 ## 🔧 环境变量
 
 只列常用项，完整清单和默认值见 [`.env.example`](.env.example) 与
-[`docs/getting-started/installation.md`](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/getting-started/installation.md)。
+[`docs/getting-started/installation.md`](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/zh/getting-started/installation.md)。
 带 `NEXT_PUBLIC_` 前缀的变量会打进浏览器端，只能放公开值。
 
 | 变量 | 用途 |
@@ -112,11 +112,11 @@ yarn dev                 # 默认 http://localhost:3000
 | `BRIDGE_AUTH_TOKEN` | Bridge bearer token，仅服务端 |
 | `AI_WORKSPACE_AUTH_TOKEN` | 任务会话代理的服务端回退令牌，仅服务端；请求没有账号会话时使用 |
 | `DOCS_SERVICE_URL` | 文档与博客内容服务 |
-| `NEXT_PUBLIC_HOME_HERO_*` | 首页主视觉的内容 JSON、图片根地址与版本号，见 [首页资源](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/homepage-hero-assets.md) |
+| `NEXT_PUBLIC_HOME_HERO_*` | 首页主视觉的内容 JSON、图片根地址与版本号，见 [首页资源](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/integrations/homepage-hero-assets.md) |
 | `NEXT_PUBLIC_STRIPE_PRICE_*` | 公开的 Stripe `price_...` 标识 |
 
 Stripe Secret Key 与 Webhook Secret 不进入 Portal：Portal 只把用户选中的套餐提交给 Accounts，
-联调见 [Stripe 配置](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/stripe-billing.md)。
+联调见 [Stripe 配置](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/integrations/stripe-billing.md)。
 
 ## 📦 构建与部署
 
@@ -151,17 +151,17 @@ yarn check:type-scale           # 字号阶梯守卫，规范见 skills/ui-typog
 
 | 文档 | 内容 |
 |---|---|
-| [docs/README.md](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/README.md) | 文档总入口，含中英文规范页 |
-| [架构概览](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/architecture/overview.md) | 组件、设计决策与路线图 |
-| [安装与配置](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/getting-started/installation.md) | 环境变量与本地联调 |
-| [部署指南](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/usage/deployment.md) | 单节点部署与交付模型 |
-| [OIDC 登录](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/integrations/oidc-auth.md) | 身份认证集成 |
-| [Stripe 配置](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/stripe-billing.md) | 计费联调 |
-| [Cloudflare Web Analytics](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/integrations/cloudflare-web-analytics.md) | 访问统计 |
-| [Vault 与 GitHub Actions](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/operations/vault-github-actions.md) | CI 无密钥取密与角色约束，含 403 排障 |
-| [发布流程](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/zh/governance/release-process.md) | 版本与发布记录 |
+| [docs/README.md](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/zh/README.md) | 文档总入口，含中英文规范页 |
+| [架构概览](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/zh/architecture/overview.md) | 组件、设计决策与路线图 |
+| [安装与配置](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/zh/getting-started/installation.md) | 环境变量与本地联调 |
+| [部署指南](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/zh/usage/deployment.md) | 单节点部署与交付模型 |
+| [OIDC 登录](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/zh/integrations/oidc-auth.md) | 身份认证集成 |
+| [Stripe 配置](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/integrations/stripe-billing.md) | 计费联调 |
+| [Cloudflare Web Analytics](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/zh/integrations/cloudflare-web-analytics.md) | 访问统计 |
+| [Vault 与 GitHub Actions](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/zh/operations/vault-github-actions.md) | CI 无密钥取密与角色约束，含 403 排障 |
+| [发布流程](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/zh/governance/release-process.md) | 版本与发布记录 |
 
-网站文案、产品文档与技术博客的权威来源是 [`ai-workspace-services/knowledge`](https://github.com/ai-workspace-services/knowledge)，Portal 不再新增静态文案；
+网站文案、产品文档与技术博客的权威来源是 [`shipyard-kit/knowledge`](https://github.com/shipyard-kit/knowledge)，Portal 不再新增静态文案；
 运行时配置由 `ai-workspace-infra/gitops` 管理。
 本项目使用 [Apache-2.0](LICENSE) 许可证。
 

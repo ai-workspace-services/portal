@@ -26,7 +26,7 @@ Portal 只负责 UI、交互、路由与服务端代理：账户、会话与订�
 
 - **边界清晰**：同一份源码按 boundary 构建成独立 worker，跨界跳转由守卫脚本拦截。
 - **不存机密**：Stripe Secret Key、Webhook Secret 等不进入 Portal；服务端令牌只从环境变量读取。
-- **内容外置**：网站文案、产品文档与博客不再新增到 Portal，权威来源是 `haitaopanhq/knowledge`。
+- **内容外置**：网站文案、产品文档与博客不再新增到 Portal，权威来源是 `shipyard-kit/knowledge`。
 - **可追溯发布**：镜像由 CI 构建，目标主机只拉取镜像；版本信息经 `/api/ping` 与 `validate` 对齐。
 
 ---
@@ -168,7 +168,7 @@ yarn check:type-scale           # 字号阶梯守卫，规范见 skills/ui-typog
 | [发布流程](docs/governance/release-process.md) | 版本与发布记录 |
 | [AGENTS.md](AGENTS.md) | 给人和 AI Agent 的仓库边界与改动规则 |
 
-网站文案、产品文档与技术博客的权威来源是 `haitaopanhq/knowledge`，Portal 不再新增静态文案；
+网站文案、产品文档与技术博客的权威来源是 `shipyard-kit/knowledge`，Portal 不再新增静态文案；
 运行时配置由 `ai-workspace-infra/gitops` 管理。K3s SIT/UAT 发布由 Portal CI 构建不可变镜像，GitOps PR 更新镜像摘要，Flux 调谐 HelmRelease，Flagger 通过指标逐步放量；UAT 应复用 SIT 已验收的同一镜像摘要。当前 Portal CI 仅产出镜像与 provenance，GitOps 仓当前声明 SIT Console Canary，尚未接通自动 GitOps PR 和 UAT K3s 目标。Cloudflare Worker 的专用 UAT 流程不属于 K3s/Flagger 发布链路，详见[部署指南](docs/usage/deployment.md)。
 本项目使用 [Apache-2.0](LICENSE) 许可证。
 

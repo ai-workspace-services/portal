@@ -29,7 +29,7 @@ configuration is delivered by GitOps.
 
 - **Clear boundaries**: one codebase is built into separate workers per boundary, and a guard script blocks cross-boundary navigation mistakes.
 - **No stored secrets**: Stripe secret keys and webhook secrets never enter Portal; server-side tokens are read from environment variables only.
-- **Content lives elsewhere**: site copy, product docs and blog posts are not added to Portal; the canonical source is [`ai-workspace-services/knowledge`](https://github.com/ai-workspace-services/knowledge).
+- **Content lives elsewhere**: site copy, product docs and blog posts are not added to Portal; the canonical source is [`shipyard-kit/knowledge`](https://github.com/shipyard-kit/knowledge).
 - **Traceable releases**: images are built by CI and the target host only pulls them; version data is kept aligned across `/api/ping` and `validate`.
 
 ---
@@ -108,7 +108,7 @@ the target host.
 ## 🔧 Environment Variables
 
 Only the common ones are listed; the full list and defaults are in [`.env.example`](.env.example) and
-[`docs/getting-started/installation.md`](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/getting-started/installation.md). Variables with the `NEXT_PUBLIC_` prefix
+[`docs/getting-started/installation.md`](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/getting-started/installation.md). Variables with the `NEXT_PUBLIC_` prefix
 are bundled into the browser and must hold public values only.
 
 | Variable | Purpose |
@@ -118,11 +118,11 @@ are bundled into the browser and must hold public values only.
 | `BRIDGE_AUTH_TOKEN` | Bridge bearer token, server-side only |
 | `AI_WORKSPACE_AUTH_TOKEN` | Server-side fallback token for the task-session proxy, server-side only; used when a request has no account session |
 | `DOCS_SERVICE_URL` | Content service for docs and blog |
-| `NEXT_PUBLIC_HOME_HERO_*` | Content JSON, image base URL and version for the home hero, see [home assets](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/homepage-hero-assets.md) |
+| `NEXT_PUBLIC_HOME_HERO_*` | Content JSON, image base URL and version for the home hero, see [home assets](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/integrations/homepage-hero-assets.md) |
 | `NEXT_PUBLIC_STRIPE_PRICE_*` | Public Stripe `price_...` identifiers |
 
 The Stripe secret key and webhook secret never enter Portal: Portal only submits the plan the user picked to Accounts.
-See [Stripe setup](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/stripe-billing.md) for integration steps.
+See [Stripe setup](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/integrations/stripe-billing.md) for integration steps.
 
 ## 📦 Build & Deploy
 
@@ -157,17 +157,17 @@ Tech stack: Next.js (App Router), TypeScript, Tailwind CSS, Radix UI, Zustand, C
 
 | Document | Contents |
 |---|---|
-| [docs/README.md](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/README.md) | Docs entry point, including the bilingual canonical pages |
-| [Architecture overview](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/architecture/overview.md) | Components, design decisions and roadmap |
-| [Installation & configuration](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/getting-started/installation.md) | Environment variables and local integration |
-| [Deployment guide](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/usage/deployment.md) | Single-node deployment and delivery model |
-| [OIDC sign-in](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/oidc-auth.md) | Identity integration |
-| [Stripe setup](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/stripe-billing.md) | Billing integration |
-| [Cloudflare Web Analytics](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/integrations/cloudflare-web-analytics.md) | Traffic analytics |
-| [Vault & GitHub Actions](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/operations/vault-github-actions.md) | Keyless CI secret access and role constraints, including 403 troubleshooting |
-| [Release process](https://github.com/ai-workspace-services/knowledge/blob/main/docs/01-console/governance/release-process.md) | Versions and release notes |
+| [docs/README.md](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/README.md) | Docs entry point, including the bilingual canonical pages |
+| [Architecture overview](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/architecture/overview.md) | Components, design decisions and roadmap |
+| [Installation & configuration](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/getting-started/installation.md) | Environment variables and local integration |
+| [Deployment guide](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/usage/deployment.md) | Single-node deployment and delivery model |
+| [OIDC sign-in](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/integrations/oidc-auth.md) | Identity integration |
+| [Stripe setup](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/integrations/stripe-billing.md) | Billing integration |
+| [Cloudflare Web Analytics](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/integrations/cloudflare-web-analytics.md) | Traffic analytics |
+| [Vault & GitHub Actions](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/operations/vault-github-actions.md) | Keyless CI secret access and role constraints, including 403 troubleshooting |
+| [Release process](https://github.com/shipyard-kit/knowledge/blob/main/docs/01-console/governance/release-process.md) | Versions and release notes |
 
-The canonical source for site copy, product docs and technical blog posts is [`ai-workspace-services/knowledge`](https://github.com/ai-workspace-services/knowledge), and Portal no
+The canonical source for site copy, product docs and technical blog posts is [`shipyard-kit/knowledge`](https://github.com/shipyard-kit/knowledge), and Portal no
 longer adds static copy; runtime configuration is managed in `ai-workspace-infra/gitops`.
 This project is licensed under [Apache-2.0](LICENSE).
 
