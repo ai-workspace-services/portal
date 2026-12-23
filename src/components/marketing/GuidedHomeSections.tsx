@@ -146,7 +146,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
           "把开放 AI 工作台与零信任底座完整部署到自己的基础设施，整合 IaC、GitOps、Vault 与可观测性。",
         short: "基于开放架构构建企业级 AI 工作平台，灵活扩展与集成。",
         platforms: "Kubernetes / K3s · Terraform / OpenTofu · Flux + Flagger · Vault",
-        repo: "cloud-neutral-infra/platform-ops-toolkit",
+        repo: "shipyard-platform/platform-ops-toolkit",
         license: "Open Source",
         guideLabel: "查看 Open Platform 指南",
         downloadLabel: "获取部署资源",
@@ -297,7 +297,7 @@ const GUIDED_CONTENT: Record<Language, GuidedLocaleContent> = {
         short:
           "Build an enterprise AI workspace platform on an open architecture, extensible and integrable.",
         platforms: "Kubernetes / K3s · Terraform / OpenTofu · Flux + Flagger · Vault",
-        repo: "cloud-neutral-infra/platform-ops-toolkit",
+        repo: "shipyard-platform/platform-ops-toolkit",
         license: "Open Source",
         guideLabel: "Read Open Platform Guide",
         downloadLabel: "Get Deployment Resources",

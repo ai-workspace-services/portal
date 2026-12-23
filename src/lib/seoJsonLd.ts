@@ -22,7 +22,7 @@ function buildOrganizationJsonLd(origin: string, includeId = true) {
     sameAs: [
       "https://github.com/shipyard-kit",
       "https://github.com/shipyard-products",
-      "https://github.com/cloud-neutral-infra",
+      "https://github.com/shipyard-platform",
       "https://x.com/manbuzhe2026",
       "https://www.linkedin.com/in/haitaopan/",
     ],
@@ -104,7 +104,7 @@ export function buildJsonLdGraph(profile: SiteHostProfile, siteUrl: string) {
                 name: "Open Platform",
                 url: `${BRAND_ORIGIN}/products/open-platform`,
                 codeRepository:
-                  "https://github.com/cloud-neutral-infra/platform-ops-toolkit",
+                  "https://github.com/shipyard-platform/platform-ops-toolkit",
                 description:
                   "Self-managed open infrastructure and multi-cloud governance solution combining IaC, GitOps, Vault, and observability.",
               },
@@ -239,7 +239,7 @@ export function buildJsonLdGraph(profile: SiteHostProfile, siteUrl: string) {
           name: "Open Platform",
           url: OPEN_PLATFORM_ORIGIN,
           codeRepository:
-            "https://github.com/cloud-neutral-infra/platform-ops-toolkit",
+            "https://github.com/shipyard-platform/platform-ops-toolkit",
           description:
             "Self-managed open infrastructure and multi-cloud governance solution combining IaC, GitOps, Vault, and observability.",
         },

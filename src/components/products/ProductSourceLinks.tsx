@@ -66,8 +66,8 @@ export default function ProductSourceLinks({
                 >
                   <Github className="h-4 w-4" aria-hidden="true" />{" "}
                   {isEn
-                    ? "cloud-neutral-infra organization"
-                    : "cloud-neutral-infra 组织"}
+                    ? "shipyard-platform organization"
+                    : "shipyard-platform 组织"}
                 </a>
               ) : null}
               <ul style={{ display: "grid", gap: 10 }}>

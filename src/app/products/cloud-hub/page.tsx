@@ -624,7 +624,7 @@ export default function GlobalMeshPage() {
             </div>
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <a
-                href="https://github.com/cloud-neutral-infra/global-mesh"
+                href="https://github.com/shipyard-platform/global-mesh"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 font-medium text-xs shadow-md transition"
@@ -634,7 +634,7 @@ export default function GlobalMeshPage() {
                 <ExternalLink className="h-3 w-3" />
               </a>
               <a
-                href="https://github.com/cloud-neutral-infra/global-mesh#readme"
+                href="https://github.com/shipyard-platform/global-mesh#readme"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 font-medium text-xs border border-slate-600 transition"

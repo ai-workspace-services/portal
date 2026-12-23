@@ -42,7 +42,7 @@ describe("GatewayRoutingPolicyCard", () => {
       synced: true,
       mode: "github_commit" as const,
       target: {
-        repository: "cloud-neutral-infra/gitops",
+        repository: "shipyard-platform/gitops",
         branch: "main",
         path: "topology/xconnect/routing-policy.yaml",
         commitMessage: "chore(xconnect): sync three-tier routing policy from portal",
@@ -68,7 +68,7 @@ describe("GatewayRoutingPolicyCard", () => {
     await waitFor(() =>
       expect(onSyncPolicy).toHaveBeenCalledWith(
         expect.objectContaining({
-          repository: "cloud-neutral-infra/gitops",
+          repository: "shipyard-platform/gitops",
           branch: "main",
           path: "topology/xconnect/routing-policy.yaml",
           dryRun: false,

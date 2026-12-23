@@ -51,7 +51,7 @@ describe("company identity", () => {
       expect(sources.repositories.length, slug).toBeGreaterThan(0);
       expect(sources.downloads.length, slug).toBeGreaterThan(0);
       for (const link of [...sources.repositories, ...sources.downloads]) {
-        expect(link.href).toMatch(/^https:\/\/github\.com\/(shipyard-kit|shipyard-products|cloud-neutral-infra)\//);
+        expect(link.href).toMatch(/^https:\/\/github\.com\/(shipyard-kit|shipyard-products|shipyard-platform)\//);
       }
     }
   });

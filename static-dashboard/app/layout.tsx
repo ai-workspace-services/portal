@@ -49,7 +49,7 @@ const jsonLd = {
       sameAs: [
         COMPANY_GITHUB_URL,
         "https://github.com/shipyard-products",
-        "https://github.com/cloud-neutral-infra",
+        "https://github.com/shipyard-platform",
         "https://x.com/manbuzhe2026",
         "https://www.linkedin.com/in/haitaopan/",
       ],
@@ -118,7 +118,7 @@ const jsonLd = {
             name: "Open Platform",
             url: `${COMPANY_SITE_URL}/products/open-platform`,
             codeRepository:
-              "https://github.com/cloud-neutral-infra/platform-ops-toolkit",
+              "https://github.com/shipyard-platform/platform-ops-toolkit",
           },
         },
       ],
