@@ -11,23 +11,23 @@ const globalMesh: ProductConfig = {
   tagline_en:
     "Decentralized multi-cloud VPS mesh with Zero-Trust out-of-band management overlay powered by Xconec.",
   ogImage: "https://xworktech.com/assets/og/global-mesh.png",
-  repoUrl: "https://github.com/cloud-neutral-infra/global-mesh",
-  docsQuickstart: "https://github.com/cloud-neutral-infra/global-mesh#readme",
-  docsApi: "https://github.com/cloud-neutral-infra/global-mesh/tree/main/docs",
-  docsIssues: "https://github.com/cloud-neutral-infra/global-mesh/issues",
+  repoUrl: "https://github.com/shipyard-platform/global-mesh",
+  docsQuickstart: "https://github.com/shipyard-platform/global-mesh#readme",
+  docsApi: "https://github.com/shipyard-platform/global-mesh/tree/main/docs",
+  docsIssues: "https://github.com/shipyard-platform/global-mesh/issues",
   blogUrl: "https://xworktech.com/blogs",
   videosUrl: "https://xworktech.com/docs",
-  downloadUrl: "https://github.com/cloud-neutral-infra/global-mesh/releases",
+  downloadUrl: "https://github.com/shipyard-platform/global-mesh/releases",
   editions: {
     selfhost: [
       {
         label: "GitHub 源码仓库",
-        href: "https://github.com/cloud-neutral-infra/global-mesh",
+        href: "https://github.com/shipyard-platform/global-mesh",
         external: true,
       },
       {
         label: "多云节点部署指南",
-        href: "https://github.com/cloud-neutral-infra/global-mesh#readme",
+        href: "https://github.com/shipyard-platform/global-mesh#readme",
         external: true,
       },
     ],

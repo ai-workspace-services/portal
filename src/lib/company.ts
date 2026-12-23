@@ -79,23 +79,23 @@ export const PRODUCT_SOURCES: Record<string, ProductSources> = {
   },
   "open-platform": {
     organization: {
-      label: "cloud-neutral-infra",
-      href: "https://github.com/cloud-neutral-infra",
+      label: "shipyard-platform",
+      href: "https://github.com/shipyard-platform",
     },
     repositories: [
       repo("shipyard-kit/portal"),
       repo("shipyard-kit/accounts"),
-      repo("cloud-neutral-infra/platform-ops-toolkit"),
-      repo("cloud-neutral-infra/gitops"),
-      repo("cloud-neutral-infra/iac_modules"),
-      repo("cloud-neutral-infra/playbooks"),
+      repo("shipyard-platform/platform-ops-toolkit"),
+      repo("shipyard-platform/gitops"),
+      repo("shipyard-platform/iac_modules"),
+      repo("shipyard-platform/playbooks"),
     ],
     downloads: [
-      latestRelease("cloud-neutral-infra/platform-ops-toolkit", "Platform Ops Toolkit release"),
+      latestRelease("shipyard-platform/platform-ops-toolkit", "Platform Ops Toolkit release"),
     ],
   },
   "global-mesh": {
-    repositories: [repo("cloud-neutral-infra/global-mesh")],
+    repositories: [repo("shipyard-platform/global-mesh")],
     downloads: [],
   },
 };

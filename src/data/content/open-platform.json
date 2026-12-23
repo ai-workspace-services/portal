@@ -79,19 +79,19 @@
           },
           {
             "label": "platform-ops-toolkit",
-            "href": "https://github.com/cloud-neutral-infra/platform-ops-toolkit"
+            "href": "https://github.com/shipyard-platform/platform-ops-toolkit"
           },
           {
             "label": "gitops",
-            "href": "https://github.com/cloud-neutral-infra/gitops"
+            "href": "https://github.com/shipyard-platform/gitops"
           },
           {
             "label": "iac_modules",
-            "href": "https://github.com/cloud-neutral-infra/iac_modules"
+            "href": "https://github.com/shipyard-platform/iac_modules"
           },
           {
             "label": "playbooks",
-            "href": "https://github.com/cloud-neutral-infra/playbooks"
+            "href": "https://github.com/shipyard-platform/playbooks"
           }
         ]
       },
@@ -118,8 +118,8 @@
         "description": "从无密钥 CI、内容契约和覆盖矩阵开始，保持公开文档与实现边界一致。",
         "links": [
           {
-            "label": "GitHub 组织：cloud-neutral-infra",
-            "href": "https://github.com/cloud-neutral-infra"
+            "label": "GitHub 组织：shipyard-platform",
+            "href": "https://github.com/shipyard-platform"
           },
           {
             "label": "OIDC 无密钥 CI",
@@ -225,19 +225,19 @@
           },
           {
             "label": "platform-ops-toolkit",
-            "href": "https://github.com/cloud-neutral-infra/platform-ops-toolkit"
+            "href": "https://github.com/shipyard-platform/platform-ops-toolkit"
           },
           {
             "label": "gitops",
-            "href": "https://github.com/cloud-neutral-infra/gitops"
+            "href": "https://github.com/shipyard-platform/gitops"
           },
           {
             "label": "iac_modules",
-            "href": "https://github.com/cloud-neutral-infra/iac_modules"
+            "href": "https://github.com/shipyard-platform/iac_modules"
           },
           {
             "label": "playbooks",
-            "href": "https://github.com/cloud-neutral-infra/playbooks"
+            "href": "https://github.com/shipyard-platform/playbooks"
           }
         ]
       },
@@ -264,8 +264,8 @@
         "description": "Start with keyless CI, the content contract, and the coverage matrix to keep public documentation aligned with implementation boundaries.",
         "links": [
           {
-            "label": "GitHub organization: cloud-neutral-infra",
-            "href": "https://github.com/cloud-neutral-infra"
+            "label": "GitHub organization: shipyard-platform",
+            "href": "https://github.com/shipyard-platform"
           },
           {
             "label": "OIDC keyless CI",

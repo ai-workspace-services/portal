@@ -71,7 +71,7 @@ describe("/api/panel/gateway/routing-policy", () => {
     const payload = await response.json();
     expect(payload.source).toBe("canonical_default");
     expect(payload.target).toEqual({
-      repository: "cloud-neutral-infra/gitops",
+      repository: "shipyard-platform/gitops",
       branch: "main",
       path: "topology/xconnect/routing-policy.yaml",
     });
@@ -108,7 +108,7 @@ describe("/api/panel/gateway/routing-policy", () => {
         json: async () => ({
           commit: {
             sha: "new-commit-sha",
-            html_url: "https://github.com/cloud-neutral-infra/playbooks/commit/new",
+            html_url: "https://github.com/shipyard-platform/playbooks/commit/new",
           },
         }),
       });
@@ -117,7 +117,7 @@ describe("/api/panel/gateway/routing-policy", () => {
     const response = await POST(
       postRequest({
         content: DEFAULT_ROUTING_POLICY_YAML,
-        repository: "cloud-neutral-infra/playbooks",
+        repository: "shipyard-platform/playbooks",
         branch: "main",
         path: "config/xconnect-routing-policy.yaml",
         commitMessage: "chore: update policy",
@@ -132,7 +132,7 @@ describe("/api/panel/gateway/routing-policy", () => {
       commitSha: "new-commit-sha",
     });
     expect(fetchMock).toHaveBeenCalledWith(
-      "https://api.github.com/repos/cloud-neutral-infra/playbooks/contents/config/xconnect-routing-policy.yaml",
+      "https://api.github.com/repos/shipyard-platform/playbooks/contents/config/xconnect-routing-policy.yaml",
       expect.objectContaining({ method: "PUT" }),
     );
   });

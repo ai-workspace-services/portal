@@ -65,7 +65,7 @@ const GITHUB_RELEASES = {
   xconnectApp: "https://github.com/shipyard-products/xconnect-app/releases",
   xconnectOne: "https://github.com/shipyard-products/xconnect-one/releases",
   xworkmateApp: "https://github.com/shipyard-products/xworkmate-app/releases",
-  openPlatform: "https://github.com/cloud-neutral-infra/artifacts/releases",
+  openPlatform: "https://github.com/shipyard-platform/artifacts/releases",
 } as const;
 
 const PRODUCT_DEFINITIONS: ProductDefinition[] = [
@@ -254,7 +254,7 @@ const PRODUCT_DEFINITIONS: ProductDefinition[] = [
     kind: "offline",
     docsUrl: "https://console.svc.plus/docs/",
     releaseUrl: GITHUB_RELEASES.openPlatform,
-    workflowUrl: "https://github.com/cloud-neutral-infra/artifacts/actions",
+    workflowUrl: "https://github.com/shipyard-platform/artifacts/actions",
     productMatches: [
       /offline-(?:package|setup)-(?:k3s|sealos|gitea|gitlab|argocd|fluxcd|apisix|nginx|terraform|pulumi|dify|flowise|n8n|ragflow|autogen)/i,
       /(?:k3s|sealos|gitea|gitlab|argocd|fluxcd|apisix|nginx|terraform|pulumi)-offline-package/i,

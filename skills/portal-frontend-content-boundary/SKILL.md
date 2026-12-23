@@ -15,7 +15,7 @@ Treat the repositories as separate sources of truth:
 | Static website and product copy | `shipyard-kit/knowledge` under `content/website/` |
 | Product documentation | `shipyard-kit/knowledge` under `docs/` |
 | Product technical blogs | `shipyard-kit/knowledge` under `content/` |
-| Deployment and runtime business configuration | `cloud-neutral-infra/gitops` |
+| Deployment and runtime business configuration | `shipyard-platform/gitops` |
 
 Portal consumes website content at build time through a normal Git clone. Do
 not introduce a GitHub API dependency, a runtime content fetch, or a browser

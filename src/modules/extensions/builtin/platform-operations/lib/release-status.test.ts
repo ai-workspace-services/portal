@@ -17,7 +17,7 @@ const release = (overrides: Partial<ReleaseAttempt> = {}): ReleaseAttempt => ({
   scope: "full-uat",
   status: "success",
   workflow: "daily-main-snapshot.yaml",
-  url: "https://github.com/cloud-neutral-infra/platform-ops-toolkit/actions/runs/1",
+  url: "https://github.com/shipyard-platform/platform-ops-toolkit/actions/runs/1",
   startedAt: "2026-10-03T15:30:00Z",
   completedAt: "2026-10-03T16:30:00Z",
   repositories: [],

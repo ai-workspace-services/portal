@@ -21,7 +21,7 @@ const REPOS = [
   "shipyard-products/xworkmate-app",
   "shipyard-products/xconnect-app",
   "shipyard-products/xconnect-one",
-  "cloud-neutral-infra/platform-ops-toolkit",
+  "shipyard-platform/platform-ops-toolkit",
 ];
 
 function goalRow(page: Page, name: string) {
