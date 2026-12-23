@@ -1,13 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
+import { XConnectReturnNoticeModal } from "@components/auth/XConnectReturnNoticeModal";
 import { useLanguage } from "@i18n/LanguageProvider";
 import { LogOut } from "lucide-react";
 import { XCONNECT_ORIGIN } from "@/lib/xconnect-site";
 import { useXConnectMobile } from "@/lib/use-xconnect-mobile";
 import { hasPublicUserEmail } from "@/lib/publicUserIdentity";
+import {
+  consumeXConnectReturnNoticePending,
+  markXConnectReturnNoticeShown,
+} from "@/lib/xconnect-return-notice";
 
 import Header from "./components/Header";
 import Sidebar from "./components/Sidebar";
@@ -34,6 +39,8 @@ export default function PanelLayout({
 }) {
   const { language } = useLanguage();
   const [open, setOpen] = useState(false);
+  const [showXConnectReturnNotice, setShowXConnectReturnNotice] =
+    useState(false);
   // Keep the console dense by default. The sidebar expands on hover and can
   // be pinned open through the header control for longer navigation sessions.
   // Keep the primary navigation visible when the panel opens. Users can
@@ -52,8 +59,23 @@ export default function PanelLayout({
 
   const handleLogout = async () => {
     await logout();
-    window.location.assign(`${XCONNECT_ORIGIN}/login`);
+    window.location.assign("/login");
   };
+
+  const handleDismissXConnectNotice = useCallback(() => {
+    markXConnectReturnNoticeShown();
+    setShowXConnectReturnNotice(false);
+  }, []);
+
+  useEffect(() => {
+    if (isLoading || !user) {
+      return;
+    }
+    if (consumeXConnectReturnNoticePending()) {
+      markXConnectReturnNoticeShown();
+      setShowXConnectReturnNotice(true);
+    }
+  }, [isLoading, user]);
 
   const routeGuards = useMemo<RouteGuard[]>(() => {
     return registry.routes
@@ -143,6 +165,10 @@ export default function PanelLayout({
           </div>
         </nav>
         {children}
+        <XConnectReturnNoticeModal
+          open={showXConnectReturnNotice}
+          onDismiss={handleDismissXConnectNotice}
+        />
       </main>
     );
   }
@@ -176,6 +202,10 @@ export default function PanelLayout({
           </div>
         </main>
       </div>
+      <XConnectReturnNoticeModal
+        open={showXConnectReturnNotice}
+        onDismiss={handleDismissXConnectNotice}
+      />
     </div>
   );
 }

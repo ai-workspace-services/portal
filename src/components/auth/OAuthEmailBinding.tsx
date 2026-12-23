@@ -10,7 +10,14 @@ import {
 } from "@/components/auth/AuthLayout";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { translations } from "@/i18n/translations";
-import { safeAuthDestination } from "@/lib/auth-navigation";
+import {
+  safeAuthDestination,
+  XCONNECT_APP_REGISTRATION_COMPLETE,
+} from "@/lib/auth-navigation";
+import {
+  markXConnectReturnNoticePending,
+  USER_CENTER_PATH,
+} from "@/lib/xconnect-return-notice";
 import { useReferralAttribution } from "@/state/referral-attribution";
 
 export type OAuthEmailBindingInfo = { email: string; emailSent: boolean };
@@ -70,9 +77,14 @@ export default function OAuthEmailBinding({
         return;
       }
       useReferralAttribution.getState().clear();
-      window.location.assign(
-        safeAuthDestination(data.redirectTo) ?? destination ?? "/panel",
-      );
+      const target =
+        safeAuthDestination(data.redirectTo) ?? destination ?? USER_CENTER_PATH;
+      if (target === XCONNECT_APP_REGISTRATION_COMPLETE) {
+        markXConnectReturnNoticePending();
+        window.location.assign(USER_CENTER_PATH);
+        return;
+      }
+      window.location.assign(target);
     } catch (e) {
       const reason = e instanceof Error ? e.message : "";
       if (

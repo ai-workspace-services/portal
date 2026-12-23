@@ -5,7 +5,6 @@ import {
   CONSOLE_HOST,
   CONSOLE_ORIGIN,
   SVC_PLUS_ORIGIN,
-  XCONNECT_HOST,
 } from "./seoHostPolicy";
 
 const campaignKeys = [
@@ -39,12 +38,7 @@ export function publicEntry(host: string, path: string): URL | undefined {
       return new URL(BRAND_ORIGIN);
     if (host === CONSOLE_HOST) return new URL("/panel", CONSOLE_ORIGIN);
   }
-  if (
-    host !== "xworktech.com" &&
-    host !== "www.xworktech.com" &&
-    host !== XCONNECT_HOST
-  )
-    return;
+  if (host !== "xworktech.com" && host !== "www.xworktech.com") return;
   if (
     path !== "/login" &&
     path !== "/register" &&

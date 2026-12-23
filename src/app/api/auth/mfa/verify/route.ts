@@ -10,6 +10,7 @@ import {
   MFA_COOKIE_NAME,
   SESSION_COOKIE_NAME,
 } from "@lib/authGateway";
+import { resolveForwardedHost } from "@server/account/requestHost";
 import { getAccountServiceApiBaseUrl } from "@server/serviceConfig";
 
 type VerifyPayload = {
@@ -38,7 +39,7 @@ function normalizeCode(value: unknown) {
 }
 
 export async function POST(request: NextRequest) {
-  const requestHost = request.headers.get("host");
+  const requestHost = resolveForwardedHost(request);
   const accountApiBase = getAccountServiceApiBaseUrl(requestHost);
   const cookieStore = await cookies();
   let payload: VerifyPayload;
@@ -117,7 +118,7 @@ export async function POST(request: NextRequest) {
         result,
         data.token,
         deriveMaxAgeFromExpires(data?.expiresAt),
-        request.headers.get("host") ?? undefined,
+        requestHost,
       );
       clearMfaCookie(result);
       return result;
@@ -143,7 +144,7 @@ export async function POST(request: NextRequest) {
       applyMfaCookie(result, token);
     }
 
-    clearSessionCookie(result, request.headers.get("host") ?? undefined);
+    clearSessionCookie(result, requestHost);
     return result;
   } catch (error) {
     console.error("Account service MFA verification proxy failed", error);
@@ -152,7 +153,7 @@ export async function POST(request: NextRequest) {
       { status: 502 },
     );
     applyMfaCookie(result, token);
-    clearSessionCookie(result, request.headers.get("host") ?? undefined);
+    clearSessionCookie(result, requestHost);
     return result;
   }
 }

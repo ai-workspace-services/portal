@@ -57,7 +57,7 @@ describe("XConnectProductView", () => {
     ).getByRole("link", { name: "用户中心" });
     expect(accountCenterLink).toHaveAttribute(
       "href",
-      "https://console.svc.plus/panel",
+      "https://xconnect.svc.plus/panel",
     );
   });
 
@@ -75,12 +75,12 @@ describe("XConnectProductView", () => {
     const header = document.querySelector("header")!;
     for (const path of ["login", "register"]) {
       expect(
-        header.querySelector(`a[href="https://console.svc.plus/${path}"]`),
+        header.querySelector(`a[href="/${path}"]`),
       ).toBeInTheDocument();
     }
     expect(screen.getByRole("link", { name: "用户中心" })).toHaveAttribute(
       "href",
-      "https://console.svc.plus/panel",
+      "/panel",
     );
   });
 });

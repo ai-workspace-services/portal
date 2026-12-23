@@ -4,6 +4,7 @@ import Link from "next/link";
 import BoundaryLink from "@/components/common/BoundaryLink";
 import { ChevronLeft, ChevronRight, Home, Menu } from "lucide-react";
 
+import { usePublicNavigation } from "@/lib/use-public-navigation";
 import { hasPublicUserEmail } from "@lib/publicUserIdentity";
 import { useUserStore } from "@lib/userStore";
 import type { UserRole } from "@lib/userStore";
@@ -54,6 +55,7 @@ export default function Header({
   isCollapsed,
 }: HeaderProps) {
   const { language } = useLanguage();
+  const { home } = usePublicNavigation();
   const navCopy = translations[language].nav.account;
   const user = useUserStore((state) => state.user);
   const isLoading = useUserStore((state) => state.isLoading);
@@ -117,7 +119,7 @@ export default function Header({
         <div className="flex shrink-0 items-center justify-end gap-3 pl-3">
           <div className="flex items-center gap-2 sm:gap-3">
             <BoundaryLink
-              href="/"
+              href={home}
               className="tactile-button tactile-button-soft inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[var(--color-text-subtle)] hover:text-[var(--color-text)] transition-colors sm:px-3 sm:text-caption"
               aria-label={language === "zh" ? "返回主页" : "Back to homepage"}
             >

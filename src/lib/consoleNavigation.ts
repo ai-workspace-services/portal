@@ -33,6 +33,8 @@ function resolveConsoleOrigin(): string | undefined {
   return `https://${canonicalHost}`;
 }
 
+import { XCONNECT_HOST } from "./xconnect-site";
+
 export const CONSOLE_ORIGIN = resolveConsoleOrigin();
 
 const CONSOLE_PATH_PREFIXES = [
@@ -57,6 +59,13 @@ export function toConsoleHref(href: string): string {
   }
 
   if (!CONSOLE_ORIGIN) {
+    return href;
+  }
+
+  if (
+    typeof window !== "undefined" &&
+    window.location.hostname.toLowerCase() === XCONNECT_HOST
+  ) {
     return href;
   }
 

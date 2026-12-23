@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
-import { SESSION_COOKIE_NAME } from "@lib/authGateway";
+import { clearSessionCookie, SESSION_COOKIE_NAME } from "@lib/authGateway";
+import { resolveForwardedHost } from "@server/account/requestHost";
 import { getAccountServiceApiBaseUrl } from "@server/serviceConfig";
 
 export async function POST(request: NextRequest) {
@@ -29,6 +30,8 @@ export async function POST(request: NextRequest) {
     status: response.status,
     headers: { "Cache-Control": "no-store" },
   });
-  if (response.ok) result.cookies.delete(SESSION_COOKIE_NAME);
+  if (response.ok) {
+    clearSessionCookie(result, resolveForwardedHost(request));
+  }
   return result;
 }

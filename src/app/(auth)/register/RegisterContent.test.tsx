@@ -69,42 +69,92 @@ function fillForm() {
 describe("open registration", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    window.sessionStorage.clear();
+    window.localStorage.clear();
     navigation.push.mockReset();
     navigation.refresh.mockReset();
     navigation.params = new URLSearchParams();
   });
-  it("returns app signups to the completion page without creating a web session", async () => {
+  it("logs in app signups, full-page redirects to User Center, and queues one-time return notice", async () => {
     navigation.params.set("returnTo", "/register/complete");
     navigation.params.set("redirect", "/panel/subscription");
-    const fetchMock = vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementation(
-        async (input) =>
-          new Response(
-            JSON.stringify(
-              input === "/api/auth/registration-policy"
-                ? { mode: "email", emailVerificationRequired: false }
-                : { success: true },
+    const assignMock = vi.fn();
+    const originalLocation = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...originalLocation, assign: assignMock },
+    });
+    try {
+      const fetchMock = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(
+          async (input) =>
+            new Response(
+              JSON.stringify(
+                input === "/api/auth/registration-policy"
+                  ? { mode: "email", emailVerificationRequired: false }
+                  : { success: true },
+              ),
             ),
-          ),
+        );
+      render(
+        <RegisterContent accountServiceBaseUrl="https://accounts.example" />,
       );
+      expect(screen.queryByText(/Pay AS GO|pay as you go/i)).toBeNull();
+      expect(screen.queryByText(/登录桌面端与移动端工作区/)).toBeNull();
+      const submit = await screen.findByRole("button", { name: "完成注册" });
+      await waitFor(() => expect(submit).toBeEnabled());
+      fillForm();
+      fireEvent.click(submit);
+
+      await waitFor(() =>
+        expect(assignMock).toHaveBeenCalledWith("/panel"),
+      );
+      expect(navigation.push).not.toHaveBeenCalledWith("/panel");
+      expect(
+        window.sessionStorage.getItem("xconnect_return_notice_pending"),
+      ).toBe("1");
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+        "/api/auth/registration-policy",
+        "/api/auth/register",
+        "/api/auth/login",
+      ]);
+    } finally {
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: originalLocation,
+      });
+    }
+  });
+  it("queues one-time return notice even when auto-login fails or needs MFA", async () => {
+    navigation.params.set("returnTo", "/register/complete");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (input === "/api/auth/registration-policy") {
+        return new Response(
+          JSON.stringify({ mode: "email", emailVerificationRequired: false }),
+        );
+      }
+      if (input === "/api/auth/login") {
+        return new Response(JSON.stringify({ success: false, needMfa: true }), {
+          status: 401,
+        });
+      }
+      return new Response(JSON.stringify({ success: true }));
+    });
     render(
       <RegisterContent accountServiceBaseUrl="https://accounts.example" />,
     );
-    expect(screen.queryByText(/Pay AS GO|pay as you go/i)).toBeNull();
-    expect(screen.queryByText(/登录桌面端与移动端工作区/)).toBeNull();
     const submit = await screen.findByRole("button", { name: "完成注册" });
     await waitFor(() => expect(submit).toBeEnabled());
     fillForm();
     fireEvent.click(submit);
 
     await waitFor(() =>
-      expect(navigation.push).toHaveBeenCalledWith("/register/complete"),
+      expect(navigation.push).toHaveBeenCalledWith("/login?redirect=%2Fpanel"),
     );
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      "/api/auth/registration-policy",
-      "/api/auth/register",
-    ]);
+    expect(window.sessionStorage.getItem("xconnect_return_notice_pending")).toBe(
+      "1",
+    );
   });
   it.each([
     { success: true },

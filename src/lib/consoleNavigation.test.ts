@@ -88,4 +88,19 @@ describe("consoleNavigation", () => {
     );
     expect(toConsoleHref("//example.com/login")).toBe("//example.com/login");
   });
+
+  it("leaves console paths same-origin when running on xconnect.svc.plus", async () => {
+    process.env.NEXT_PUBLIC_CONSOLE_HOST = "console.svc.plus";
+    vi.stubGlobal("window", { location: { hostname: "xconnect.svc.plus" } });
+    try {
+      const { toConsoleHref } = await import("./consoleNavigation");
+      expect(toConsoleHref("/login")).toBe("/login");
+      expect(toConsoleHref("/register?returnTo=%2Fregister%2Fcomplete")).toBe(
+        "/register?returnTo=%2Fregister%2Fcomplete",
+      );
+      expect(toConsoleHref("/panel/subscription")).toBe("/panel/subscription");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
