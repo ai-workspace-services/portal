@@ -11,7 +11,7 @@ const xconnect: ProductConfig = {
   ogImage: "https://xworktech.com/assets/og/xconnect.png",
   repoUrl: "https://github.com/shipyard-products",
   docsQuickstart: "https://github.com/shipyard-products/xconnect-app#readme",
-  docsApi: "https://github.com/shipyard-products/xconnect-docs",
+  docsApi: "https://github.com/shipyard-kit/knowledge/tree/main/docs/reference/xconnect-docs",
   docsIssues: "https://github.com/shipyard-products/xconnect-app/issues",
   blogUrl: "https://xworktech.com/blogs",
   videosUrl: "https://xworktech.com/docs",
