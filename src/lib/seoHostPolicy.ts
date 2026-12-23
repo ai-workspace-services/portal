@@ -82,7 +82,7 @@ export const BASELINE_MANAGED_SITES = [
     domain: XCONNECT_HOST,
     origin: XCONNECT_ORIGIN,
     label: "xconnect.svc.plus",
-    role: "XConnect 产品入口站（仅公开落地页）",
+    role: "XConnect 产品入口站（含产品页、认证与用户中心）",
   },
 ] as const;
 

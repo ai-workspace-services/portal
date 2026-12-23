@@ -297,12 +297,10 @@ describe.each(["GET", "HEAD"])("%s public entry", (method) => {
   it.each([
     [SVC_PLUS_ORIGIN + "/", BRAND_ORIGIN + "/"],
     [CONSOLE_ORIGIN + "/", CONSOLE_ORIGIN + "/panel"],
-    ...[BRAND_ORIGIN, XCONNECT_ORIGIN].flatMap((origin) =>
-      ["/login", "/register", "/panel", "/panel/subscription"].map((path) => [
-        origin + path,
-        CONSOLE_ORIGIN + path,
-      ]),
-    ),
+    ...["/login", "/register", "/panel", "/panel/subscription"].map((path) => [
+      BRAND_ORIGIN + path,
+      CONSOLE_ORIGIN + path,
+    ]),
   ])("redirects %s with campaign data only", (from, to) => {
     const response = middleware(
       new NextRequest(
@@ -648,9 +646,30 @@ describe("/agent-markdown route handler", () => {
 
 describe("public account intent", () => {
   function destination(path: string) {
-    const response = middleware(new NextRequest(XCONNECT_ORIGIN + path));
+    const response = middleware(new NextRequest(BRAND_ORIGIN + path));
     return new URL(response!.headers.get("location")!);
   }
+
+  it.each(["/login", "/register", "/register/complete"])(
+    "keeps %s on xconnect.svc.plus without redirecting to console",
+    (path) => {
+      const response = middleware(new NextRequest(XCONNECT_ORIGIN + path));
+      expect(response?.headers.get("location")).toBeNull();
+      expect(response?.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    },
+  );
+
+  it.each(["/panel", "/panel/subscription"])(
+    "keeps unauthenticated %s on xconnect.svc.plus via same-origin login",
+    (path) => {
+      const response = middleware(new NextRequest(XCONNECT_ORIGIN + path));
+      expect(response?.status).toBe(307);
+      expect(response?.headers.get("location")).toBe(
+        `${XCONNECT_ORIGIN}/login?redirect=${encodeURIComponent(path)}`,
+      );
+      expect(response?.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    },
+  );
 
   it("filters trailing slash auth entries", () => {
     expect(destination("/login/?token=secret&next=/panel").href).toBe(

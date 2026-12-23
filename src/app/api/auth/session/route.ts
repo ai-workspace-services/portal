@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, clearSessionCookie } from "@lib/authGateway";
 import { resolvePublicUserEmail } from "@lib/publicUserIdentity";
 import { normalizeServiceReadiness } from "@lib/serviceReadiness";
+import { resolveForwardedHost } from "@server/account/requestHost";
 import { getAccountServiceApiBaseUrl } from "@server/serviceConfig";
 
 type AccountUser = {
@@ -105,7 +106,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ user: null });
   }
 
-  const requestHost = request.headers.get("host");
+  const requestHost = resolveForwardedHost(request);
   const { response, data } = await fetchSession(token, requestHost);
 
   // Only a 401 means the token itself is no longer a session. Everything else
@@ -321,7 +322,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const requestHost = request.headers.get("host");
+  const requestHost = resolveForwardedHost(request);
   const accountApiBase = getAccountServiceApiBaseUrl(requestHost);
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;

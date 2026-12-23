@@ -20,6 +20,10 @@ import {
   safeAuthDestination,
   XCONNECT_APP_REGISTRATION_COMPLETE,
 } from "@/lib/auth-navigation";
+import {
+  markXConnectReturnNoticePending,
+  USER_CENTER_PATH,
+} from "@/lib/xconnect-return-notice";
 
 import { codeRequiresMfa, resolveLoginErrorMessage } from "./loginErrors";
 
@@ -49,13 +53,18 @@ export function LoginForm() {
         searchParams.get("redirect") ??
           searchParams.get("returnTo") ??
           searchParams.get("redirectTo"),
-      ) ?? "/panel"
+      ) ?? USER_CENTER_PATH
     );
   }, [searchParams]);
 
   useEffect(() => {
     if (user) {
       const timer = window.setTimeout(() => {
+        if (targetUrl === XCONNECT_APP_REGISTRATION_COMPLETE) {
+          markXConnectReturnNoticePending();
+          window.location.assign(USER_CENTER_PATH);
+          return;
+        }
         window.location.assign(targetUrl);
       }, 800);
       return () => window.clearTimeout(timer);
@@ -276,6 +285,11 @@ export function LoginForm() {
       }
 
       await login();
+      if (targetUrl === XCONNECT_APP_REGISTRATION_COMPLETE) {
+        markXConnectReturnNoticePending();
+        window.location.assign(USER_CENTER_PATH);
+        return;
+      }
       window.location.assign(targetUrl);
     } catch (submitError) {
       console.warn("Login failed", submitError);
@@ -286,6 +300,11 @@ export function LoginForm() {
   };
 
   const handleGoToPanel = () => {
+    if (targetUrl === XCONNECT_APP_REGISTRATION_COMPLETE) {
+      markXConnectReturnNoticePending();
+      window.location.assign(USER_CENTER_PATH);
+      return;
+    }
     window.location.assign(targetUrl);
   };
 

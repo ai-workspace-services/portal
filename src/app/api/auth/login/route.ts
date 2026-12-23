@@ -9,6 +9,7 @@ import {
   deriveMaxAgeFromExpires,
   MFA_COOKIE_NAME,
 } from "@lib/authGateway";
+import { resolveForwardedHost } from "@server/account/requestHost";
 import {
   getAccountServiceApiBaseUrl,
   isSelfReferentialServiceTarget,
@@ -71,7 +72,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const requestHost = request.headers.get("host");
+  const requestHost = resolveForwardedHost(request);
   const accountApiBase = getAccountServiceApiBaseUrl(requestHost);
 
   if (
@@ -127,7 +128,7 @@ export async function POST(request: NextRequest) {
         result,
         data.token,
         effectiveMaxAge,
-        request.headers.get("host") ?? undefined,
+        requestHost,
       );
       clearMfaCookie(result);
       return result;
@@ -161,7 +162,7 @@ export async function POST(request: NextRequest) {
         { status: 401 },
       );
       applyMfaCookie(result, mfaToken);
-      clearSessionCookie(result, request.headers.get("host") ?? undefined);
+      clearSessionCookie(result, requestHost);
       return result;
     }
 
@@ -171,7 +172,7 @@ export async function POST(request: NextRequest) {
       { success: false, error: errorCode, needMfa: false },
       { status: statusCode },
     );
-    clearSessionCookie(result, request.headers.get("host") ?? undefined);
+    clearSessionCookie(result, requestHost);
     clearMfaCookie(result);
     return result;
   } catch (error) {
@@ -180,7 +181,7 @@ export async function POST(request: NextRequest) {
       { success: false, error: "account_service_unreachable", needMfa: false },
       { status: 502 },
     );
-    clearSessionCookie(result, request.headers.get("host") ?? undefined);
+    clearSessionCookie(result, requestHost);
     clearMfaCookie(result);
     return result;
   }
@@ -198,7 +199,7 @@ export function GET() {
   );
 }
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
   const cookieStore = await cookies();
   const response = NextResponse.json({
     success: true,
@@ -208,6 +209,6 @@ export async function DELETE() {
   if (cookieStore.has(MFA_COOKIE_NAME)) {
     clearMfaCookie(response);
   }
-  clearSessionCookie(response);
+  clearSessionCookie(response, resolveForwardedHost(request));
   return response;
 }

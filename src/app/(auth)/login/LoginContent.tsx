@@ -32,6 +32,10 @@ import {
   AuthLayout,
   AuthLayoutSocialButton,
 } from "@components/auth/AuthLayout";
+import {
+  markXConnectReturnNoticePending,
+  USER_CENTER_PATH,
+} from "@/lib/xconnect-return-notice";
 import { useLanguage } from "@i18n/LanguageProvider";
 import { translations } from "@i18n/translations";
 
@@ -136,7 +140,12 @@ export default function LoginContent({
           );
           return;
         }
-        window.location.assign(redirectParam ?? "/panel");
+        if (redirectParam === XCONNECT_APP_REGISTRATION_COMPLETE) {
+          markXConnectReturnNoticePending();
+          window.location.assign(USER_CENTER_PATH);
+          return;
+        }
+        window.location.assign(redirectParam ?? USER_CENTER_PATH);
       })
       .catch(() => {
         window.history.replaceState(

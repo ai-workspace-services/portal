@@ -20,6 +20,10 @@ import {
   safeAuthDestination,
   XCONNECT_APP_REGISTRATION_COMPLETE,
 } from "@/lib/auth-navigation";
+import {
+  markXConnectReturnNoticePending,
+  USER_CENTER_PATH,
+} from "@/lib/xconnect-return-notice";
 import { useReferralAttribution } from "@/state/referral-attribution";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -560,10 +564,7 @@ export default function RegisterContent({
 
       useReferralAttribution.getState().clear();
 
-      if (fromXConnectApp) {
-        router.push(XCONNECT_APP_REGISTRATION_COMPLETE);
-        return;
-      }
+      const postAuthDestination = fromXConnectApp ? USER_CENTER_PATH : returnTo;
 
       // 2. Login
       const loginResponse = await fetch("/api/auth/login", {
@@ -597,12 +598,18 @@ export default function RegisterContent({
         // Login failed but registration succeeded
         const successMessage = alerts.registrationComplete ?? alerts.success;
         setAlert({ type: "success", message: successMessage });
-        router.push(buildAuthHref("/login", returnTo));
+        if (fromXConnectApp) {
+          markXConnectReturnNoticePending();
+        }
+        router.push(buildAuthHref("/login", postAuthDestination));
         return;
       }
 
       if (loginData?.needMfa) {
-        router.push(buildAuthHref("/login", returnTo, null, true));
+        if (fromXConnectApp) {
+          markXConnectReturnNoticePending();
+        }
+        router.push(buildAuthHref("/login", postAuthDestination, null, true));
         router.refresh();
         return;
       }
@@ -612,8 +619,15 @@ export default function RegisterContent({
       const successMessage = alerts.registrationComplete ?? alerts.success;
       setAlert({ type: "success", message: successMessage });
 
+      if (fromXConnectApp) {
+        markXConnectReturnNoticePending();
+        // Cross SSR boundary (auth -> console): must use full-page navigation.
+        window.location.assign(USER_CENTER_PATH);
+        return;
+      }
+
       router.push(
-        returnTo || safeAuthDestination(loginData?.redirectTo) || "/",
+        postAuthDestination || safeAuthDestination(loginData?.redirectTo) || "/",
       );
       router.refresh();
     } catch (error) {
