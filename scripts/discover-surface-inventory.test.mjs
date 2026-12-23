@@ -11,7 +11,10 @@ import {
   parseCapabilitiesModule,
   parseCliArgs,
   parseEdgeRoutingYaml,
+  parseFluxgateConfig,
   parseGrafanaConfigMapDashboards,
+  parseSqlContracts,
+  parseWorkflowDispatches,
   unescapeYamlDoubleQuoted,
 } from "./discover-surface-inventory.mjs";
 
@@ -552,8 +555,500 @@ test("failOnMissingSources throws when optional sibling repos are missing, defau
 test("parseCliArgs rejects unknown flags and invalid format", () => {
   assert.throws(() => parseCliArgs(["--unknown"]), /Unknown CLI flag/);
   assert.throws(() => parseCliArgs(["--format", "xml"]), /Unsupported --format/);
-  const parsed = parseCliArgs(["--git-ref", "origin/main", "--format", "md", "--fail-on-missing-sources"]);
+  const parsed = parseCliArgs([
+    "--git-ref",
+    "origin/main",
+    "--format",
+    "md",
+    "--fail-on-missing-sources",
+    "--xconnect-controller-dir",
+    "/tmp/xc-ctrl",
+    "--marketing-email-dir",
+    "/tmp/mkt-email",
+    "--task-orchestrator-dir",
+    "/tmp/task-orch",
+    "--fluxgate-dir",
+    "/tmp/fluxgate",
+    "--ai-aggregator-dir",
+    "/tmp/ai-agg",
+    "--xconnect-one-dir",
+    "/tmp/xc-one",
+    "--xconnect-app-dir",
+    "/tmp/xc-app",
+    "--xworkmate-app-dir",
+    "/tmp/xwm-app",
+    "--dot-github-dir",
+    "/tmp/dot-github",
+  ]);
   assert.equal(parsed.gitRef, "origin/main");
   assert.equal(parsed.format, "md");
   assert.equal(parsed.failOnMissingSources, true);
+  assert.equal(parsed.xconnectControllerDir, "/tmp/xc-ctrl");
+  assert.equal(parsed.marketingEmailDir, "/tmp/mkt-email");
+  assert.equal(parsed.taskOrchestratorDir, "/tmp/task-orch");
+  assert.equal(parsed.fluxgateDir, "/tmp/fluxgate");
+  assert.equal(parsed.aiAggregatorDir, "/tmp/ai-agg");
+  assert.equal(parsed.xconnectOneDir, "/tmp/xc-one");
+  assert.equal(parsed.xconnectAppDir, "/tmp/xc-app");
+  assert.equal(parsed.xworkmateAppDir, "/tmp/xwm-app");
+  assert.equal(parsed.dotGithubDir, "/tmp/dot-github");
+
+  const outJson = parseCliArgs(["--output-json", "/tmp/out.json"]);
+  assert.equal(outJson.out, "/tmp/out.json");
+  assert.equal(outJson.format, "json");
+});
+
+test("parseWorkflowDispatches parses repository_dispatch types and workflow_dispatch inputs", () => {
+  const parsed = parseWorkflowDispatches(`
+name: Content Sync Pipeline
+on:
+  repository_dispatch:
+    types:
+      - content-updated
+      - docs-rebuild
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Immutable release tag
+      dry_run:
+        default: "true"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+`);
+  assert.equal(parsed.workflowName, "Content Sync Pipeline");
+  assert.deepEqual(
+    parsed.repositoryDispatches.map((r) => r.type),
+    ["content-updated", "docs-rebuild"],
+  );
+  assert.deepEqual(parsed.workflowDispatch?.inputs, ["release_tag", "dry_run"]);
+});
+
+test("parseFluxgateConfig parses named matchers, handle_path, reverse_proxy, and hybrid_proxy upstreams", () => {
+  const routes = parseFluxgateConfig(`
+{
+    metrics 0.0.0.0:9102
+}
+accounts.svc.plus {
+    @health path /healthz
+    handle @health {
+        respond "ok" 200
+    }
+    @xconnect_dual {
+        path /api/agent-server/v1/* /api/overlay/v1/*
+    }
+    handle @xconnect_dual {
+        hybrid_proxy {
+            mode weighted_failover
+            upstream cf_worker https://edge.workers.dev {
+                weight 80
+            }
+            upstream go_origin http://go.internal:80 {
+                weight 20
+            }
+        }
+    }
+    handle_path /xray-exporter/* {
+        reverse_proxy 127.0.0.1:8080
+    }
+}
+`);
+  assert.equal(routes.length, 4);
+  const dual = routes.find((r) => r.path === "/api/overlay/v1/*");
+  assert.ok(dual);
+  assert.equal(dual.proxyMode, "hybrid_proxy:weighted_failover");
+  assert.deepEqual(dual.upstreams, [
+    "cf_worker=https://edge.workers.dev",
+    "go_origin=http://go.internal:80",
+  ]);
+  const exporter = routes.find((r) => r.path === "/xray-exporter/*");
+  assert.equal(exporter?.proxyMode, "reverse_proxy");
+  assert.deepEqual(exporter?.upstreams, ["127.0.0.1:8080"]);
+});
+
+test("parseSqlContracts parses views, RPC functions, and read-only pg_stat audit queries", () => {
+  const parsed = parseSqlContracts(
+    `
+-- Read-only catalog query
+CREATE OR REPLACE VIEW public.v_active_entitlements AS SELECT 1;
+CREATE FUNCTION public.guard_pending_account_deletion() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN END; $$;
+WITH db_stats AS (SELECT * FROM pg_stat_database),
+unused_indexes AS (SELECT * FROM pg_stat_user_indexes JOIN pg_index ON true)
+SELECT * FROM unused_indexes;
+`,
+    "static-analysis/templates/sql/pg-unused-objects.sql",
+  );
+  assert.equal(parsed.views.length, 1);
+  assert.equal(parsed.views[0].name, "public.v_active_entitlements");
+  assert.equal(parsed.functions.length, 1);
+  assert.equal(parsed.functions[0].name, "public.guard_pending_account_deletion");
+  assert.equal(parsed.functions[0].isTrigger, true);
+  assert.equal(parsed.auditQuery?.readOnlyCatalogOnly, true);
+  assert.deepEqual(parsed.auditQuery?.catalogs, [
+    "pg_index",
+    "pg_stat_database",
+    "pg_stat_user_indexes",
+  ]);
+});
+
+test("extended 3-category discovery covers webhooks, workflow dispatches, independent services, MCP, client protocols, and DB contracts", () => {
+  const f = createFixtureFleet();
+  try {
+    // Augment core repos with webhooks, workflows, MCP tools, A2A card, and SQL contracts
+    writeFiles(f.portalDir, {
+      ".github/workflows/content-sync.yml": `
+name: Sync Content
+on:
+  repository_dispatch:
+    types: [content-updated]
+  workflow_dispatch:
+    inputs:
+      deploy_env:
+        description: Target env
+jobs: {}
+`,
+      "src/app/api/operations/mcp/route.ts": `
+const tools = [
+  { name: "operations_get_catalog", description: "Read catalog", annotations: { readOnlyHint: true } },
+  { name: "operations_create_plan", description: "Create plan" }
+];
+export async function POST(req) {
+  if (body.method === "tools/list") return Response.json({ tools });
+  if (body.method === "tools/call") return Response.json({});
+}
+`,
+      "src/app/.well-known/mcp/server-card.json/route.ts": `
+export async function GET() {
+  return Response.json({ transport: { endpoint: \`\${origin}/api/mcp\` } });
+}
+`,
+      "src/app/.well-known/agent-card.json/route.ts": `
+export async function GET() {
+  return Response.json({ protocol: "a2a", jsonrpc: "2.0" });
+}
+`,
+    });
+
+    writeFiles(f.accountsDir, {
+      "api/webhooks.go": `package api
+func registerWebhookRoutes(r *gin.Engine, h *handler) {
+	r.POST("/api/billing/stripe/webhook", h.stripeWebhook)
+	r.POST("/api/billing/apple/notifications", h.appleNotification)
+}
+func (h *handler) stripeWebhook(c *gin.Context) {
+	_ = h.store.BeginStripeWebhookEvent(c, nil)
+}
+func (h *handler) appleNotification(c *gin.Context) {
+	_ = "signedPayload notificationUUID"
+}
+`,
+      "api/api.go": `package api
+func RegisterRoutes(r *gin.Engine, h *handler) {
+	r.GET("/healthz", h.healthz)
+	registerWebhookRoutes(r, h)
+}
+`,
+      "sql/migrations/20261201_entitlements_view.up.sql": `
+CREATE OR REPLACE VIEW public.v_tenant_entitlements AS SELECT 1;
+CREATE FUNCTION public.sync_entitlement_version() RETURNS void LANGUAGE plpgsql AS $$ BEGIN END; $$;
+`,
+    });
+
+    writeFiles(f.billingDir, {
+      "internal/httpapi/webhooks.go": `package httpapi
+func (h *Handler) WebhookRoutes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /v1/webhooks/stripe", h.handleStripeWebhook)
+	return mux
+}
+func (h *Handler) handleStripeWebhook(w http.ResponseWriter, r *http.Request) {}
+`,
+    });
+
+    // Category 2: Independent backend / edge service repos
+    const xconnectCtrlDir = path.join(f.tmpRoot, "xconnect-controller");
+    const marketingEmailDir = path.join(f.tmpRoot, "marketing-email-service");
+    const taskOrchDir = path.join(f.tmpRoot, "task-session-orchestrator");
+    const fluxgateDir = path.join(f.tmpRoot, "fluxgate");
+    const aiAggDir = path.join(f.tmpRoot, "ai-aggregator-gateway");
+
+    writeFiles(xconnectCtrlDir, {
+      "internal/http/routes.go": `package httpapi
+func Register(r *gin.Engine) {
+	r.GET("/healthz", healthz)
+	g := r.Group("/api/overlay/v1")
+	g.Use(AuthMiddleware())
+	g.POST("/nodes/register", registerNode)
+	g.POST("/nodes/heartbeat", nodeHeartbeat)
+}
+`,
+    });
+
+    writeFiles(marketingEmailDir, {
+      "internal/http/routes.go": `package httpapi
+func Register(r *gin.Engine) {
+	r.GET("/healthz", healthz)
+	r.POST("/api/v1/campaigns/send", sendCampaign)
+	r.GET("/api/v1/email-preferences", getPrefs)
+	r.POST("/api/v1/email-unsubscribe", unsubscribe)
+}
+`,
+    });
+
+    writeFiles(taskOrchDir, {
+      "internal/tasksession/server.go": `package tasksession
+func (s *Server) registerRoutes() {
+	s.mux.HandleFunc("GET /healthz", s.handleHealthz)
+	s.mux.HandleFunc("POST /api/v1/namespaces/{namespaceID}/sessions", s.withUserAuth(s.handleCreate))
+	s.mux.HandleFunc("POST /api/internal/task-scheduler/claim", s.withSchedulerAuth(s.handleClaim))
+}
+`,
+      "workers/edge/src/index.ts": `
+app.get("/healthz", (c) => c.json({ ok: true }));
+app.all("/api/internal/task-scheduler/*", schedulerForward);
+`,
+    });
+
+    writeFiles(fluxgateDir, {
+      "examples/Fluxgatefile.k3s-hybrid.example": `
+accounts.svc.plus {
+    @dual path /api/overlay/v1/*
+    handle @dual {
+        hybrid_proxy {
+            mode weighted_failover
+            upstream cf_worker https://edge.workers.dev { weight 80 }
+            upstream go_origin http://go.internal:80 { weight 20 }
+        }
+    }
+}
+`,
+      "src/metrics.rs": `
+fn serve() {
+  let _ = "/metrics";
+  let _ = "/healthz";
+}
+`,
+    });
+
+    writeFiles(aiAggDir, {
+      "config/Caddyfile": `
+:8080 {
+  handle /v1/chat/completions { reverse_proxy 127.0.0.1:3000 }
+  handle /v1/models { reverse_proxy 127.0.0.1:3000 }
+  handle /mcp { reverse_proxy 127.0.0.1:3001 }
+}
+`,
+      "mcp/tools.json": JSON.stringify({
+        tools: [{ name: "gateway_route_model" }],
+      }),
+    });
+
+    // Category 3: Client repos & .github DB audit template
+    const xconnectOneDir = path.join(f.tmpRoot, "xconnect-one");
+    const xconnectAppDir = path.join(f.tmpRoot, "xconnect-app");
+    const xworkmateAppDir = path.join(f.tmpRoot, "xworkmate-app");
+    const dotGithubDir = path.join(f.tmpRoot, ".github");
+
+    writeFiles(xconnectOneDir, {
+      "cmd/client/config.go": `package client
+const DefaultAccountsBase = "https://accounts.svc.plus/v1"
+const DeepLinkPrefix = "xconnect-one://connect"
+`,
+    });
+
+    writeFiles(xconnectAppDir, {
+      "ios/Runner/Info.plist": `
+<plist><dict>
+  <key>CFBundleURLSchemes</key>
+  <array><string>xconnect</string></array>
+</dict></plist>
+`,
+      "android/app/src/main/AndroidManifest.xml": `
+<manifest><application><activity><intent-filter>
+  <data android:scheme="xconnect" android:host="auth" />
+</intent-filter></activity></application></manifest>
+`,
+      "lib/config.dart": `const apiBase = "https://xconnect.svc.plus/api";`,
+    });
+
+    writeFiles(xworkmateAppDir, {
+      "src/a2a.ts": `
+export const AGENT_CARD = "/.well-known/agent-card.json";
+export const A2A_METHOD = "tasks/send";
+export const LINK = "xworkmate://session/open";
+`,
+    });
+
+    writeFiles(dotGithubDir, {
+      "static-analysis/templates/sql/pg-unused-objects.sql": `
+WITH db_stats AS (SELECT * FROM pg_stat_database),
+unused_indexes AS (SELECT * FROM pg_stat_user_indexes JOIN pg_index ON true),
+zombie_tables AS (SELECT * FROM pg_stat_user_tables)
+SELECT * FROM db_stats;
+`,
+      ".github/workflows/reusable-surface-audit.yml": `
+name: Reusable Surface Audit
+on:
+  workflow_dispatch:
+    inputs:
+      report_week:
+        description: Week
+`,
+    });
+
+    const inv = discoverSurfaceInventory({
+      portalDir: f.portalDir,
+      accountsDir: f.accountsDir,
+      billingDir: f.billingDir,
+      contentDir: f.contentDir,
+      frontendRouterDir: f.routerDir,
+      observabilityDir: f.obsDir,
+      gitopsDir: f.gitopsDir,
+      xconnectControllerDir: xconnectCtrlDir,
+      marketingEmailDir: marketingEmailDir,
+      taskOrchestratorDir: taskOrchDir,
+      fluxgateDir: fluxgateDir,
+      aiAggregatorDir: aiAggDir,
+      xconnectOneDir: xconnectOneDir,
+      xconnectAppDir: xconnectAppDir,
+      xworkmateAppDir: xworkmateAppDir,
+      dotGithubDir: dotGithubDir,
+    });
+
+    assert.deepEqual(inv.summary.missingSources, []);
+    assert.deepEqual(inv.summary.missingExtendedSources, []);
+    assert.ok(inv.summary.byKind.webhook_callback >= 3);
+    assert.ok(inv.summary.byKind.workflow_dispatch >= 3);
+    assert.ok(inv.summary.byKind.mcp_tool >= 4);
+    assert.ok(inv.summary.byKind.client_protocol >= 6);
+    assert.ok(inv.summary.byKind.db_contract >= 3);
+    assert.ok(inv.summary.byExtendedCategory.webhook_async_event >= 6);
+    assert.ok(inv.summary.byExtendedCategory.independent_service_api >= 10);
+    assert.ok(inv.summary.byExtendedCategory.non_http_surface >= 13);
+
+    // Verify specific entries across all 3 extended categories
+    const stripeWh = inv.entries.find(
+      (e) => e.repo === "accounts" && e.path === "/api/billing/stripe/webhook",
+    );
+    assert.equal(stripeWh?.kind, "webhook_callback");
+    assert.equal(stripeWh?.authMode, "webhook_signature");
+    assert.equal(stripeWh?.extendedCategory, "webhook_async_event");
+    assert.match(stripeWh?.notes ?? "", /sig_verify:Stripe-Signature/);
+    assert.match(stripeWh?.notes ?? "", /idempotency:event_id_dedup/);
+
+    const appleWh = inv.entries.find(
+      (e) => e.repo === "accounts" && e.path === "/api/billing/apple/notifications",
+    );
+    assert.equal(appleWh?.kind, "webhook_callback");
+    assert.match(appleWh?.notes ?? "", /sig_verify:JWS_x5c_AppStore/);
+
+    const contentDispatch = inv.entries.find(
+      (e) =>
+        e.repo === "portal" &&
+        e.kind === "workflow_dispatch" &&
+        e.path === "/workflows/content-sync.yml#repository_dispatch:content-updated",
+    );
+    assert.equal(contentDispatch?.method, "EVENT");
+
+    const ctrlHeartbeat = inv.entries.find(
+      (e) => e.repo === "xconnect-controller" && e.path === "/api/overlay/v1/nodes/heartbeat",
+    );
+    assert.equal(ctrlHeartbeat?.kind, "backend_api");
+    assert.equal(ctrlHeartbeat?.extendedCategory, "independent_service_api");
+    assert.equal(ctrlHeartbeat?.authMode, "oidc_jwt");
+
+    const mktCampaign = inv.entries.find(
+      (e) => e.repo === "marketing-email-service" && e.path === "/api/v1/campaigns/send",
+    );
+    assert.equal(mktCampaign?.method, "POST");
+
+    const taskClaim = inv.entries.find(
+      (e) =>
+        e.repo === "task-session-orchestrator" &&
+        e.kind === "backend_api" &&
+        e.path === "/api/internal/task-scheduler/claim",
+    );
+    assert.equal(taskClaim?.authMode, "scoped_token");
+
+    const fluxDual = inv.entries.find(
+      (e) => e.repo === "fluxgate" && e.path === "/api/overlay/v1/*",
+    );
+    assert.equal(fluxDual?.kind, "edge_route");
+    assert.match(fluxDual?.notes ?? "", /hybrid_proxy:weighted_failover/);
+
+    const aiChat = inv.entries.find(
+      (e) => e.repo === "ai-aggregator-gateway" && e.path === "/v1/chat/completions",
+    );
+    assert.equal(aiChat?.kind, "backend_api");
+
+    const mcpCatalog = inv.entries.find(
+      (e) =>
+        e.repo === "portal" &&
+        e.kind === "mcp_tool" &&
+        e.path === "mcp:///api/operations/mcp/operations_get_catalog",
+    );
+    assert.ok(mcpCatalog);
+    assert.match(mcpCatalog.notes, /tools\/list/);
+
+    const aiAggMcpTool = inv.entries.find(
+      (e) =>
+        e.repo === "ai-aggregator-gateway" &&
+        e.kind === "mcp_tool" &&
+        e.path.endsWith("/gateway_route_model"),
+    );
+    assert.ok(aiAggMcpTool);
+
+    const xconnectScheme = inv.entries.find(
+      (e) => e.repo === "xconnect-app" && e.method === "DEEPLINK" && e.path === "xconnect://",
+    );
+    assert.equal(xconnectScheme?.kind, "client_protocol");
+
+    const xwmA2a = inv.entries.find(
+      (e) =>
+        e.repo === "xworkmate-app" &&
+        e.method === "A2A" &&
+        e.path.includes("agent-card.json"),
+    );
+    assert.equal(xwmA2a?.kind, "client_protocol");
+
+    const dbView = inv.entries.find(
+      (e) => e.repo === "accounts" && e.method === "VIEW" && e.path === "db://view/public.v_tenant_entitlements",
+    );
+    assert.equal(dbView?.kind, "db_contract");
+
+    const dbAudit = inv.entries.find(
+      (e) => e.repo === ".github" && e.method === "AUDIT_QUERY" && e.path === "db://audit/pg-unused-objects.sql",
+    );
+    assert.equal(dbAudit?.kind, "db_contract");
+    assert.match(dbAudit?.notes ?? "", /readonly_catalog_only:true/);
+
+    // Markdown includes extended summary sections
+    const md = formatInventoryMarkdown(inv);
+    assert.match(md, /按表面类型（Kind）与扩展接口类别汇总/);
+    assert.match(md, /`webhook_callback`/);
+    assert.match(md, /`mcp_tool`/);
+    assert.match(md, /`db_contract`/);
+  } finally {
+    rmSync(f.tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("explicitly configured missing extended dir is recorded in both missingSources and missingExtendedSources", () => {
+  const f = createFixtureFleet();
+  try {
+    const inv = discoverSurfaceInventory({
+      portalDir: f.portalDir,
+      accountsDir: f.accountsDir,
+      billingDir: f.billingDir,
+      contentDir: f.contentDir,
+      frontendRouterDir: f.routerDir,
+      observabilityDir: f.obsDir,
+      gitopsDir: f.gitopsDir,
+      fluxgateDir: path.join(f.tmpRoot, "does-not-exist-fluxgate"),
+    });
+    assert.deepEqual(inv.summary.missingSources, ["fluxgate"]);
+    assert.ok(inv.summary.missingExtendedSources.includes("fluxgate"));
+  } finally {
+    rmSync(f.tmpRoot, { recursive: true, force: true });
+  }
 });
