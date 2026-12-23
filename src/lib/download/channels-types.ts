@@ -215,6 +215,12 @@ export const DEFAULT_DOWNLOAD_CHANNELS_CONFIG: DownloadChannelsConfig = {
         ],
       },
     },
+    xworkmate: {
+      matrixPath: "/releases/xworkmate/release-matrix.json",
+    },
+    "xconnect-one": {
+      matrixPath: "/releases/xconnect-one/release-matrix.json",
+    },
   },
 };
 

@@ -333,5 +333,7 @@ describe("XConnect APP downloads", () => {
       "href",
       "https://apps.microsoft.com/detail/9MX4ZCLGFK5H",
     );
+    // XConnect App Store view stays free of Agent Plugins clutter
+    expect(screen.queryByRole("tab", { name: /自有插件/ })).toBeNull();
   });
 });

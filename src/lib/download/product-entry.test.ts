@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { filterDownloadProducts } from "./product-entry";
+import {
+  filterDownloadProducts,
+  isPluginsOnlyRequest,
+} from "./product-entry";
 import type { DownloadCatalogProduct } from "./catalog";
 
 const catalog = [
@@ -22,7 +25,20 @@ describe("product download entry", () => {
     expect(
       filterDownloadProducts(catalog, "xconnect-one").map((entry) => entry.id),
     ).toEqual(["xconnect-one"]);
+    expect(
+      filterDownloadProducts(catalog, "xconnect-zero").map((entry) => entry.id),
+    ).toEqual(["xconnect-one"]);
   });
+
+  it("recognizes plugins-only query values", () => {
+    expect(isPluginsOnlyRequest("plugins")).toBe(true);
+    expect(isPluginsOnlyRequest("agent-plugins")).toBe(true);
+    expect(isPluginsOnlyRequest("  PLUGINS ")).toBe(true);
+    expect(isPluginsOnlyRequest("xconnect")).toBe(false);
+    expect(isPluginsOnlyRequest(undefined)).toBe(false);
+    expect(isPluginsOnlyRequest(["plugins"])).toBe(false);
+  });
+
   it("keeps defaults for missing, invalid or repeated query values", () => {
     for (const value of [undefined, "unknown", ["xconnect", "xworkmate"]]) {
       expect(filterDownloadProducts(catalog, value)).toBe(catalog);

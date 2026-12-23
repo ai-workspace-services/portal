@@ -8,10 +8,12 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
+import AgentPluginsSection from "@/components/download/AgentPluginsSection";
 import DownloadCatalog from "@/components/download/DownloadCatalog";
 import XConnectDownloads from "@/components/download/XConnectDownloads";
 import { PublicPageShell } from "@/components/public/PublicPageShell";
 import DeviceSupportNotice from "@/modules/compliance/DeviceSupportNotice";
+import { resolveAgentPluginVersions } from "@/lib/download/agent-plugins";
 import { getDownloadListings } from "@/lib/download/dl-index-data-artifacts";
 import { getOfflinePackageListings } from "@/lib/download/dl-index-data-offline-package";
 import {
@@ -28,13 +30,23 @@ import {
 import { getGithubReleaseListings } from "@/lib/download/github-releases";
 import { fetchProductReleaseMatrix } from "@/lib/download/release-matrix";
 import { isFeatureEnabled } from "@lib/featureToggles";
-import { filterDownloadProducts } from "@/lib/download/product-entry";
+import {
+  filterDownloadProducts,
+  isPluginsOnlyRequest,
+} from "@/lib/download/product-entry";
 
 const catalogMetadata: Metadata = {
   title: "下载 XWorkmate 与 XConnect 官方客户端",
   description:
     "下载 XWorkmate、XConnect 与 AI Workspace 官方客户端及离线安装包，支持 macOS、Windows、Linux、iOS 与 Android，提供国内与全球镜像加速及 SHA-256 校验。",
   alternates: { canonical: "https://xworktech.com/download" },
+};
+
+const pluginsMetadata: Metadata = {
+  title: "Agent 插件中心 — XWorkmate 与 DSH 插件矩阵",
+  description:
+    "浏览并安装 shipyard-products 自有 @ai-workspace-lab/* 插件与官方 npm 推荐社区 DSH 插件，支持 DSH、XWorkmate、Antigravity、Codex 与 QMD。",
+  alternates: { canonical: "https://xworktech.com/download?product=plugins" },
 };
 
 type DownloadSearchParams = {
@@ -50,6 +62,9 @@ export async function generateMetadata({
   searchParams: Promise<DownloadSearchParams>;
 }): Promise<Metadata> {
   const { product } = await searchParams;
+  if (isPluginsOnlyRequest(product)) {
+    return pluginsMetadata;
+  }
   if (product === "xconnect" || product === "xconnect-app") {
     return {
       title: "XConnect APP",
@@ -75,6 +90,18 @@ export default async function DownloadHome({
     headers(),
     loadDownloadChannelsConfig(),
   ]);
+
+  if (isPluginsOnlyRequest(resolvedSearchParams.product)) {
+    const plugins = await resolveAgentPluginVersions();
+    return (
+      <PublicPageShell>
+        <AgentPluginsSection id="plugins" plugins={plugins} focused />
+        <div className="mx-auto max-w-6xl px-4 pb-10 sm:px-6 lg:px-8">
+          <DeviceSupportNotice />
+        </div>
+      </PublicPageShell>
+    );
+  }
 
   const initialRegion =
     parseMirrorRegion(resolvedSearchParams.region) ??
@@ -128,9 +155,14 @@ export default async function DownloadHome({
     resolvedSearchParams.product,
   );
 
+  // Keep ?product=xconnect isolated to preserve App Store review neutrality.
+  const isXConnectOnly =
+    catalog.length === 1 && catalog[0].id === "xconnect-app";
+  const plugins = isXConnectOnly ? [] : await resolveAgentPluginVersions();
+
   return (
     <PublicPageShell>
-      {catalog.length === 1 && catalog[0].id === "xconnect-app" ? (
+      {isXConnectOnly ? (
         <XConnectDownloads
           product={catalog[0]}
           mirrors={channelsConfig.mirrors}
@@ -138,13 +170,16 @@ export default async function DownloadHome({
           track={initialTrack}
         />
       ) : (
-        <DownloadCatalog
-          catalog={catalog}
-          mirrors={channelsConfig.mirrors}
-          initialRegion={initialRegion}
-          initialChannel={initialChannel}
-          initialTrack={initialTrack}
-        />
+        <>
+          <DownloadCatalog
+            catalog={catalog}
+            mirrors={channelsConfig.mirrors}
+            initialRegion={initialRegion}
+            initialChannel={initialChannel}
+            initialTrack={initialTrack}
+          />
+          <AgentPluginsSection id="plugins" plugins={plugins} />
+        </>
       )}
       <div className="mx-auto max-w-6xl px-4 pb-10 sm:px-6 lg:px-8">
         <DeviceSupportNotice />

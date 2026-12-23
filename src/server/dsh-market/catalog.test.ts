@@ -29,7 +29,7 @@ describe("official DSH plugin catalog helpers", () => {
     const resolved = resolveDefaultPlugins(sample);
     const market = resolved.find((item) => item.installName === "dshmarket");
     const nvidia = resolved.find(
-      (item) => item.installName === "@haitaopanhq/dsh-nvidia-cloud-provider",
+      (item) => item.installName === "@ai-workspace-lab/dsh-nvidia-cloud-provider",
     );
     const incompatible = resolved.find(
       (item) => item.installName === "@deepseek-ai/dsh-cua-bundle",
