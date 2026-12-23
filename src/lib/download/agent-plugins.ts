@@ -10,9 +10,41 @@ export type AgentPluginCategory =
 export type AgentPluginHost =
   | "DSH"
   | "XWorkmate"
-  | "Antigravity"
+  | "AGY"
   | "Codex"
+  | "GPT Actions"
+  | "Grok Build"
   | "QMD";
+
+export type AgentPluginHostGuide = {
+  host: "AGY" | "Codex" | "GPT Actions" | "Grok Build";
+  label: string;
+  labelZh: string;
+  url: string;
+};
+
+export const AGENT_PLUGIN_HOST_ORDER: AgentPluginHost[] = [
+  "AGY",
+  "Codex",
+  "GPT Actions",
+  "DSH",
+  "XWorkmate",
+  "Grok Build",
+  "QMD",
+];
+
+export const AGENT_PLUGIN_HOST_LABELS: Record<
+  AgentPluginHost,
+  { en: string; zh: string }
+> = {
+  AGY: { en: "AGY (Antigravity)", zh: "AGY (Antigravity)" },
+  Codex: { en: "Codex (OpenAI)", zh: "Codex (GPT)" },
+  "GPT Actions": { en: "GPT Actions", zh: "GPT Actions" },
+  DSH: { en: "DSH", zh: "DSH" },
+  XWorkmate: { en: "XWorkmate", zh: "XWorkmate" },
+  "Grok Build": { en: "Grok Build", zh: "Grok Build" },
+  QMD: { en: "QMD", zh: "QMD" },
+};
 
 export type InstallCommandMode = "dsh" | "npm" | "npx";
 
@@ -26,6 +58,7 @@ export type AgentPluginEntry = {
   description: string;
   descriptionZh: string;
   hosts: AgentPluginHost[];
+  hostGuides?: AgentPluginHostGuide[];
   fallbackVersion: string;
   npmUrl: string;
   githubUrl: string;
@@ -81,6 +114,63 @@ function shipyardRepoUrl(repo: string): string {
   return `https://github.com/shipyard-products/${repo}`;
 }
 
+const RELEASE_ORCH_HOST_GUIDES: AgentPluginHostGuide[] = [
+  {
+    host: "AGY",
+    label: "AGY Plugin",
+    labelZh: "AGY 原生插件",
+    url: "https://github.com/shipyard-products/dsh-release-orchestrator/blob/main/integrations/agy-plugin/README.md",
+  },
+  {
+    host: "Codex",
+    label: "Codex Skill",
+    labelZh: "Codex 接入",
+    url: "https://github.com/shipyard-products/dsh-release-orchestrator/tree/main/integrations/codex-skill",
+  },
+  {
+    host: "GPT Actions",
+    label: "GPT Actions OpenAPI",
+    labelZh: "GPT Actions OpenAPI",
+    url: "https://github.com/shipyard-products/dsh-release-orchestrator/blob/main/integrations/gpt-actions/openapi.yaml",
+  },
+  {
+    host: "Grok Build",
+    label: "Grok Build",
+    labelZh: "Grok Build 插件",
+    url: "https://github.com/shipyard-products/dsh-release-orchestrator/blob/main/integrations/grok-build/plugin.json",
+  },
+];
+
+const A2A_BRIDGE_HOST_GUIDES: AgentPluginHostGuide[] = [
+  {
+    host: "AGY",
+    label: "AGY Plugin",
+    labelZh: "AGY 原生插件",
+    url: "https://github.com/shipyard-products/dsh-a2a-bridge/blob/main/integrations/antigravity/plugin.json",
+  },
+  {
+    host: "Codex",
+    label: "Codex Plugin",
+    labelZh: "Codex 原生插件",
+    url: "https://github.com/shipyard-products/dsh-a2a-bridge/blob/main/integrations/codex/.codex-plugin/plugin.json",
+  },
+];
+
+const CHAT_IMPORT_HOST_GUIDES: AgentPluginHostGuide[] = [
+  {
+    host: "AGY",
+    label: "AGY Plugin",
+    labelZh: "AGY 原生插件",
+    url: "https://github.com/shipyard-products/dsh-chat-import/blob/main/integrations/antigravity/plugin.json",
+  },
+  {
+    host: "Codex",
+    label: "Codex Plugin",
+    labelZh: "Codex 原生插件",
+    url: "https://github.com/shipyard-products/dsh-chat-import/blob/main/integrations/codex/.codex-plugin/plugin.json",
+  },
+];
+
 export const FIRST_PARTY_AGENT_PLUGINS: AgentPluginEntry[] = [
   // Release & Ops (6)
   {
@@ -91,13 +181,16 @@ export const FIRST_PARTY_AGENT_PLUGINS: AgentPluginEntry[] = [
     label: "Release Orchestrator",
     labelZh: "多端发布编排插件",
     description:
-      "DSH host and client plugin for 5-platform (macOS, Windows, Linux, iOS, Android) release orchestration.",
+      "Multi-host 5-platform (macOS, Windows, Linux, iOS, Android) release orchestrator for DSH, AGY, Codex, GPT Actions, and Grok Build.",
     descriptionZh:
-      "面向 macOS、Windows、Linux、iOS 与 Android 五端发布的 DSH 宿主与客户端编排插件。",
-    hosts: ["DSH", "XWorkmate", "Antigravity", "Codex"],
+      "面向 macOS、Windows、Linux、iOS 与 Android 五端发布的多宿主编排插件，原生支持 DSH、AGY、Codex、GPT Actions 与 Grok Build。",
+    hosts: ["DSH", "XWorkmate", "AGY", "Codex", "GPT Actions", "Grok Build"],
+    hostGuides: RELEASE_ORCH_HOST_GUIDES,
     fallbackVersion: "0.1.0",
     npmUrl: npmPackageUrl("@ai-workspace-lab/dsh-release-orchestrator"),
     githubUrl: shipyardRepoUrl("dsh-release-orchestrator"),
+    note: "Native AGY sidecar + Codex skill + ChatGPT Actions OpenAPI",
+    noteZh: "含 AGY Release Ops 侧边栏插件 + Codex 接入 + ChatGPT Actions OpenAPI",
   },
   {
     id: "@ai-workspace-lab/release-orchestrator-core",
@@ -107,10 +200,11 @@ export const FIRST_PARTY_AGENT_PLUGINS: AgentPluginEntry[] = [
     label: "Release Orchestrator Core",
     labelZh: "发布编排核心引擎",
     description:
-      "Zero-host-dependency 5-platform release orchestration engine, state store, and credential contract helpers.",
+      "Zero-host-dependency 5-platform release orchestration engine, state store, and credential contract helpers backing AGY, Codex, GPT Actions, and DSH.",
     descriptionZh:
-      "零宿主依赖的五端发布编排核心引擎、状态存储与凭据契约库。",
-    hosts: ["DSH", "XWorkmate", "Codex"],
+      "零宿主依赖的五端发布编排核心引擎、状态存储与凭据契约库，支撑 AGY、Codex、GPT Actions 与 DSH。",
+    hosts: ["DSH", "XWorkmate", "AGY", "Codex", "GPT Actions"],
+    hostGuides: RELEASE_ORCH_HOST_GUIDES,
     fallbackVersion: "0.1.0",
     npmUrl: npmPackageUrl("@ai-workspace-lab/release-orchestrator-core"),
     githubUrl: shipyardRepoUrl("dsh-release-orchestrator"),
@@ -123,10 +217,11 @@ export const FIRST_PARTY_AGENT_PLUGINS: AgentPluginEntry[] = [
     label: "Release Orchestrator MCP",
     labelZh: "发布编排 MCP 网关",
     description:
-      "MCP stdio server and fail-closed HTTP/REST gateway for automated 5-platform release orchestration.",
+      "MCP stdio server and fail-closed HTTP/REST gateway for AGY, Codex, ChatGPT Custom GPT Actions, and DSH.",
     descriptionZh:
-      "用于五端自动化发布编排的 MCP stdio 服务与 Fail-Closed HTTP/REST 网关。",
-    hosts: ["DSH", "XWorkmate", "Antigravity", "Codex"],
+      "面向 AGY、Codex、ChatGPT Custom GPT Actions 与 DSH 的 MCP stdio 服务及 Fail-Closed HTTP/REST 网关。",
+    hosts: ["DSH", "XWorkmate", "AGY", "Codex", "GPT Actions", "Grok Build"],
+    hostGuides: RELEASE_ORCH_HOST_GUIDES,
     fallbackVersion: "0.1.0",
     npmUrl: npmPackageUrl("@ai-workspace-lab/release-orchestrator-mcp"),
     githubUrl: shipyardRepoUrl("dsh-release-orchestrator"),
@@ -139,9 +234,11 @@ export const FIRST_PARTY_AGENT_PLUGINS: AgentPluginEntry[] = [
     label: "Release Orchestrator CLI",
     labelZh: "发布编排 CLI",
     description:
-      "Command-line tool for 5-platform release execution, preflight checks, and AI host installation.",
-    descriptionZh: "五端发布执行、预检与 AI 宿主安装的命令行工具。",
-    hosts: ["DSH", "XWorkmate", "Antigravity", "Codex"],
+      "Command-line tool (`release-orch`) for 5-platform release execution, preflight checks, AGY plugin install (`install-agy`), and host setup.",
+    descriptionZh:
+      "五端发布编排 CLI（release-orch），支持预检、侧边栏 UI 及 AGY / Codex 宿主一键安装（install-agy / install-host）。",
+    hosts: ["DSH", "XWorkmate", "AGY", "Codex", "GPT Actions", "Grok Build"],
+    hostGuides: RELEASE_ORCH_HOST_GUIDES,
     fallbackVersion: "0.1.0",
     npmUrl: npmPackageUrl("@ai-workspace-lab/release-orchestrator-cli"),
     githubUrl: shipyardRepoUrl("dsh-release-orchestrator"),
@@ -157,10 +254,12 @@ export const FIRST_PARTY_AGENT_PLUGINS: AgentPluginEntry[] = [
       "Standalone multi-platform build, test, and release AgentTeams loop plugin for DSH and XWorkmate.",
     descriptionZh:
       "面向 DSH 与 XWorkmate 的独立多端构建、测试与发布 AgentTeams 闭环插件。",
-    hosts: ["DSH", "XWorkmate", "Antigravity"],
+    hosts: ["DSH", "XWorkmate"],
     fallbackVersion: "0.1.0",
     npmUrl: npmPackageUrl("@ai-workspace-lab/dsh-release-agent-loop"),
     githubUrl: shipyardRepoUrl("dsh-release-agent-loop"),
+    note: "Ships 3 SKILL.md workflows reusable in AGY / Codex (no native plugin.json)",
+    noteZh: "内置 3 份 SKILL.md，可被 AGY / Codex 复用（无原生 plugin.json）",
   },
   {
     id: "@ai-workspace-lab/dsh-sre-agent-loop",
@@ -188,12 +287,16 @@ export const FIRST_PARTY_AGENT_PLUGINS: AgentPluginEntry[] = [
     label: "A2A Bridge",
     labelZh: "A2A 智能体桥接",
     description:
-      "Agent-to-Agent bridge for delegating tasks and sharing structured handoffs across AI runtimes.",
-    descriptionZh: "跨 AI 运行时进行任务委派与结构化交接的 A2A 桥接插件。",
-    hosts: ["DSH", "XWorkmate", "Antigravity", "Codex", "QMD"],
+      "Native AGY, Codex, and DSH Agent-to-Agent bridge for delegating tasks and sharing structured handoffs across AI runtimes.",
+    descriptionZh:
+      "跨 DSH、AGY 与 Codex 的原生 A2A 桥接插件，支持 MCP / JSON-RPC 任务委派与结构化交接。",
+    hosts: ["DSH", "XWorkmate", "AGY", "Codex", "QMD"],
+    hostGuides: A2A_BRIDGE_HOST_GUIDES,
     fallbackVersion: "0.1.0",
     npmUrl: npmPackageUrl("@ai-workspace-lab/dsh-a2a-bridge"),
     githubUrl: shipyardRepoUrl("dsh-a2a-bridge"),
+    note: "Native AGY plugin + Codex plugin (.codex-plugin/plugin.json + .mcp.json)",
+    noteZh: "原生支持 AGY 插件 + Codex 插件（含 MCP 与 Rules）",
   },
   {
     id: "@ai-workspace-lab/dsh-chat-import",
@@ -203,13 +306,16 @@ export const FIRST_PARTY_AGENT_PLUGINS: AgentPluginEntry[] = [
     label: "Chat Import",
     labelZh: "多端会话导入导出",
     description:
-      "Import and export complete coding-agent conversation history across DSH, Codex, Antigravity, and QMD.",
+      "Native AGY, Codex, and DSH plugin to import and export complete coding-agent conversation history across 25+ agents.",
     descriptionZh:
-      "在 DSH、Codex、Antigravity 与 QMD 等编程助手之间导入/导出完整会话历史。",
-    hosts: ["DSH", "XWorkmate", "Antigravity", "Codex", "QMD"],
+      "原生支持 AGY、Codex 与 DSH 的会话迁移插件，在 25+ 编程助手之间导入/导出完整历史。",
+    hosts: ["DSH", "XWorkmate", "AGY", "Codex", "QMD"],
+    hostGuides: CHAT_IMPORT_HOST_GUIDES,
     fallbackVersion: "0.27.0",
     npmUrl: npmPackageUrl("@ai-workspace-lab/dsh-chat-import"),
     githubUrl: shipyardRepoUrl("dsh-chat-import"),
+    note: "Native AGY sidecar plugin + Codex plugin (.codex-plugin/plugin.json + .mcp.json)",
+    noteZh: "原生支持 AGY 侧边栏插件 + Codex 插件（已双端安装验证）",
   },
   {
     id: "@ai-workspace-lab/dsh-subagent-antigravity",
@@ -219,13 +325,15 @@ export const FIRST_PARTY_AGENT_PLUGINS: AgentPluginEntry[] = [
     label: "Subagent Antigravity",
     labelZh: "Antigravity 子代理",
     description:
-      "One-shot Google Antigravity subagent provider powered by the official Antigravity CLI (agy) headless mode.",
+      "DSH/XWorkmate subagent provider that invokes the official Antigravity CLI (agy) in headless mode.",
     descriptionZh:
-      "基于官方 Antigravity CLI（agy）headless 模式的一次性子代理接入插件。",
-    hosts: ["DSH", "XWorkmate", "Antigravity"],
+      "DSH/XWorkmate 子代理接入插件，用于在工作台内调用官方 Antigravity CLI（agy）headless 模式。",
+    hosts: ["DSH", "XWorkmate"],
     fallbackVersion: "0.1.0",
     npmUrl: npmPackageUrl("@ai-workspace-lab/dsh-subagent-antigravity"),
     githubUrl: shipyardRepoUrl("dsh-subagent-antigravity"),
+    note: "Calls agy CLI from DSH (not installed into AGY)",
+    noteZh: "在 DSH 内调用 agy CLI（非 AGY 宿主插件）",
   },
   {
     id: "@ai-workspace-lab/dsh-subagent-acp",
@@ -235,13 +343,15 @@ export const FIRST_PARTY_AGENT_PLUGINS: AgentPluginEntry[] = [
     label: "Subagent ACP",
     labelZh: "ACP 协议子代理",
     description:
-      "Standalone ACP (Agent Client Protocol) subagent provider for Gemini CLI, Codex, and compatible hosts.",
+      "DSH/XWorkmate ACP (Agent Client Protocol) subagent provider for calling Gemini CLI, Codex, and compatible agents.",
     descriptionZh:
-      "独立 ACP（Agent Client Protocol）子代理插件，支持 Gemini CLI、Codex 等兼容宿主。",
-    hosts: ["DSH", "XWorkmate", "Codex"],
+      "独立 ACP（Agent Client Protocol）子代理插件，用于在 DSH/XWorkmate 内调用 Gemini CLI、Codex 等外部代理。",
+    hosts: ["DSH", "XWorkmate"],
     fallbackVersion: "0.1.0",
     npmUrl: npmPackageUrl("@ai-workspace-lab/dsh-subagent-acp"),
     githubUrl: shipyardRepoUrl("dsh-subagent-acp"),
+    note: "Calls Codex / Gemini CLI via ACP from DSH (not installed into Codex)",
+    noteZh: "在 DSH 内经 ACP 调用 Codex / Gemini CLI（非 Codex 宿主插件）",
   },
 
   // Providers & Connectors (5)
@@ -352,7 +462,7 @@ export const FIRST_PARTY_AGENT_PLUGINS: AgentPluginEntry[] = [
       "Profile snapshot backup, plugin manifest import/export, state rollback, and multi-account cloud sync.",
     descriptionZh:
       "支持配置快照备份、插件清单导入导出、状态回滚与多账号云端同步。",
-    hosts: ["DSH", "XWorkmate", "QMD"],
+    hosts: ["DSH", "XWorkmate"],
     fallbackVersion: "0.1.0",
     npmUrl: npmPackageUrl(
       "@ai-workspace-lab/dsh-profile-backup-rollback-and-cloud-sync",
