@@ -179,7 +179,7 @@ The `agentRegistry` in `accounts.svc.plus` is not properly initialized, causing 
    gcloud logging read 'resource.type=cloud_run_revision AND resource.labels.service_name=accounts-svc-plus AND textPayload:"agent status"' \
      --limit=10 \
      --format="value(textPayload)" \
-     --project=xzerolab-480008
+     --project="${GCP_PROJECT_ID}"
    ```
    
    ✅ **Good** (agent authenticated):
@@ -236,7 +236,7 @@ The `agentRegistry` in `accounts.svc.plus` is not properly initialized, causing 
    gcloud logging read 'resource.type=cloud_run_revision AND resource.labels.service_name=accounts-svc-plus AND textPayload:"agent status updated"' \
      --limit=1 \
      --format="value(textPayload)" \
-     --project=xzerolab-480008
+     --project="${GCP_PROJECT_ID}"
    ```
    
    Should show:
@@ -547,14 +547,14 @@ psql -c "SELECT * FROM agents WHERE last_heartbeat > NOW() - INTERVAL '5 minutes
 ### Frontend (console.svc.plus)
 
 **Main Logic:**
-- [vless.ts](file:///Users/shenlan/workspaces/cloud-neutral-toolkit/console.svc.plus/src/modules/extensions/builtin/user-center/lib/vless.ts)
+- [vless.ts](../../src/modules/extensions/builtin/user-center/lib/vless.ts)
   - `VLESS_DEFAULTS` - Technical constants (fingerprint, tcpFlow)
   - `buildVlessUri()` - Renders URI from server template (**no fallbacks**)
   - `renderVlessUriFromScheme()` - Template variable substitution
   - `buildVlessConfig()` - Builds Xray config for download
 
 **UI Component:**
-- [VlessQrCard.tsx](file:///Users/shenlan/workspaces/cloud-neutral-toolkit/console.svc.plus/src/modules/extensions/builtin/user-center/components/VlessQrCard.tsx)
+- [VlessQrCard.tsx](../../src/modules/extensions/builtin/user-center/components/VlessQrCard.tsx)
   - Fetches nodes from `/api/agent/nodes` via `useSWR`
   - Manages TCP/XHTTP transport switching
   - Generates QR code via `toDataURL()`
@@ -613,7 +613,7 @@ If `uri_scheme_tcp` or `uri_scheme_xhttp` are missing from API response:
 
 3. **Rebuild and redeploy accounts.svc.plus:**
    ```bash
-   cd /Users/shenlan/workspaces/cloud-neutral-toolkit/accounts.svc.plus
+   cd <accounts-repo>
    go build -o accounts-svc-plus
    # Deploy to Cloud Run or your platform
    ```
@@ -936,7 +936,7 @@ If URI schemes are missing from API response:
 
 2. Rebuild accounts.svc.plus to embed schemes:
    ```bash
-   cd /Users/shenlan/workspaces/cloud-neutral-toolkit/accounts.svc.plus
+   cd <accounts-repo>
    go build -o accounts-svc-plus
    ```
 

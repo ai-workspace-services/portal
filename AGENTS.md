@@ -73,7 +73,7 @@ Git-backed content work:
 - Treat `skills/portal-frontend-content-boundary/SKILL.md` as the default
   reference before implementation.
 - Keep Portal responsible for UI, interaction, routing, and proxies only.
-- Use `haitaopanhq/knowledge` as the canonical source for website copy,
+- Use `shipyard-kit/knowledge` as the canonical source for website copy,
   product documentation, and technical blogs.
 - Keep deployment and runtime business configuration in
   `ai-workspace-infra/gitops`.
