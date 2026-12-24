@@ -388,11 +388,11 @@ export default function UserCenterAccountRoute() {
   }
 
   return (
-    <div className="xds" style={{ background: "transparent" }}>
-      <div className="xds-stack">
+    <div className="xds min-w-0 max-w-full" style={{ background: "transparent" }}>
+      <div className="xds-stack min-w-0">
         <header className="xds-page-head">
           <div className="xds-row-between">
-            <div>
+            <div className="min-w-0">
               <h1 className="xds-page-title">
                 {zh ? "开始使用" : "Get started"}
               </h1>
@@ -402,7 +402,7 @@ export default function UserCenterAccountRoute() {
                   : "Follow the steps below to finish account setup. Every status here reflects what your account's API returns."}
               </p>
             </div>
-            <div className="xds-row" style={{ gap: 8 }}>
+            <div className="xds-row flex-wrap" style={{ gap: 8 }}>
               <XdsButton size="sm" onClick={handleRefresh}>
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 {zh ? "刷新状态" : "Refresh"}
@@ -600,7 +600,7 @@ export default function UserCenterAccountRoute() {
                   </div>
                 }
                 actions={
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <BoundaryLink
                       href="/panel/cloud-hub"
                       className="xds-btn xds-btn-primary xds-btn-sm inline-flex items-center gap-1.5"
@@ -663,13 +663,7 @@ export default function UserCenterAccountRoute() {
         />
 
         {/* ── 实时流量 + 配额 ── */}
-        <section
-          className="xds-grid"
-          style={{
-            gridTemplateColumns: "minmax(0, 1.55fr) minmax(0, 1fr)",
-            alignItems: "start",
-          }}
-        >
+        <section className="xds-grid xds-usage-quota-grid">
           <UsageCard
             zh={zh}
             breakdown={breakdown}

@@ -2,7 +2,12 @@ import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { NodesTable, QuotaCard, VlessConnectionCard } from "./AccountPanels";
+import {
+  NodesTable,
+  OnboardingProgress,
+  QuotaCard,
+  VlessConnectionCard,
+} from "./AccountPanels";
 import type { RegionalPool } from "../../lib/regionalPools";
 import type { VlessNode } from "../../lib/vless";
 
@@ -503,5 +508,82 @@ describe("VlessConnectionCard JP05 advanced options", () => {
     rerender(card([node], "account-b"));
     await waitFor(() => expectQr(standardUri));
     expect(screen.getByRole("button", { name: "XHTTP + TLS" })).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+describe("OnboardingProgress meter tone", () => {
+  it.each([false, true])("uses success tone (never danger) when 3/3 steps are complete with mobile=%s", (mobile) => {
+    render(
+      <OnboardingProgress
+        zh
+        mobile={mobile}
+        onSetupMfa={vi.fn()}
+        state={{
+          emailVerified: true,
+          mfaEnabled: true,
+          mfaPending: false,
+          credentialsReady: true,
+          connectionVerified: true,
+        }}
+      />,
+    );
+
+    expect(screen.getByText("3 / 3")).toBeInTheDocument();
+    const bar = screen.getByRole("progressbar", { name: "账户设置进度" });
+    expect(bar).toHaveAttribute("aria-valuenow", "100");
+    expect(bar).toHaveClass("xds-is-success");
+    expect(bar).not.toHaveClass("xds-is-danger");
+    expect(bar).not.toHaveClass("xds-is-warning");
+  });
+
+  it("uses primary tone (not success, warning, or danger) while setup is in progress", () => {
+    render(
+      <OnboardingProgress
+        zh
+        onSetupMfa={vi.fn()}
+        state={{
+          emailVerified: true,
+          mfaEnabled: false,
+          mfaPending: false,
+          credentialsReady: false,
+          connectionVerified: false,
+        }}
+      />,
+    );
+
+    expect(screen.getByText("1 / 3")).toBeInTheDocument();
+    const bar = screen.getByRole("progressbar", { name: "账户设置进度" });
+    expect(bar).not.toHaveClass("xds-is-success");
+    expect(bar).not.toHaveClass("xds-is-danger");
+    expect(bar).not.toHaveClass("xds-is-warning");
+  });
+});
+
+describe("VlessConnectionCard mobile touch targets", () => {
+  it("renders a full-width >=44px primary action button on mobile", async () => {
+    render(
+      <VlessConnectionCard
+        mobile
+        proxyUuid="11111111-1111-4111-8111-111111111111"
+        nodes={[
+          {
+            name: "US-XHTTP",
+            address: "us.entry.example",
+            region: "us-ca",
+            pool_count: 1,
+            open_to_users: true,
+            port: 443,
+            transport: "xhttp",
+            uri_scheme_xhttp:
+              "vless://${UUID}@${DOMAIN}:443?type=xhttp&sni=${SNI}#${TAG}",
+          },
+        ]}
+        zh
+      />,
+    );
+
+    const copyButton = screen.getByRole("button", { name: "复制订阅链接" });
+    expect(copyButton).toHaveClass("min-h-12", "w-full");
+    expect(copyButton).not.toHaveClass("xds-btn-sm");
   });
 });

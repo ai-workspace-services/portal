@@ -35,6 +35,85 @@ function formatDate(value: string | null | undefined, zh: boolean) {
   return new Date(value).toLocaleDateString(zh ? "zh-CN" : "en");
 }
 
+function resolvePlanBadge(
+  usageSummary: AccountUsageSummary | undefined,
+  zh: boolean,
+): { tone: "neutral" | "success" | "warning" | "danger"; label: string } {
+  const currentPlan = usageSummary?.currentPlan;
+  const isUnassignedDefault =
+    usageSummary?.planAssignmentStatus === "unassigned" ||
+    currentPlan?.assigned === false ||
+    currentPlan?.source === "local_catalog_default";
+
+  if (!currentPlan || isUnassignedDefault) {
+    return {
+      tone: "neutral",
+      label: zh ? "无有效订阅" : "No active subscription",
+    };
+  }
+
+  const periodEndTs =
+    typeof usageSummary?.periodEnd === "string"
+      ? Date.parse(usageSummary.periodEnd)
+      : Number.NaN;
+  const periodExpired =
+    Number.isFinite(periodEndTs) && periodEndTs <= Date.now();
+  const isPaused =
+    usageSummary?.networkAccessState === "paused" ||
+    usageSummary?.networkAccessState === "blocked" ||
+    usageSummary?.quotaExhausted === true;
+
+  if (usageSummary?.networkAccessReason === "trial_exhausted") {
+    return {
+      tone: "danger",
+      label: zh ? "体验已用尽" : "Trial exhausted",
+    };
+  }
+  if (usageSummary?.quotaExhausted === true) {
+    return {
+      tone: "danger",
+      label: zh ? "配额已用尽" : "Quota exhausted",
+    };
+  }
+  if (periodExpired) {
+    return {
+      tone: "neutral",
+      label: zh ? "已到期" : "Expired",
+    };
+  }
+  if (isPaused) {
+    return {
+      tone: "warning",
+      label: zh ? "已暂停" : "Paused",
+    };
+  }
+
+  const planIdentity = `${currentPlan.planId ?? ""} ${currentPlan.packageName ?? ""} ${currentPlan.displayName ?? ""}`;
+  const isWhitelist =
+    usageSummary?.isWhitelistFree === true ||
+    /whitelist|白名单/i.test(planIdentity);
+  const isTrial =
+    usageSummary?.isOneTimeTrial === true ||
+    /trial|free|体验/i.test(planIdentity);
+
+  if (isWhitelist) {
+    return {
+      tone: "success",
+      label: zh ? "免费体验有效" : "Free trial active",
+    };
+  }
+  if (isTrial) {
+    return {
+      tone: "success",
+      label: zh ? "体验中" : "Trial active",
+    };
+  }
+  return {
+    tone: "success",
+    label: zh ? "方案有效" : "Plan active",
+  };
+}
+
 export default function PanelSubscriptionCard({
   records,
   usageSummary,
@@ -61,6 +140,7 @@ export default function PanelSubscriptionCard({
       ? primary.meta.expiresAt
       : null) ?? usageSummary?.periodEnd;
   const canceling = primary?.status.toLowerCase() === "canceling";
+  const fallbackBadge = primary ? null : resolvePlanBadge(usageSummary, zh);
 
   return (
     <XdsCard data-testid="panel-subscription-card">
@@ -90,9 +170,9 @@ export default function PanelSubscriptionCard({
                   ? "订阅有效"
                   : "Active"}
             </XdsBadge>
-          ) : (
-            <XdsBadge tone="neutral">{zh ? "无有效订阅" : "No active subscription"}</XdsBadge>
-          )}
+          ) : fallbackBadge ? (
+            <XdsBadge tone={fallbackBadge.tone}>{fallbackBadge.label}</XdsBadge>
+          ) : null}
           {storeProvider ? (
             <XdsBadge tone="neutral">
               {storeProviderShortLabel(storeProvider)}

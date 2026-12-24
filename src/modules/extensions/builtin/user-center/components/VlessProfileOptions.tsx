@@ -68,8 +68,8 @@ export function VlessProfileOptions({
   ];
 
   return (
-    <details className="rounded-md border border-[color:var(--color-surface-border)] px-3 py-2 text-xs">
-      <summary className="cursor-pointer font-medium text-[var(--color-text)]">
+    <details className="min-w-0 max-w-full rounded-md border border-[color:var(--color-surface-border)] px-3 py-2 text-xs">
+      <summary className="flex min-h-11 cursor-pointer items-center font-medium text-[var(--color-text)] sm:min-h-0">
         {zh ? "高级选型" : "Advanced options"} ·{" "}
         {selected ? advancedVlessLabels[selected.kind] : STANDARD_PROFILE_LABEL}
       </summary>
@@ -85,7 +85,7 @@ export function VlessProfileOptions({
             type="button"
             aria-pressed={kind === selected?.kind}
             onClick={() => select(kind)}
-            className="rounded-md px-3 py-1 font-medium text-[var(--color-text)] hover:bg-[var(--color-surface-border)] aria-pressed:bg-[var(--color-primary-muted)] aria-pressed:text-[var(--color-primary)]"
+            className="min-h-11 rounded-md px-3 py-1 font-medium text-[var(--color-text)] hover:bg-[var(--color-surface-border)] aria-pressed:bg-[var(--color-primary-muted)] aria-pressed:text-[var(--color-primary)] sm:min-h-0"
           >
             {label}
           </button>
