@@ -640,8 +640,10 @@ export function buildPublicMarkdownDocument(
         "",
         "## Key Information",
         "",
+        `- Effective Date: October 1, 2026 | Last Updated: December 24, 2026.`,
         `- Refer to the full web page at ${canonicalUrl} for the complete terms of service.`,
         `- Open-source components are governed by the license declared in their respective public repositories.`,
+        `- Free trial / non-subscribed accounts (including newly registered accounts, existing online non-subscribed free accounts, and Apple IAP Sandbox trials) receive a one-time, non-renewable, non-resettable trial limit of 3 days OR 5.00 GB (5,000,000,000 bytes), whichever occurs first. Once either limit is reached, remaining trial traffic is cleared to zero and hosted node/proxy configuration is paused; activating a paid subscription restores hosted traffic quota and node configuration. Self-hosted configurations imported by users in the client are unaffected.`,
         `- For legal or support questions, contact ${COMPANY_SUPPORT_EMAIL}.`,
       ];
       break;
