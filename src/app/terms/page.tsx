@@ -21,7 +21,7 @@ export default function TermsPage() {
                             {isChinese ? "服务条款 (Terms of Service)" : "Terms of Service"}
                         </h1>
                         <p className="text-text-muted">
-                            {isChinese ? "生效日期：2026年10月1日 | 最后更新：2026年10月1日" : "Effective Date: October 1, 2026 | Last Updated: October 1, 2026"}
+                            {isChinese ? "生效日期：2026年10月1日 | 最后更新：2026年12月24日" : "Effective Date: October 1, 2026 | Last Updated: December 24, 2026"}
                         </p>
                     </div>
 
@@ -59,6 +59,7 @@ export default function TermsPage() {
                                         <li><strong>费用：</strong> 使用特定的高级功能或平台服务可能需要按订阅制付费。</li>
                                         <li><strong>支付：</strong> 订阅通常会在计费周期结束时自动续订，除非您在续订日期前取消。</li>
                                         <li><strong>退款：</strong> 除非法律强制要求，否则已支付的费用通常不可退还。</li>
+                                        <li><strong>免费试用与额度限制：</strong> 未订阅的免费试用账户（包括新注册账户、存量在线未订阅免费账户及 Apple 应用内购买沙盒（IAP Sandbox）试用）享有一次性试用额度，上限为 <strong>3 天或 5.00 GB（5,000,000,000 字节）</strong>，以先到者为准，不可续期且不可重置。任一条件触发后，剩余试用流量清零，托管节点与代理配置暂停；开通订阅后恢复托管流量额度与节点配置。用户在客户端自行导入的自托管配置不受影响。</li>
                                         <li><strong>应用商店购买：</strong> 通过 Apple App Store、Google Play 或其他应用商店订阅时，请在原购买商店的账号设置中管理续订或取消，并通过该商店提供的渠道申请退款。退款资格与处理流程以购买渠道的规则及适用法律为准。</li>
                                         <li><strong>官网订阅：</strong> 通过官网使用 Stripe 付款时，结账页会显示价格、计费周期及续订方式。自动续订的订阅须在下一次扣款前取消，可通过官网账号提供的账单管理入口操作。如无法访问该入口或需要申请退款，请联系我们并提供订单或收据编号。Stripe 处理付款，退款适用购买时披露的条款及适用法律。</li>
                                     </ul>
@@ -130,6 +131,7 @@ export default function TermsPage() {
                                         <li><strong>Fees:</strong> Access to certain premium features or platform services requires payment on a subscription basis.</li>
                                         <li><strong>Payment:</strong> Subscriptions typically renew automatically at the end of the billing cycle unless you cancel before the renewal date.</li>
                                         <li><strong>Refunds:</strong> Except as required by law, paid fees are generally non-refundable.</li>
+                                        <li><strong>Free Trial &amp; Limits:</strong> Non-subscribed / free trial accounts (including newly registered accounts, existing online non-subscribed free accounts, and Apple IAP Sandbox trials) receive a one-time trial limit of <strong>3 days OR 5.00 GB (5,000,000,000 bytes)</strong>, whichever occurs first (non-renewable and non-resettable). Once either limit is reached, remaining trial traffic is cleared to zero and hosted node/proxy configuration is paused. Activating a paid subscription restores hosted traffic quota and node configuration. Self-hosted configurations imported by users in the client are unaffected.</li>
                                         <li><strong>App store purchases:</strong> For subscriptions purchased through Apple App Store, Google Play, or another app store, manage renewal or cancellation in the account settings of the store where you purchased the subscription. Request refunds through that store’s refund channel. Eligibility and processing are subject to that channel’s rules and applicable law.</li>
                                         <li><strong>Website subscriptions:</strong> When you pay through Stripe on our website, checkout shows the price, billing interval, and renewal terms. To stop an automatically renewing subscription, cancel it before the next charge through the billing management option in your website account. If you cannot access that option or want to request a refund, contact us with your order or receipt number. Stripe processes payments. Refunds are subject to the terms disclosed at purchase and applicable law.</li>
                                     </ul>
