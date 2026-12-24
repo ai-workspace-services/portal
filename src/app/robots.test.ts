@@ -104,6 +104,7 @@ describe("dynamic robots.txt policy and route", () => {
     expect(result.sitemap).toEqual([
       "https://xworktech.com/sitemap.xml",
       "https://xworktech.com/docs/sitemap.xml",
+      "https://xworktech.com/blogs/sitemap.xml",
     ]);
   });
 
@@ -184,6 +185,7 @@ describe("dynamic robots.txt policy and route", () => {
         "/internal/",
         "/login",
         "/register",
+        "/referrals/",
         "/_next/data/",
       ]);
     }
@@ -237,6 +239,7 @@ describe("dynamic robots.txt policy and route", () => {
           "/internal/",
           "/login",
           "/register",
+          "/referrals/",
           "/_next/data/",
         ]);
       }
@@ -259,7 +262,7 @@ describe("dynamic robots.txt policy and route", () => {
         disallow: "/",
       },
     ]);
-    expect(result.sitemap).toBe("https://console.svc.plus/blogs/sitemap.xml");
+    expect(result.sitemap).toBeUndefined();
   });
 
   it.each(["account.svc.plus", "console-preview.svc.plus"])(
@@ -279,6 +282,7 @@ describe("dynamic robots.txt policy and route", () => {
         expectedSitemaps: [
           "Sitemap: https://xworktech.com/sitemap.xml",
           "Sitemap: https://xworktech.com/docs/sitemap.xml",
+          "Sitemap: https://xworktech.com/blogs/sitemap.xml",
         ],
       },
       {
@@ -307,9 +311,7 @@ describe("dynamic robots.txt policy and route", () => {
       },
       {
         host: "console.svc.plus",
-        expectedSitemaps: [
-          "Sitemap: https://console.svc.plus/blogs/sitemap.xml",
-        ],
+        expectedSitemaps: [],
       },
     ])(
       "serves RFC 9309 robots.txt with Content-Signal on core domain $host",
@@ -373,9 +375,7 @@ describe("dynamic robots.txt policy and route", () => {
       );
       const consoleText = await consoleResponse.text();
       expect(consoleText).toContain(`Content-Signal: ${ROBOTS_CONTENT_SIGNAL}`);
-      expect(consoleText).toContain(
-        "Sitemap: https://console.svc.plus/blogs/sitemap.xml",
-      );
+      expect(consoleText).not.toContain("Sitemap:");
 
       const internalResponse = await robotsRoute.GET(
         new Request("https://account.svc.plus/robots.txt", {
