@@ -194,27 +194,38 @@ export function XdsBadge({
 /* ------------------------------------------------------------------- Meter */
 
 /**
- * 配额 / 用量进度条。≥75% 转 warning，≥90% 转 danger —— 颜色由数值决定，
- * 调用方不需要自己判断。
+ * 配额 / 用量进度条。默认按用量语义（≥75% 转 warning，≥90% 转 danger）；
+ * 完成度 / 引导类进度条应显式传入 `tone="primary"` 或 `tone="success"`，
+ * 避免 100% 完成时显示为错误红色。
  */
 export function XdsMeter({
   percent,
   label,
+  tone = "quota",
   className,
 }: {
   percent: number | null | undefined;
   label?: string;
+  tone?: "quota" | "primary" | "success";
   className?: string;
 }) {
   const value =
     typeof percent === "number" && Number.isFinite(percent)
       ? Math.min(100, Math.max(0, percent))
       : 0;
-  const tone =
-    value >= 90 ? "xds-is-danger" : value >= 75 ? "xds-is-warning" : "";
+  const toneClass =
+    tone === "success"
+      ? "xds-is-success"
+      : tone === "primary"
+        ? ""
+        : value >= 90
+          ? "xds-is-danger"
+          : value >= 75
+            ? "xds-is-warning"
+            : "";
   return (
     <div
-      className={cx("xds-meter", tone, className)}
+      className={cx("xds-meter", toneClass, className)}
       role="progressbar"
       aria-valuenow={Math.round(value)}
       aria-valuemin={0}

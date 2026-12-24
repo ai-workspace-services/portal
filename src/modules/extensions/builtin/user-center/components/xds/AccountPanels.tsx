@@ -140,6 +140,7 @@ export function OnboardingProgress({
   const doneCount = [step1Done, step2Done, step3Done].filter(Boolean).length;
   // 第一个未完成的步骤就是「当前待办」
   const activeIndex = [step1Done, step2Done, step3Done].findIndex((d) => !d);
+  const progressTone = doneCount === 3 ? "success" : "primary";
 
   const steps = [
     {
@@ -201,6 +202,7 @@ export function OnboardingProgress({
           <span>{doneCount} / 3</span>
           <XdsMeter
             percent={(doneCount / 3) * 100}
+            tone={progressTone}
             label={zh ? "账户设置进度" : "Setup progress"}
             className="flex-1"
           />
@@ -232,7 +234,7 @@ export function OnboardingProgress({
                 <p className="xds-t-caption">{step.desc}</p>
               )}
               {index === 0 ? (
-                <XdsButton onClick={onSetupMfa}>
+                <XdsButton className="min-h-11 w-full" onClick={onSetupMfa}>
                   {zh ? "管理 MFA" : "Manage MFA"}
                 </XdsButton>
               ) : null}
@@ -256,7 +258,7 @@ export function OnboardingProgress({
                         ? "等待客户端连接用量"
                         : "Waiting for client usage"}
                   </p>
-                  <XdsButton onClick={onRefresh}>
+                  <XdsButton className="min-h-11 w-full" onClick={onRefresh}>
                     {zh ? "刷新状态" : "Refresh"}
                   </XdsButton>
                 </>
@@ -264,7 +266,7 @@ export function OnboardingProgress({
             </div>
           </details>
         ))}
-        <BoundaryLink className="xds-btn xds-btn-ghost" href="/docs">
+        <BoundaryLink className="xds-btn xds-btn-ghost min-h-11 w-full" href="/docs">
           {zh ? "安装与使用帮助" : "Setup help"}
         </BoundaryLink>
       </section>
@@ -291,6 +293,7 @@ export function OnboardingProgress({
           </span>
           <XdsMeter
             percent={(doneCount / 3) * 100}
+            tone={progressTone}
             label={zh ? "账户设置进度" : "Setup progress"}
             className="xds-prog-track"
           />
@@ -640,7 +643,9 @@ export function VlessConnectionCard({
           <code>{node.address}</code>
         </div>
       ) : null}
-      <VlessProfileOptions {...profiles} zh={zh} />
+      <div className="xds-vless-profile-span">
+        <VlessProfileOptions {...profiles} zh={zh} />
+      </div>
       {!mobile ? qrContent : null}
 
       <div style={{ minWidth: 0 }}>
@@ -667,7 +672,11 @@ export function VlessConnectionCard({
           </p>
         ) : null}
         {mobile && !uri ? (
-          <XdsButton variant="primary" onClick={onRefresh}>
+          <XdsButton
+            variant="primary"
+            className="min-h-12 w-full"
+            onClick={onRefresh}
+          >
             {zh ? "刷新状态" : "Refresh"}
           </XdsButton>
         ) : (
@@ -677,7 +686,8 @@ export function VlessConnectionCard({
           >
             <XdsButton
               variant="primary"
-              size="sm"
+              size={mobile ? "md" : "sm"}
+              className={mobile ? "min-h-12 w-full" : undefined}
               onClick={handleCopy}
               disabled={!uri}
             >
