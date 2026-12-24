@@ -3,7 +3,6 @@ import type { MetadataRoute } from "next";
 import {
   ANTHROPIC_BLOCKED_AGENTS,
   BRAND_ORIGIN,
-  CONSOLE_HOST,
   OPEN_PLATFORM_ORIGIN,
   RESTRICTED_CONTENT_AGENTS,
   SVC_PLUS_ORIGIN,
@@ -111,6 +110,7 @@ const XCONNECT_DISALLOW_PATHS = [
   "/internal/",
   "/login",
   "/register",
+  "/referrals/",
   "/_next/data/",
 ];
 
@@ -147,6 +147,7 @@ export function buildRobotsConfig(
         sitemap: [
           `${BRAND_ORIGIN}/sitemap.xml`,
           `${BRAND_ORIGIN}/docs/sitemap.xml`,
+          `${BRAND_ORIGIN}/blogs/sitemap.xml`,
         ],
       };
     }
@@ -228,7 +229,6 @@ export function buildRobotsConfig(
           },
           { userAgent: "*", allow: CONSOLE_CONTENT_PATHS, disallow: "/" },
         ],
-        sitemap: `https://${CONSOLE_HOST}/blogs/sitemap.xml`,
       };
 
     case "internal":
