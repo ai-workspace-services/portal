@@ -391,14 +391,14 @@ export default function UserCenterAccountRoute() {
 
   return (
     <div className="xds min-w-0 max-w-full" style={{ background: "transparent" }}>
-      <div className="xds-stack min-w-0">
-        <header className="xds-page-head">
+      <div className="xds-stack min-w-0" style={{ gap: 12 }}>
+        <header className="xds-page-head" style={{ marginBottom: 0, paddingBottom: 0 }}>
           <div className="xds-row-between">
             <div className="min-w-0">
               <h1 className="xds-page-title">
                 {zh ? "开始使用" : "Get started"}
               </h1>
-              <p className="xds-page-sub">
+              <p className="xds-page-sub" style={{ marginTop: 2 }}>
                 {zh
                   ? "按下面的步骤完成账户设置，即可安全使用 XConnect 服务。所有状态均以当前账号 API 返回为准。"
                   : "Follow the steps below to finish account setup. Every status here reflects what your account's API returns."}
@@ -422,10 +422,10 @@ export default function UserCenterAccountRoute() {
 
         {canAccessOperations ? (
           <section
-            className="rounded-[var(--radius-xl)] border border-[color:var(--color-primary-border)] bg-[linear-gradient(135deg,var(--color-primary-muted),var(--color-surface))] p-4 shadow-[var(--shadow-sm)] sm:p-5"
+            className="rounded-[var(--radius-xl)] border border-[color:var(--color-primary-border)] bg-[linear-gradient(135deg,var(--color-primary-muted),var(--color-surface))] p-3.5 shadow-[var(--shadow-sm)] sm:px-4 sm:py-3.5"
             aria-labelledby="platform-operations-entry-title"
           >
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex items-start gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary)] text-[var(--color-primary-foreground)] dark:bg-[var(--color-action)]">
                   <Activity className="h-5 w-5" aria-hidden="true" />
