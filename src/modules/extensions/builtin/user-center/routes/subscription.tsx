@@ -17,7 +17,7 @@
  */
 
 import { networkAccessLabel } from "../lib/accountSyncPresentation";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useXConnectMobile } from "@/lib/use-xconnect-mobile";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import billingPolicy from "@/data/content/billing-policy.json";
@@ -138,6 +138,7 @@ export default function UserCenterSubscriptionRoute() {
   const { language } = useLanguage();
   const zh = language !== "en";
   const mobile = useXConnectMobile();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const copy = translations[language].userCenter.account.subscription;
 
@@ -167,12 +168,54 @@ export default function UserCenterSubscriptionRoute() {
     () => data?.subscriptions ?? [],
     [data?.subscriptions],
   );
-  const [selectedTab, setActiveTab] = useState<
-    "overview" | "usage" | "records"
+  type SubscriptionSection =
+    | "overview"
+    | "plans"
+    | "usage"
+    | "records"
+    | "manage";
+  const urlSection = useMemo<SubscriptionSection>(() => {
+    const raw = searchParams.get("section");
+    if (
+      raw === "overview" ||
+      raw === "plans" ||
+      raw === "usage" ||
+      raw === "records" ||
+      raw === "manage"
+    ) {
+      return raw;
+    }
+    if (mobile && searchParams.get("view") === "records") {
+      return "records";
+    }
+    return "overview";
+  }, [mobile, searchParams]);
+  const [selectedTab, setSelectedTab] = useState<
+    SubscriptionSection | undefined
   >();
-  const activeTab =
-    selectedTab ??
-    (mobile && searchParams.get("view") === "records" ? "records" : "overview");
+  useEffect(() => {
+    setSelectedTab(undefined);
+  }, [urlSection]);
+  const activeTab: SubscriptionSection = selectedTab ?? urlSection;
+  const setActiveTab = useCallback(
+    (next: SubscriptionSection) => {
+      setSelectedTab(next);
+      const params = new URLSearchParams(searchParams.toString());
+      if (next === "overview") {
+        params.delete("section");
+      } else {
+        params.set("section", next);
+      }
+      const query = params.toString();
+      router.replace(query ? `/panel/subscription?${query}` : "/panel/subscription", {
+        scroll: false,
+      });
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("xconnect:subscription-section-change"));
+      }
+    },
+    [router, searchParams],
+  );
   const [submitting, setSubmitting] = useState<string | null>(null);
   const [resumingId, setResumingId] = useState<string | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
@@ -398,7 +441,7 @@ export default function UserCenterSubscriptionRoute() {
         setResumingId(null);
       }
     },
-    [revalidateSubscriptionViews, triggerSubscriptionCacheRefresh, zh],
+    [revalidateSubscriptionViews, setActiveTab, triggerSubscriptionCacheRefresh, zh],
   );
 
   const handleOpenPortal = useCallback(async () => {
@@ -605,7 +648,7 @@ export default function UserCenterSubscriptionRoute() {
             </div>
           </section>
         )}
-        {!mobile ? <NetworkTeamsPanel /> : null}
+        {!mobile && activeTab === "plans" ? <NetworkTeamsPanel /> : null}
 
         <PaymentMfaNotice />
 
@@ -621,7 +664,7 @@ export default function UserCenterSubscriptionRoute() {
           </XdsAlert>
         ) : null}
 
-        {!mobile && (usageSummary || data) ? (
+        {!mobile && activeTab === "overview" && (usageSummary || data) ? (
           <SubscriptionStatusCard
             records={records}
             usageSummary={usageSummary}
@@ -633,27 +676,37 @@ export default function UserCenterSubscriptionRoute() {
         ) : null}
 
         {/* ── Tabs ── */}
-        <div className={mobile ? "xds-tabs flex-wrap" : "xds-tabs"}>
-          {(
-            [
-              {
-                key: "overview",
-                label: mobile
-                  ? zh
-                    ? "套餐"
-                    : "Plans"
-                  : zh
-                    ? "概览"
-                    : "Overview",
-              },
-              { key: "usage", label: zh ? "用量明细" : "Usage detail" },
-              { key: "records", label: zh ? "订阅记录" : "Records" },
-            ] as const
+        <div
+          className={
+            mobile
+              ? "xds-tabs flex-wrap"
+              : "xds-tabs flex-nowrap overflow-x-auto"
+          }
+        >
+          {(mobile
+            ? ([
+                {
+                  key: "overview",
+                  label: zh ? "套餐" : "Plans",
+                },
+                { key: "usage", label: zh ? "用量明细" : "Usage detail" },
+                { key: "records", label: zh ? "订阅记录" : "Records" },
+              ] as const)
+            : ([
+                { key: "overview", label: zh ? "我的订阅" : "My subscription" },
+                { key: "plans", label: zh ? "选择套餐" : "Choose a plan" },
+                { key: "usage", label: zh ? "用量明细" : "Usage detail" },
+                { key: "records", label: zh ? "订阅记录" : "Records" },
+                {
+                  key: "manage",
+                  label: zh ? "退款与取消" : "Refunds & cancel",
+                },
+              ] as const)
           ).map((tab) => (
             <button
               key={tab.key}
               type="button"
-              className={`xds-tab${activeTab === tab.key ? " xds-is-active" : ""}`}
+              className={`xds-tab shrink-0 whitespace-nowrap${activeTab === tab.key ? " xds-is-active" : ""}`}
               aria-pressed={activeTab === tab.key}
               onClick={() => setActiveTab(tab.key)}
             >
@@ -769,9 +822,12 @@ export default function UserCenterSubscriptionRoute() {
                 meta={`${usageSummary?.networkAccessReason === "quota_exhausted" || usageSummary?.networkAccessReason === "trial_exhausted" || usageSummary?.networkAccessReason === "subscription_required" ? (zh ? "订阅激活后可恢复访问 · " : "Subscribe to restore access · ") : ""}${zh ? "统计延迟" : "Sync delay"} ${sync.delayLabel} · ${zh ? "策略组" : "groups"} ${sync.groupsLabel}`}
               />
             </section>
+          </>
+        ) : null}
 
-            {/* ── 套餐选择 ── */}
-            <PlanCard id={mobile ? "renewal" : undefined}>
+        {/* ── 套餐选择（桌面端独立 section=plans，移动端随 overview 展示） ── */}
+        {(mobile ? activeTab === "overview" : activeTab === "plans") ? (
+          <PlanCard id={mobile ? "renewal" : undefined}>
               {!mobile ? (
                 <XdsCardHead
                   title={zh ? "选择套餐" : "Choose a plan"}
@@ -825,7 +881,6 @@ export default function UserCenterSubscriptionRoute() {
                 </XdsAlert>
               </PlanBody>
             </PlanCard>
-          </>
         ) : null}
 
         {/* ── 用量明细：计费分录 ── */}
@@ -1119,7 +1174,8 @@ export default function UserCenterSubscriptionRoute() {
           </XdsCard>
         ) : null}
 
-        {/* ── 退款与取消：破坏性操作必须解释后果 ── */}
+        {/* ── 退款与取消：破坏性操作必须解释后果（桌面端独立 section=manage） ── */}
+        {mobile || activeTab === "manage" ? (
         <RefundSection
           className={
             mobile
@@ -1259,7 +1315,7 @@ export default function UserCenterSubscriptionRoute() {
                     ) : (
                       <XdsButton
                         variant="secondary"
-                        onClick={() => setActiveTab("overview")}
+                        onClick={() => setActiveTab(mobile ? "overview" : "plans")}
                         style={{ flex: "none" }}
                       >
                         {zh ? "重新开启订阅" : "Start a subscription"}
@@ -1271,6 +1327,7 @@ export default function UserCenterSubscriptionRoute() {
             </XdsCardBody>
           </XdsCard>
         </RefundSection>
+        ) : null}
       </div>
     </div>
   );
