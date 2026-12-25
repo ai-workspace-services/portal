@@ -247,12 +247,12 @@ jobs:
           const forbiddenDomains = domains.filter((domain) =>
             ['console.svc.plus', 'accounts.svc.plus'].includes(String(domain).toLowerCase()),
           );
-          if (!body?.success || project?.name !== projectName || project?.production_branch !== 'main' || forbiddenDomains.length > 0) {
+          if (!body?.success || project?.name !== projectName || project?.production_branch !== 'prod' || forbiddenDomains.length > 0) {
             throw new Error(
               `Cloudflare Pages project ${projectName} violates production branch or VPS-owned domain boundary`,
             );
           }
-          console.log(`Verified Cloudflare Pages project ${projectName} (production_branch=main).`);
+          console.log(`Verified Cloudflare Pages project ${projectName} (production_branch=prod).`);
           NODE
 
       - name: Deploy static-dashboard to Cloudflare Pages
@@ -264,7 +264,7 @@ jobs:
           set -euo pipefail
           yarn exec wrangler pages deploy static-dashboard/out \
             --project-name "$PAGES_PROJECT" \
-            --branch main \
+            --branch prod \
             --commit-hash "$COMMIT_SHA" \
             --commit-message "Portal static-dashboard Pages (${COMMIT_SHA:0:8})"
 
