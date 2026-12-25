@@ -58,22 +58,22 @@ export default function AccountUsagePolicyNotice({
       className="border border-slate-200/80 dark:border-slate-800"
       aria-labelledby="account-usage-policy-notice-title"
     >
-      <XdsCardBody className="space-y-2.5 p-4 sm:p-5">
-        <div className="flex items-center gap-2">
+      <XdsCardBody className="space-y-2 px-3.5 py-3 sm:px-4 sm:py-3">
+        <div className="flex items-center gap-1.5">
           <ShieldCheck
-            className="h-4 w-4 shrink-0 text-[var(--color-primary)]"
+            className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]"
             aria-hidden="true"
           />
           <h2
             id="account-usage-policy-notice-title"
-            className="text-sm font-semibold text-[var(--color-heading)]"
+            className="text-xs font-semibold text-[var(--color-heading)]"
           >
             {title}
           </h2>
         </div>
-        <ul className="list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-[var(--color-text-muted)] sm:text-sm">
+        <ul className="grid grid-cols-1 gap-x-6 gap-y-1 text-xs leading-5 text-[var(--color-text-muted)] md:grid-cols-2">
           {items.map((item) => (
-            <li key={item.label}>
+            <li key={item.label} className="min-w-0">
               <span className="font-medium text-[var(--color-heading)]">
                 {item.label}
               </span>
