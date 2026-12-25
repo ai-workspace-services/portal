@@ -1,18 +1,25 @@
 import { cloudHubCopy } from "@/lib/cloud-hub-copy";
 import {
+  ArrowLeftRight,
+  Bug,
   ChartNoAxesCombined,
   Cpu,
   CreditCard,
   ExternalLink,
+  FileClock,
   Globe,
   Home,
   LayoutDashboard,
+  Package,
   Palette,
   PlugZap,
   Server,
   Settings,
+  Settings2,
   Shield,
+  ShieldCheck,
   User,
+  UserCircle2,
   UsersRound,
 } from "lucide-react";
 
@@ -78,7 +85,7 @@ export const userCenterExtension: DashboardExtension = {
       description: "按资源等级查看和管理边缘代理 Agent 分组与区域入口",
       icon: Server,
       loader: () => import("./routes/agent"),
-      guard: { requireLogin: true, roles: ["admin"] },
+      guard: { requireLogin: true, roles: ["admin", "operator"] },
       redirect: { unauthenticated: "/login", forbidden: "/panel" },
       sidebar: { section: "admin", order: 9 },
       featureFlag: {
@@ -240,7 +247,7 @@ export const userCenterExtension: DashboardExtension = {
       path: "/panel/ops/accounts",
       label: "账号处置台",
       description: "检索账号并执行运营处置",
-      icon: LayoutDashboard,
+      icon: UserCircle2,
       loader: () => import("./routes/ops"),
       match: "startsWith",
       guard: {
@@ -248,38 +255,55 @@ export const userCenterExtension: DashboardExtension = {
         roles: ["admin", "operator"] as Array<"admin" | "operator">,
       },
       redirect: { unauthenticated: "/login", forbidden: "/panel" },
-      sidebar: { section: "admin", order: 11, hidden: true },
+      sidebar: { section: "admin", order: 11 },
     },
-    ...[
-      "billing/plans",
-      "billing/ledger",
-      "audit",
-      "system",
-      "ai-bot-policy",
-      "traffic-dispatch",
-      "tracing",
-    ].map((suffix) => ({
+    ...(
+      [
+        {
+          suffix: "billing/plans",
+          label: "套餐与订阅",
+          icon: Package,
+        },
+        {
+          suffix: "billing/ledger",
+          label: "账单与对账",
+          icon: CreditCard,
+        },
+        {
+          suffix: "audit",
+          label: "审计与系统",
+          icon: FileClock,
+        },
+        {
+          suffix: "system",
+          label: "系统管理",
+          icon: Settings2,
+        },
+        {
+          suffix: "ai-bot-policy",
+          label: "AI Bot 与 SEO/GEO 策略",
+          icon: ShieldCheck,
+        },
+        {
+          suffix: "traffic-dispatch",
+          label: "流量调度",
+          icon: ArrowLeftRight,
+        },
+        {
+          suffix: "tracing",
+          label: "链路调试",
+          icon: Bug,
+        },
+      ] as const
+    ).map(({ suffix, label, icon }, index) => ({
       id: `ops-${suffix.replace("/", "-")}`,
       path: `/panel/ops/${suffix}`,
-      label:
-        suffix === "audit"
-          ? "审计与系统"
-          : suffix === "system"
-            ? "系统管理"
-            : suffix === "billing/plans"
-              ? "套餐与订阅"
-              : suffix === "ai-bot-policy"
-                ? "AI Bot 与 SEO/GEO 策略"
-                : suffix === "traffic-dispatch"
-                  ? "流量调度"
-                  : suffix === "tracing"
-                    ? "链路调试"
-                    : "账单与对账",
+      label,
       description:
         suffix === "tracing"
           ? "管理员内网临时链路调试（TTL 自动关闭）"
           : "运营工作台子模块",
-      icon: LayoutDashboard,
+      icon,
       loader: () => import("./routes/ops"),
       match: "startsWith" as const,
       guard: {
@@ -290,7 +314,7 @@ export const userCenterExtension: DashboardExtension = {
             : (["admin", "operator"] as Array<"admin" | "operator">),
       },
       redirect: { unauthenticated: "/login", forbidden: "/panel" },
-      sidebar: { section: "admin", order: 12, hidden: true },
+      sidebar: { section: "admin", order: 12 + index },
     })),
   ],
 };

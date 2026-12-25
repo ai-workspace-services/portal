@@ -618,6 +618,15 @@ type UserCenterTranslation = {
     productsGlobalMesh?: string
     "global-mesh"?: string
     "products-global-mesh"?: string
+    ops?: string
+    "ops-accounts"?: string
+    "ops-billing-plans"?: string
+    "ops-billing-ledger"?: string
+    "ops-audit"?: string
+    "ops-system"?: string
+    "ops-ai-bot-policy"?: string
+    "ops-traffic-dispatch"?: string
+    "ops-tracing"?: string
   }
   overview: UserCenterOverviewTranslation
   mfa: UserCenterMfaTranslation
@@ -1192,6 +1201,15 @@ export const translations: Record<'en' | 'zh', Translation> = {
         productsGlobalMesh: cloudHubCopy.en.navProduct,
         'global-mesh': cloudHubCopy.en.navTopology,
         'products-global-mesh': cloudHubCopy.en.navProduct,
+        ops: 'Operations Workbench',
+        'ops-accounts': 'Account Triage',
+        'ops-billing-plans': 'Plans & Subscriptions',
+        'ops-billing-ledger': 'Billing & Ledger',
+        'ops-audit': 'Audit Logs',
+        'ops-system': 'System Management',
+        'ops-ai-bot-policy': 'AI Bot & SEO/GEO Policy',
+        'ops-traffic-dispatch': 'Traffic Dispatch',
+        'ops-tracing': 'Trace Debugging',
       },
       overview: {
         heading: 'User Center',
@@ -2119,6 +2137,15 @@ export const translations: Record<'en' | 'zh', Translation> = {
         productsGlobalMesh: cloudHubCopy.zh.navProduct,
         'global-mesh': cloudHubCopy.zh.navTopology,
         'products-global-mesh': cloudHubCopy.zh.navProduct,
+        ops: '运营工作台',
+        'ops-accounts': '账号处置台',
+        'ops-billing-plans': '套餐与订阅',
+        'ops-billing-ledger': '账单与对账',
+        'ops-audit': '审计与系统',
+        'ops-system': '系统管理',
+        'ops-ai-bot-policy': 'AI Bot 与 SEO/GEO 策略',
+        'ops-traffic-dispatch': '流量调度',
+        'ops-tracing': '链路调试',
       },
       overview: {
         heading: '用户中心',
