@@ -1,54 +1,89 @@
 import type { SiteHostProfile } from "./seoHostPolicy";
 
 /**
- * 站点分析工具的开关与凭据：
- * - 非品牌主站由环境变量下发（GitOps → CI 构建环境 → 这里），不在源码里写死通用厂商凭据。
- * - xworktech.com (`brand` profile) 默认绑定专属 Google Tag Manager (GTM-MZRZN4V9) 与 GA4 (G-8VDD1HV3XP)，
- *   并支持通过 NEXT_PUBLIC_ANALYTICS_BRAND_GOOGLE_ID / NEXT_PUBLIC_ANALYTICS_BRAND_GTM_ID 覆盖或关闭；
- *   不回退到通用 NEXT_PUBLIC_ANALYTICS_GOOGLE_ID，避免与 svc.plus 等独立站点混淆。
+ * 站点分析工具的开关与凭据（GitOps 可配置，避免源码硬编码厂商 ID/Token）：
  *
- * 为什么用 NEXT_PUBLIC_：公共 boundary 的首页等页面是静态预渲染的，layout 在
- * **构建期**执行，Worker 运行时的 vars 影响不到已经渲染好的 HTML。所以这些值必须
- * 在构建期就 inline 进去。（也因此下面必须写成完整的 process.env.XXX 字面量，
- * 不能用 process.env[key] 动态取，否则 Next 不会替换。）
+ * 优先级：
+ *   1. 总开关：`ANALYTICS_DISABLED` / `NEXT_PUBLIC_ANALYTICS_DISABLED`（值为 1/true/on/yes 时一把全关）
+ *   2. 运行时环境变量（由 GitOps `web-saas-analytics-config` ConfigMap 注入，支持不重建镜像即时切换）
+ *   3. 构建期 `NEXT_PUBLIC_ANALYTICS_*`（供静态导出 / Cloudflare Workers 预渲染场景使用）
+ *   4. 未配置则保持关闭（不发任何第三方请求，也不在源码中硬编码 GA4 / GTM / Cloudflare siteTag）
  *
  * 取值语义：
- *   未设置        → 使用站点默认值（非 brand 为关闭）
- *   空串/off/false/0 → 关闭该项
- *   其它          → 作为 id/token 使用
- * 另有总开关 NEXT_PUBLIC_ANALYTICS_DISABLED=1，一把全关（预发、私有化部署用）。
+ *   未设置 / 空串 / off / false / 0 / no → 关闭该项
+ *   其它                                 → 作为 id/token 使用
+ *
+ * 说明：因为 Next.js 静态构建只会内联字面量 `process.env.NEXT_PUBLIC_*`，
+ * 下方必须显式写出完整变量名，不可改成动态 `process.env[key]`。
  */
-
-export const XWORKTECH_GOOGLE_ANALYTICS_ID = "G-8VDD1HV3XP";
-export const XWORKTECH_GTM_ID = "GTM-MZRZN4V9";
 
 const DISABLED_VALUES = new Set(["", "off", "false", "0", "no"]);
 
-/**
- * 不在源码中保留厂商 measurement id 或 token。未配置的分析项保持关闭，
- * 避免私有化或受限网络环境加载无关的第三方资源。
- */
 function resolve(
-  raw: string | undefined,
-  fallback?: string,
+  ...candidates: Array<string | undefined>
 ): string | undefined {
-  if (raw === undefined) {
-    return fallback;
+  for (const raw of candidates) {
+    if (raw === undefined) {
+      continue;
+    }
+    const trimmed = raw.trim();
+    return DISABLED_VALUES.has(trimmed.toLowerCase()) ? undefined : trimmed;
   }
-
-  const trimmed = raw.trim();
-  return DISABLED_VALUES.has(trimmed.toLowerCase()) ? undefined : trimmed;
+  return undefined;
 }
 
-function resolveFlag(raw: string | undefined, fallback: boolean): boolean {
-  if (raw === undefined) {
-    return fallback;
+function resolveFlag(
+  ...candidates: Array<string | undefined>
+): boolean {
+  for (const raw of candidates) {
+    if (raw === undefined) {
+      continue;
+    }
+    const trimmed = raw.trim().toLowerCase();
+    return DISABLED_VALUES.has(trimmed)
+      ? false
+      : ["1", "on", "true", "yes"].includes(trimmed);
   }
+  return false;
+}
 
-  const trimmed = raw.trim().toLowerCase();
-  return DISABLED_VALUES.has(trimmed)
-    ? false
-    : ["1", "on", "true", "yes"].includes(trimmed);
+function resolveCloudflareToken(
+  hostProfile?: SiteHostProfile,
+): string | undefined {
+  const generic = () =>
+    resolve(
+      process.env.ANALYTICS_CLOUDFLARE_SITE_TAG,
+      process.env.NEXT_PUBLIC_ANALYTICS_CLOUDFLARE_TOKEN,
+    );
+
+  switch (hostProfile) {
+    case "brand":
+      return resolve(
+        process.env.ANALYTICS_BRAND_CLOUDFLARE_SITE_TAG,
+        process.env.NEXT_PUBLIC_ANALYTICS_BRAND_CLOUDFLARE_TOKEN,
+        generic(),
+      );
+    case "xconnect":
+      return resolve(
+        process.env.ANALYTICS_XCONNECT_CLOUDFLARE_SITE_TAG,
+        process.env.NEXT_PUBLIC_ANALYTICS_XCONNECT_CLOUDFLARE_TOKEN,
+        generic(),
+      );
+    case "xworkmate":
+      return resolve(
+        process.env.ANALYTICS_XWORKMATE_CLOUDFLARE_SITE_TAG,
+        process.env.NEXT_PUBLIC_ANALYTICS_XWORKMATE_CLOUDFLARE_TOKEN,
+        generic(),
+      );
+    case "svc-plus":
+      return resolve(
+        process.env.ANALYTICS_SVC_PLUS_CLOUDFLARE_SITE_TAG,
+        process.env.NEXT_PUBLIC_ANALYTICS_SVC_PLUS_CLOUDFLARE_TOKEN,
+        generic(),
+      );
+    default:
+      return generic();
+  }
 }
 
 export type SiteAnalyticsConfig = {
@@ -69,7 +104,12 @@ export type SiteAnalyticsConfig = {
 export function resolveSiteAnalytics(
   hostProfile?: SiteHostProfile,
 ): SiteAnalyticsConfig {
-  if (resolveFlag(process.env.NEXT_PUBLIC_ANALYTICS_DISABLED, false)) {
+  if (
+    resolveFlag(
+      process.env.ANALYTICS_DISABLED,
+      process.env.NEXT_PUBLIC_ANALYTICS_DISABLED,
+    )
+  ) {
     return { vercel: false };
   }
 
@@ -78,19 +118,23 @@ export function resolveSiteAnalytics(
   return {
     googleId: isBrandHost
       ? resolve(
+          process.env.ANALYTICS_BRAND_GOOGLE_ID,
           process.env.NEXT_PUBLIC_ANALYTICS_BRAND_GOOGLE_ID,
-          XWORKTECH_GOOGLE_ANALYTICS_ID,
         )
-      : resolve(process.env.NEXT_PUBLIC_ANALYTICS_GOOGLE_ID),
+      : resolve(
+          process.env.ANALYTICS_GOOGLE_ID,
+          process.env.NEXT_PUBLIC_ANALYTICS_GOOGLE_ID,
+        ),
     googleTagManagerId: isBrandHost
       ? resolve(
+          process.env.ANALYTICS_BRAND_GTM_ID,
           process.env.NEXT_PUBLIC_ANALYTICS_BRAND_GTM_ID,
-          XWORKTECH_GTM_ID,
         )
-      : resolve(process.env.NEXT_PUBLIC_ANALYTICS_GTM_ID),
-    cloudflareToken: resolve(
-      process.env.NEXT_PUBLIC_ANALYTICS_CLOUDFLARE_TOKEN,
-    ),
-    vercel: resolveFlag(process.env.NEXT_PUBLIC_ANALYTICS_VERCEL, false),
+      : resolve(
+          process.env.ANALYTICS_GTM_ID,
+          process.env.NEXT_PUBLIC_ANALYTICS_GTM_ID,
+        ),
+    cloudflareToken: resolveCloudflareToken(hostProfile),
+    vercel: resolveFlag(process.env.NEXT_PUBLIC_ANALYTICS_VERCEL),
   };
 }
