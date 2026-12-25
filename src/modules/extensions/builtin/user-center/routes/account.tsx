@@ -69,6 +69,7 @@ import {
 } from "../account/SubscriptionStatusCard";
 import SelfServiceSecurityPanel from "../account/SelfServiceSecurityPanel";
 import AccountPolicySecurityPanel from "../components/AccountPolicySecurityPanel";
+import AccountUsagePolicyNotice from "../components/AccountUsagePolicyNotice";
 import ServiceReadinessCard from "../components/ServiceReadinessCard";
 import {
   IdentityStrip,
@@ -382,6 +383,7 @@ export default function UserCenterAccountRoute() {
             </a>
           </li>
         </ul>
+        <AccountUsagePolicyNotice zh={zh} />
         {onboarding}
       </div>
     );
@@ -466,6 +468,9 @@ export default function UserCenterAccountRoute() {
             </div>
           </section>
         ) : null}
+
+        {/* ── 账号、试用与跨端订阅说明 ── */}
+        <AccountUsagePolicyNotice zh={zh} />
 
         {/* ── 三步引导 ── */}
         {onboarding}
