@@ -262,7 +262,8 @@ export const capabilities = {
           "guard": {
             "require_login": true,
             "roles": [
-              "admin"
+              "admin",
+              "operator"
             ]
           },
           "redirect": {
@@ -492,8 +493,7 @@ export const capabilities = {
           },
           "sidebar": {
             "section": "admin",
-            "order": 11,
-            "hidden": true
+            "order": 11
           }
         },
         {
@@ -515,8 +515,7 @@ export const capabilities = {
           },
           "sidebar": {
             "section": "admin",
-            "order": 12,
-            "hidden": true
+            "order": 12
           }
         },
         {
@@ -538,8 +537,7 @@ export const capabilities = {
           },
           "sidebar": {
             "section": "admin",
-            "order": 12,
-            "hidden": true
+            "order": 13
           }
         },
         {
@@ -561,8 +559,7 @@ export const capabilities = {
           },
           "sidebar": {
             "section": "admin",
-            "order": 12,
-            "hidden": true
+            "order": 14
           }
         },
         {
@@ -584,8 +581,7 @@ export const capabilities = {
           },
           "sidebar": {
             "section": "admin",
-            "order": 12,
-            "hidden": true
+            "order": 15
           }
         },
         {
@@ -607,8 +603,7 @@ export const capabilities = {
           },
           "sidebar": {
             "section": "admin",
-            "order": 12,
-            "hidden": true
+            "order": 16
           }
         },
         {
@@ -630,8 +625,7 @@ export const capabilities = {
           },
           "sidebar": {
             "section": "admin",
-            "order": 12,
-            "hidden": true
+            "order": 17
           }
         },
         {
@@ -652,8 +646,7 @@ export const capabilities = {
           },
           "sidebar": {
             "section": "admin",
-            "order": 12,
-            "hidden": true
+            "order": 18
           }
         }
       ]
@@ -1141,7 +1134,8 @@ export const capabilities = {
         "guard": {
           "requireLogin": true,
           "roles": [
-            "admin"
+            "admin",
+            "operator"
           ]
         },
         "redirect": {
@@ -1371,8 +1365,7 @@ export const capabilities = {
         },
         "sidebar": {
           "section": "admin",
-          "order": 11,
-          "hidden": true
+          "order": 11
         }
       },
       {
@@ -1394,8 +1387,7 @@ export const capabilities = {
         },
         "sidebar": {
           "section": "admin",
-          "order": 12,
-          "hidden": true
+          "order": 12
         }
       },
       {
@@ -1417,8 +1409,7 @@ export const capabilities = {
         },
         "sidebar": {
           "section": "admin",
-          "order": 12,
-          "hidden": true
+          "order": 13
         }
       },
       {
@@ -1440,8 +1431,7 @@ export const capabilities = {
         },
         "sidebar": {
           "section": "admin",
-          "order": 12,
-          "hidden": true
+          "order": 14
         }
       },
       {
@@ -1463,8 +1453,7 @@ export const capabilities = {
         },
         "sidebar": {
           "section": "admin",
-          "order": 12,
-          "hidden": true
+          "order": 15
         }
       },
       {
@@ -1486,8 +1475,7 @@ export const capabilities = {
         },
         "sidebar": {
           "section": "admin",
-          "order": 12,
-          "hidden": true
+          "order": 16
         }
       },
       {
@@ -1509,8 +1497,7 @@ export const capabilities = {
         },
         "sidebar": {
           "section": "admin",
-          "order": 12,
-          "hidden": true
+          "order": 17
         }
       },
       {
@@ -1531,8 +1518,7 @@ export const capabilities = {
         },
         "sidebar": {
           "section": "admin",
-          "order": 12,
-          "hidden": true
+          "order": 18
         }
       }
     ],

@@ -39,7 +39,8 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import { resolveEffectiveRole } from "@lib/accessControl";
+import { resolveAccess, resolveEffectiveRole } from "@lib/accessControl";
+import { useLanguage } from "@i18n/LanguageProvider";
 import { useUserStore } from "@lib/userStore";
 import OpsAuditConsole from "./OpsAuditConsole";
 import AiBotPolicyCenter from "./AiBotPolicyCenter";
@@ -218,15 +219,21 @@ type AttentionRow = ManagedUser & {
 const surface =
   "rounded-[var(--radius-xl)] border border-[color:var(--color-surface-border)] bg-[var(--color-surface-elevated)]";
 
-const navItems = [
-  { href: "/panel/ops", label: "运营工作台", icon: Settings2 },
-  { href: "/panel/ops/accounts", label: "账号", icon: UserCircle2 },
-  { href: "/panel/ops/billing/plans", label: "套餐与订阅", icon: Package },
-  { href: "/panel/ops/billing/ledger", label: "账单与对账", icon: CreditCard },
-  { href: "/panel/ops/audit", label: "审计与系统", icon: FileClock },
-  { href: "/panel/ops/ai-bot-policy", label: "AI Bot 与 SEO/GEO 策略", icon: ShieldCheck },
-  { href: "/panel/ops/traffic-dispatch", label: "流量调度", icon: ArrowLeftRight },
-  { href: "/panel/ops/tracing", label: "链路调试", icon: Bug },
+const navItems: Array<{
+  href: string;
+  labelZh: string;
+  labelEn: string;
+  icon: LucideIcon;
+  adminOnly?: boolean;
+}> = [
+  { href: "/panel/ops", labelZh: "运营工作台", labelEn: "Operations", icon: Settings2 },
+  { href: "/panel/ops/accounts", labelZh: "账号", labelEn: "Accounts", icon: UserCircle2 },
+  { href: "/panel/ops/billing/plans", labelZh: "套餐与订阅", labelEn: "Plans & Billing", icon: Package },
+  { href: "/panel/ops/billing/ledger", labelZh: "账单与对账", labelEn: "Billing Ledger", icon: CreditCard },
+  { href: "/panel/ops/audit", labelZh: "审计与系统", labelEn: "Audit & System", icon: FileClock },
+  { href: "/panel/ops/ai-bot-policy", labelZh: "AI Bot 与 SEO/GEO 策略", labelEn: "AI Bot & SEO/GEO", icon: ShieldCheck },
+  { href: "/panel/ops/traffic-dispatch", labelZh: "流量调度", labelEn: "Traffic Dispatch", icon: ArrowLeftRight },
+  { href: "/panel/ops/tracing", labelZh: "链路调试", labelEn: "Tracing Debug", icon: Bug, adminOnly: true },
 ];
 
 async function jsonFetcher<T>(input: RequestInfo): Promise<T> {
@@ -334,6 +341,8 @@ function formatDate(value?: string) {
 
 export default function OpsAccountTriage() {
   const user = useUserStore((state) => state.user);
+  const { language } = useLanguage();
+  const isZh = language !== "en";
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -357,6 +366,9 @@ export default function OpsAccountTriage() {
   const [actionError, setActionError] = useState<string | undefined>();
 
   const canAccess = Boolean(user);
+  const isAdmin = user
+    ? resolveAccess(user, { requireLogin: true, roles: ["admin"] }).allowed
+    : false;
   const effectiveRole = user
     ? resolveEffectiveRole(user.role ?? "user", user.groups)
     : "user";
@@ -503,7 +515,36 @@ export default function OpsAccountTriage() {
       return <div className="space-y-5 pb-8"><OpsNavigation active={pathname} /><OpsTrafficDispatch /></div>;
     }
     if (pathname === "/panel/ops/tracing") {
-      return <div className="space-y-5 pb-8"><OpsNavigation active={pathname} /><OpsTracingDebugConsole /></div>;
+      return (
+        <div className="space-y-5 pb-8">
+          <OpsNavigation active={pathname} />
+          {isAdmin ? (
+            <OpsTracingDebugConsole />
+          ) : (
+            <section
+              className={`${surface} flex min-h-[320px] flex-col items-center justify-center p-8 text-center`}
+              role="alert"
+            >
+              <ShieldCheck className="h-8 w-8 text-[var(--color-danger)]" />
+              <h1 className="mt-4 text-xl font-semibold text-[var(--color-heading)]">
+                {isZh ? "无权访问链路调试" : "Access Denied: Tracing Debug"}
+              </h1>
+              <p className="mt-2 max-w-md text-sm leading-6 text-[var(--color-text-muted)]">
+                {isZh
+                  ? "此页面仅限管理员（admin）访问。如需排查链路采样配置，请联系平台管理员。"
+                  : "This page is restricted to administrators (admin). Please contact a platform administrator if you need tracing configuration access."}
+              </p>
+              <Link
+                href="/panel/ops"
+                className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)] dark:bg-[var(--color-action)] dark:hover:bg-[var(--color-action-hover)]"
+              >
+                {isZh ? "返回运营工作台" : "Back to Operations"}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </section>
+          )}
+        </div>
+      );
     }
     if (pathname === "/panel/ops/billing/plans") {
       return <OpsPlanCatalog />;
@@ -540,21 +581,7 @@ export default function OpsAccountTriage() {
         </div>
       </div>
 
-      <nav className="flex gap-1 overflow-x-auto rounded-xl border border-[color:var(--color-surface-border)] bg-[var(--color-surface-muted)] p-1" aria-label="运营模块">
-        {navItems.map(({ href, label, icon: Icon }) => {
-          const active = href === "/panel/ops/accounts";
-          return (
-            <Link
-              key={href}
-              href={href}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${active ? "bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm" : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface)] hover:text-[var(--color-heading)]"}`}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-            </Link>
-          );
-        })}
-      </nav>
+      <OpsNavigation active="/panel/ops/accounts" />
 
       <section className={`${surface} p-4 sm:p-5`} aria-labelledby="account-search-heading">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
@@ -685,10 +712,37 @@ function OpsModulePlaceholder({ title }: { title: string }) {
 }
 
 function OpsNavigation({ active }: { active: string }) {
-  return <nav className="flex gap-1 overflow-x-auto rounded-xl border border-[color:var(--color-surface-border)] bg-[var(--color-surface-muted)] p-1" aria-label="运营模块">{navItems.map(({ href, label, icon: Icon }) => <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${active === href ? "bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm" : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface)] hover:text-[var(--color-heading)]"}`}><Icon className="h-4 w-4" />{label}</Link>)}</nav>;
+  const user = useUserStore((state) => state.user);
+  const { language } = useLanguage();
+  const isZh = language !== "en";
+  const isAdmin = user
+    ? resolveAccess(user, { requireLogin: true, roles: ["admin"] }).allowed
+    : false;
+  const visibleItems = navItems.filter((item) => !item.adminOnly || isAdmin);
+  return (
+    <nav
+      className="flex flex-nowrap gap-1 overflow-x-auto rounded-xl border border-[color:var(--color-surface-border)] bg-[var(--color-surface-muted)] p-1"
+      aria-label={isZh ? "运营模块" : "Operations modules"}
+    >
+      {visibleItems.map(({ href, labelZh, labelEn, icon: Icon }) => (
+        <Link
+          key={href}
+          href={href}
+          className={`inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${active === href ? "bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm" : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface)] hover:text-[var(--color-heading)]"}`}
+        >
+          <Icon className="h-4 w-4 shrink-0" />
+          {isZh ? labelZh : labelEn}
+        </Link>
+      ))}
+    </nav>
+  );
 }
 
 function OpsWorkbench({ users, loading }: { users: ManagedUser[]; loading: boolean }) {
+  const user = useUserStore((state) => state.user);
+  const isAdmin = user
+    ? resolveAccess(user, { requireLogin: true, roles: ["admin"] }).allowed
+    : false;
   const overviewSWR = useSWR<OperationsOverviewResponse>(`${ADMIN_API_BASE}/billing/overview`, jsonFetcher, { revalidateOnFocus: false });
   const overview = overviewSWR.data;
   const activeUsers = users.filter((item) => item.active !== false).length;
@@ -696,7 +750,7 @@ function OpsWorkbench({ users, loading }: { users: ManagedUser[]; loading: boole
     <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between"><div><p className="text-eyebrow font-semibold uppercase tracking-[0.18em] text-[var(--color-primary)]">Operations / signal tower</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--color-heading)] sm:text-3xl">运营工作台</h1><p className="mt-1 text-sm text-[var(--color-text-muted)]">先看经营状态，再处理最需要关注的账号和账务异常。</p></div><span className="inline-flex w-fit items-center gap-2 rounded-full border border-[color:var(--color-surface-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text-muted)]"><ShieldCheck className="h-3.5 w-3.5 text-[var(--color-success)]" />运营角色可见 · 变更全量审计</span></div>
     <OpsNavigation active="/panel/ops" />
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4"><OverviewMetric icon={TrendingUp} label="MRR" value={overview?.mrr !== undefined ? formatMoney(overview.mrr) : "待同步"} hint="计费聚合数据" tone="blue" /><OverviewMetric icon={Users} label="活跃订阅" value={loading ? "加载中" : overview?.activeSubscriptions !== undefined ? String(overview.activeSubscriptions) : String(activeUsers)} hint="订阅与账号活跃状态" tone="green" /><OverviewMetric icon={CircleDollarSign} label="欠费金额" value={overview?.arrearsAmount !== undefined ? formatMoney(overview.arrearsAmount) : "待同步"} hint="账本欠费汇总" tone="red" /><OverviewMetric icon={ClipboardCheck} label="待处理事项" value={overview?.pendingActions !== undefined ? String(overview.pendingActions) : "待同步"} hint="账单异常与审批队列" tone="orange" /></div>
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]"><section className={`${surface} p-5`}><div className="flex items-start justify-between"><div><h2 className="text-base font-semibold text-[var(--color-heading)]">经营趋势</h2><p className="mt-1 text-xs text-[var(--color-text-subtle)]">活跃账号、新增账号与流失账号 · 数据待同步</p></div><LineChart className="h-5 w-5 text-[var(--color-primary)]" /></div><div className="mt-6 flex h-56 items-center justify-center rounded-xl border border-dashed border-[color:var(--color-surface-border)] bg-[var(--color-surface-muted)] text-sm text-[var(--color-text-subtle)]">趋势聚合接口接入后展示近 7 天曲线</div></section><section className={`${surface} p-5`}><div className="flex items-center justify-between"><div><h2 className="text-base font-semibold text-[var(--color-heading)]">快捷处置</h2><p className="mt-1 text-xs text-[var(--color-text-subtle)]">从异常直接进入账号工作流</p></div><Activity className="h-5 w-5 text-[var(--color-primary)]" /></div><div className="mt-5 space-y-3"><QuickAction href="/panel/ops/accounts" label="检索并处置账号" detail={`${users.length} 个账号可检索`} icon={Search} /><QuickAction href="/panel/ops/billing/ledger" label="检查账单异常" detail="打开计费运营总览" icon={ReceiptText} /><QuickAction href="/panel/ops/audit" label="查看变更审计" detail="按操作者和目标账号筛选" icon={FileClock} /><QuickAction href="/panel/ops/traffic-dispatch" label="手动流量调度" detail="滚动升级排水与慢节点紧急切流" icon={ArrowLeftRight} /><QuickAction href="/panel/ops/tracing" label="链路调试 (Admin)" detail="内网热切换 APM 采样，TTL 自动关闭" icon={Bug} /></div></section></div>
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]"><section className={`${surface} p-5`}><div className="flex items-start justify-between"><div><h2 className="text-base font-semibold text-[var(--color-heading)]">经营趋势</h2><p className="mt-1 text-xs text-[var(--color-text-subtle)]">活跃账号、新增账号与流失账号 · 数据待同步</p></div><LineChart className="h-5 w-5 text-[var(--color-primary)]" /></div><div className="mt-6 flex h-56 items-center justify-center rounded-xl border border-dashed border-[color:var(--color-surface-border)] bg-[var(--color-surface-muted)] text-sm text-[var(--color-text-subtle)]">趋势聚合接口接入后展示近 7 天曲线</div></section><section className={`${surface} p-5`}><div className="flex items-center justify-between"><div><h2 className="text-base font-semibold text-[var(--color-heading)]">快捷处置</h2><p className="mt-1 text-xs text-[var(--color-text-subtle)]">从异常直接进入账号工作流</p></div><Activity className="h-5 w-5 text-[var(--color-primary)]" /></div><div className="mt-5 space-y-3"><QuickAction href="/panel/ops/accounts" label="检索并处置账号" detail={`${users.length} 个账号可检索`} icon={Search} /><QuickAction href="/panel/ops/billing/ledger" label="检查账单异常" detail="打开计费运营总览" icon={ReceiptText} /><QuickAction href="/panel/ops/audit" label="查看变更审计" detail="按操作者和目标账号筛选" icon={FileClock} /><QuickAction href="/panel/ops/traffic-dispatch" label="手动流量调度" detail="滚动升级排水与慢节点紧急切流" icon={ArrowLeftRight} />{isAdmin ? <QuickAction href="/panel/ops/tracing" label="链路调试 (Admin)" detail="内网热切换 APM 采样，TTL 自动关闭" icon={Bug} /> : null}</div></section></div>
     <div className="grid gap-5 xl:grid-cols-2"><section className={`${surface} p-5`}><div className="flex items-center justify-between"><div><h2 className="text-base font-semibold text-[var(--color-heading)]">近期审计记录</h2><p className="mt-1 text-xs text-[var(--color-text-subtle)]">所有金额和权益变更都必须可追溯</p></div><Link href="/panel/ops/audit" className="text-xs font-semibold text-[var(--color-primary)]">查看全部 <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></Link></div><EmptyPanel icon={FileClock} label="暂无可展示的审计记录" /></section><section className={`${surface} p-5`}><div className="flex items-center justify-between"><div><h2 className="text-base font-semibold text-[var(--color-heading)]">用量 TopN</h2><p className="mt-1 text-xs text-[var(--color-text-subtle)]">按账号或租户查看资源消耗</p></div><BarChart3 className="h-5 w-5 text-[var(--color-primary)]" /></div><EmptyPanel icon={BarChart3} label="用量聚合接口接入后展示" /></section></div>
   </div>;
 }

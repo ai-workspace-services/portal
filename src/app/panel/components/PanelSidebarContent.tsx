@@ -8,10 +8,10 @@ import { useMemo, useState, type ComponentType } from "react";
 
 import {
   ChevronDown,
-  Plus,
+  CreditCard,
   Server,
   Settings2,
-  Zap,
+  UserCircle2,
   type LucideIcon,
 } from "lucide-react";
 import { XWorkLogoMark } from "@/components/icons/brand";
@@ -50,6 +50,9 @@ interface NavSection {
 function isActive(pathname: string, href: string) {
   if (href === "/panel" || href === "/panel/operations") {
     return pathname === "/panel";
+  }
+  if (href === "/panel/ops") {
+    return pathname === "/panel/ops";
   }
   return pathname.startsWith(href);
 }
@@ -296,16 +299,35 @@ export function PanelSidebarContent({
       </nav>
 
       <div className="xds-sidebar-foot">
-        <button
-          type="button"
-          className="xds-btn xds-btn-primary xds-btn-block"
-          title={language === "zh" ? "创建项目" : "New Project"}
-        >
-          <Plus className="xds-ico" aria-hidden="true" />
-          <span className="xds-nav-item-label">
-            {language === "zh" ? "创建项目" : "New Project"}
-          </span>
-        </button>
+        {isSidebarItemAllowed(surfaceManifest, "ops-accounts") &&
+        resolveAccess(user, {
+          requireLogin: true,
+          roles: ["admin", "operator"],
+        }).allowed ? (
+          <Link
+            href="/panel/ops/accounts"
+            onClick={onNavigate}
+            className="xds-btn xds-btn-primary xds-btn-block"
+            title={language === "zh" ? "账号处置台" : "Account Triage"}
+          >
+            <UserCircle2 className="xds-ico" aria-hidden="true" />
+            <span className="xds-nav-item-label">
+              {language === "zh" ? "账号处置台" : "Account Triage"}
+            </span>
+          </Link>
+        ) : (
+          <Link
+            href="/panel/subscription"
+            onClick={onNavigate}
+            className="xds-btn xds-btn-primary xds-btn-block"
+            title={language === "zh" ? "订阅方案" : "Subscription"}
+          >
+            <CreditCard className="xds-ico" aria-hidden="true" />
+            <span className="xds-nav-item-label">
+              {language === "zh" ? "订阅方案" : "Subscription"}
+            </span>
+          </Link>
+        )}
       </div>
     </>
   );

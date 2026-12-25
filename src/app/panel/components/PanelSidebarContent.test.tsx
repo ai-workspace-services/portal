@@ -114,7 +114,7 @@ describe("Operations sidebar", () => {
       });
       expect(gatewayLink).toHaveAttribute("href", "/panel/gateway");
       expect(gatewayLink).toHaveClass("xds-is-active");
-      if (role === "admin") {
+      if (role === "admin" || role === "operator") {
         const agentLink = within(adminGroup).getByRole("link", {
           name: "Agent 分组",
         });
@@ -123,6 +123,105 @@ describe("Operations sidebar", () => {
       }
     },
   );
+  it("shows all ops sub-items and Agent Groups to admin including tracing", () => {
+    state.user = { role: "admin", groups: [], permissions: [] };
+    state.pathname = "/panel/ops/accounts";
+    render(<PanelSidebarContent />);
+    const adminGroup = screen.getByText("运营与管理").parentElement!;
+    for (const [label, href] of [
+      ["Agent 分组", "/panel/agent"],
+      ["运营工作台", "/panel/ops"],
+      ["账号处置台", "/panel/ops/accounts"],
+      ["套餐与订阅", "/panel/ops/billing/plans"],
+      ["账单与对账", "/panel/ops/billing/ledger"],
+      ["审计与系统", "/panel/ops/audit"],
+      ["系统管理", "/panel/ops/system"],
+      ["AI Bot 与 SEO/GEO 策略", "/panel/ops/ai-bot-policy"],
+      ["流量调度", "/panel/ops/traffic-dispatch"],
+      ["链路调试", "/panel/ops/tracing"],
+    ] as const) {
+      expect(
+        within(adminGroup).getByRole("link", { name: label }),
+      ).toHaveAttribute("href", href);
+    }
+    expect(
+      within(adminGroup).getByRole("link", { name: "运营工作台" }),
+    ).not.toHaveClass("xds-is-active");
+    expect(
+      within(adminGroup).getByRole("link", { name: "账号处置台" }),
+    ).toHaveClass("xds-is-active");
+  });
+  it("shows ops sub-items and Agent Groups to operator while hiding tracing", () => {
+    state.user = { role: "operator", groups: [], permissions: [] };
+    state.pathname = "/panel/ops/accounts";
+    render(<PanelSidebarContent />);
+    const adminGroup = screen.getByText("运营与管理").parentElement!;
+    for (const [label, href] of [
+      ["Agent 分组", "/panel/agent"],
+      ["运营工作台", "/panel/ops"],
+      ["账号处置台", "/panel/ops/accounts"],
+      ["套餐与订阅", "/panel/ops/billing/plans"],
+      ["账单与对账", "/panel/ops/billing/ledger"],
+      ["审计与系统", "/panel/ops/audit"],
+      ["系统管理", "/panel/ops/system"],
+      ["AI Bot 与 SEO/GEO 策略", "/panel/ops/ai-bot-policy"],
+      ["流量调度", "/panel/ops/traffic-dispatch"],
+    ] as const) {
+      expect(
+        within(adminGroup).getByRole("link", { name: label }),
+      ).toHaveAttribute("href", href);
+    }
+    expect(
+      within(adminGroup).queryByRole("link", { name: "链路调试" }),
+    ).not.toBeInTheDocument();
+  });
+  it("links footer CTA to Account Triage for admin/operator and Subscription for user/guest", () => {
+    state.user = { role: "admin", groups: [], permissions: [] };
+    const view = render(<PanelSidebarContent />);
+    const footer = () =>
+      document.querySelector(".xds-sidebar-foot") as HTMLElement;
+    expect(
+      within(footer()).getByRole("link", { name: "账号处置台" }),
+    ).toHaveAttribute("href", "/panel/ops/accounts");
+
+    state.user = { role: "operator", groups: [], permissions: [] };
+    view.rerender(<PanelSidebarContent />);
+    expect(
+      within(footer()).getByRole("link", { name: "账号处置台" }),
+    ).toHaveAttribute("href", "/panel/ops/accounts");
+
+    state.user = { role: "user", groups: [], permissions: [] };
+    view.rerender(<PanelSidebarContent />);
+    expect(
+      within(footer()).getByRole("link", { name: "订阅方案" }),
+    ).toHaveAttribute("href", "/panel/subscription");
+
+    state.user = null;
+    view.rerender(<PanelSidebarContent />);
+    expect(
+      within(footer()).getByRole("link", { name: "订阅方案" }),
+    ).toHaveAttribute("href", "/panel/subscription");
+  });
+  it("shows ops sub-items in English for admin", () => {
+    state.user = { role: "admin", groups: [], permissions: [] };
+    state.language = "en";
+    state.pathname = "/panel/ops";
+    render(<PanelSidebarContent />);
+    const adminGroup = screen.getByText("Admin & Operations").parentElement!;
+    expect(
+      within(adminGroup).getByRole("link", { name: "Operations Workbench" }),
+    ).toHaveClass("xds-is-active");
+    expect(
+      within(adminGroup).getByRole("link", { name: "Account Triage" }),
+    ).toHaveAttribute("href", "/panel/ops/accounts");
+    expect(
+      within(adminGroup).getByRole("link", { name: "Trace Debugging" }),
+    ).toHaveAttribute("href", "/panel/ops/tracing");
+    const footer = document.querySelector(".xds-sidebar-foot") as HTMLElement;
+    expect(
+      within(footer).getByRole("link", { name: "Account Triage" }),
+    ).toHaveAttribute("href", "/panel/ops/accounts");
+  });
   it("shows Gateway Groups in English under Admin & Operations and hides it from user/guest", () => {
     state.user = { role: "operator", groups: [], permissions: [] };
     state.language = "en";
@@ -201,8 +300,15 @@ describe("Host-aware sidebar branding and filtering", () => {
     expect(screen.getByText("XConnect")).toBeInTheDocument();
     expect(within(nav).queryByText("Agent 分组")).not.toBeInTheDocument();
     expect(within(nav).queryByText("Gateway 分组")).not.toBeInTheDocument();
+    expect(within(nav).queryByText("运营工作台")).not.toBeInTheDocument();
+    expect(within(nav).queryByText("账号处置台")).not.toBeInTheDocument();
+    expect(within(nav).queryByText("链路调试")).not.toBeInTheDocument();
     expect(within(nav).queryByText("平台运维")).not.toBeInTheDocument();
     expect(within(nav).queryByText("用户高级配置选型")).not.toBeInTheDocument();
+    const footer = document.querySelector(".xds-sidebar-foot") as HTMLElement;
+    expect(
+      within(footer).getByRole("link", { name: "订阅方案" }),
+    ).toHaveAttribute("href", "/panel/subscription");
   });
 
   it("uses English labels on xconnect.svc.plus without unrelated items", () => {
