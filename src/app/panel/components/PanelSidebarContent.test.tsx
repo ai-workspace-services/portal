@@ -361,4 +361,43 @@ describe("Host-aware sidebar branding and filtering", () => {
       expect(within(nav).getByText("用户高级配置选型")).toBeInTheDocument();
     },
   );
+
+  it("shows direct subscription section links in sidebar and highlights only active section", () => {
+    state.host = "xconnect.svc.plus";
+    state.pathname = "/panel/subscription";
+    state.language = "zh";
+    state.user = { role: "user", groups: [], permissions: [] };
+    window.history.replaceState({}, "", "/panel/subscription?section=plans");
+
+    render(<PanelSidebarContent />);
+
+    const nav = screen.getByRole("navigation");
+    expect(within(nav).getByRole("link", { name: "我的订阅" })).toHaveAttribute(
+      "href",
+      "/panel/subscription",
+    );
+    expect(within(nav).getByRole("link", { name: "选择套餐" })).toHaveAttribute(
+      "href",
+      "/panel/subscription?section=plans",
+    );
+    expect(within(nav).getByRole("link", { name: "用量明细" })).toHaveAttribute(
+      "href",
+      "/panel/subscription?section=usage",
+    );
+    expect(within(nav).getByRole("link", { name: "订阅记录" })).toHaveAttribute(
+      "href",
+      "/panel/subscription?section=records",
+    );
+    expect(within(nav).getByRole("link", { name: "退款与取消" })).toHaveAttribute(
+      "href",
+      "/panel/subscription?section=manage",
+    );
+    expect(within(nav).getByRole("link", { name: "选择套餐" })).toHaveClass(
+      "xds-is-active",
+    );
+    expect(within(nav).getByRole("link", { name: "我的订阅" })).not.toHaveClass(
+      "xds-is-active",
+    );
+    window.history.replaceState({}, "", "/");
+  });
 });

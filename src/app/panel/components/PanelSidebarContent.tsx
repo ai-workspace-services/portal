@@ -4,13 +4,18 @@ import Image from "next/image";
 import Link from "next/link";
 import BoundaryLink from "@/components/common/BoundaryLink";
 import { usePathname } from "next/navigation";
-import { useMemo, useState, type ComponentType } from "react";
+import { useEffect, useMemo, useState, type ComponentType } from "react";
 
 import {
+  Activity,
   ChevronDown,
   CreditCard,
+  History,
+  LayoutGrid,
+  Package,
   Server,
   Settings2,
+  ShieldAlert,
   UserCircle2,
   type LucideIcon,
 } from "lucide-react";
@@ -68,6 +73,31 @@ export interface PanelSidebarContentProps {
  * design-system/02-user-center.html：单行 nav-item（图标 + 标签，描述文字
  * 收进 title 提示），.xds-nav-* 系列类见 app/xds.css 的 Console shell 分区。
  */
+const SUBSCRIPTION_SECTIONS = [
+  { key: "overview", href: "/panel/subscription", Icon: LayoutGrid, zh: "我的订阅", en: "My subscription" },
+  { key: "plans", href: "/panel/subscription?section=plans", Icon: Package, zh: "选择套餐", en: "Choose a plan" },
+  { key: "usage", href: "/panel/subscription?section=usage", Icon: Activity, zh: "用量明细", en: "Usage detail" },
+  { key: "records", href: "/panel/subscription?section=records", Icon: History, zh: "订阅记录", en: "Records" },
+  { key: "manage", href: "/panel/subscription?section=manage", Icon: ShieldAlert, zh: "退款与取消", en: "Refunds & cancel" },
+] as const;
+
+const SUBSCRIPTION_SECTION_EVENT = "xconnect:subscription-section-change";
+
+function readSubscriptionSection(): string {
+  if (typeof window === "undefined") {
+    return "overview";
+  }
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get("section");
+  if (raw && SUBSCRIPTION_SECTIONS.some((s) => s.key === raw)) {
+    return raw;
+  }
+  if (params.get("view") === "records") {
+    return "records";
+  }
+  return "overview";
+}
+
 export function PanelSidebarContent({
   onNavigate,
   collapsed = false,
@@ -78,6 +108,18 @@ export function PanelSidebarContent({
   const surfaceManifest = useMemo(() => resolveSurfaceManifest(host), [host]);
   const user = useUserStore((state) => state.user);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [subscriptionSection, setSubscriptionSection] = useState<string>("overview");
+
+  useEffect(() => {
+    const sync = () => setSubscriptionSection(readSubscriptionSection());
+    sync();
+    window.addEventListener("popstate", sync);
+    window.addEventListener(SUBSCRIPTION_SECTION_EVENT, sync);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener(SUBSCRIPTION_SECTION_EVENT, sync);
+    };
+  }, [pathname]);
   const copy = translations[language].userCenter;
   const operationsCopy: Record<string, string> = operationsContent[language].ui;
   const operationsLabels: Record<string, string> = {
@@ -210,16 +252,59 @@ export function PanelSidebarContent({
       );
     }
 
+    const isSubscriptionItem = item.id === "subscription" && !collapsed;
+    const onSubscriptionPage = pathname.startsWith("/panel/subscription");
+
     return (
-      <Link
-        key={item.href}
-        href={item.href}
-        onClick={onNavigate}
-        title={tooltip}
-        className={cn("xds-nav-item", active && "xds-is-active")}
-      >
-        {inner}
-      </Link>
+      <div key={item.href}>
+        <Link
+          href={item.href}
+          onClick={() => {
+            if (isSubscriptionItem) {
+              setSubscriptionSection("overview");
+              window.dispatchEvent(new Event(SUBSCRIPTION_SECTION_EVENT));
+            }
+            onNavigate?.();
+          }}
+          title={tooltip}
+          className={cn(
+            "xds-nav-item",
+            active && !isSubscriptionItem && "xds-is-active",
+            active && isSubscriptionItem && subscriptionSection === "overview" && "xds-is-active",
+          )}
+        >
+          {inner}
+        </Link>
+        {isSubscriptionItem ? (
+          <div className="mt-0.5 ml-3 border-l border-[color:var(--color-surface-border)] pl-2 space-y-0.5">
+            {SUBSCRIPTION_SECTIONS.map((sub) => {
+              const subActive =
+                onSubscriptionPage && subscriptionSection === sub.key;
+              const subLabel = language === "zh" ? sub.zh : sub.en;
+              return (
+                <Link
+                  key={sub.key}
+                  href={sub.href}
+                  onClick={() => {
+                    setSubscriptionSection(sub.key);
+                    window.dispatchEvent(new Event(SUBSCRIPTION_SECTION_EVENT));
+                    onNavigate?.();
+                  }}
+                  className={cn(
+                    "xds-nav-item text-[13px] min-h-[34px]",
+                    subActive && "xds-is-active",
+                  )}
+                >
+                  <sub.Icon className="xds-ico" aria-hidden="true" />
+                  <span className="xds-nav-item-label truncate">
+                    {subLabel}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
     );
   };
 
