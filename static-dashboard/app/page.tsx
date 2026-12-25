@@ -13,6 +13,11 @@ export const metadata: Metadata = {
   description,
   alternates: {
     canonical: COMPANY_SITE_URL,
+    languages: {
+      "zh-CN": COMPANY_SITE_URL,
+      en: `${COMPANY_SITE_URL}/en`,
+      "x-default": COMPANY_SITE_URL,
+    },
   },
   openGraph: {
     type: "website",

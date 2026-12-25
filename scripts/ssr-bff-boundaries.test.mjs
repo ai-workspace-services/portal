@@ -117,6 +117,19 @@ test("Referral self-service BFF routes stay in console, campaign stays public", 
   const routes = buildBoundaryRoutes(config.boundaries);
   assert.equal(resolveBoundaryForPath("/referral", routes), "public");
   assert.equal(resolveBoundaryForPath("/referrals", routes), "console");
+  assert.equal(resolveBoundaryForPath("/account-recovery", routes), "auth");
+  assert.equal(resolveBoundaryForPath("/email/preferences", routes), "auth");
+  assert.equal(resolveBoundaryForPath("/email/unsubscribe", routes), "auth");
+  assert.equal(resolveBoundaryForPath("/account-deletion", routes), "auth");
+  assert.equal(resolveBoundaryForPath("/support", routes), "public");
+  assert.equal(resolveBoundaryForPath("/support/discussions", routes), "public");
+  assert.equal(resolveBoundaryForPath("/xworkmate-suite", routes), "public");
+  assert.equal(resolveBoundaryForPath("/xworkmate", routes), "workspace");
+  assert.equal(resolveBoundaryForPath("/xworkmate/admin", routes), "workspace");
+  assert.equal(
+    resolveBoundaryForPath("/xworkmate/integrations", routes),
+    "workspace",
+  );
 });
 
 test("public campaign BFF is bundled without exposing arbitrary referral APIs", () => {

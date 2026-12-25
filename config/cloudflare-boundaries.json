@@ -25,7 +25,16 @@
     },
     "auth": {
       "worker_name": "frontend-ssr-auth",
-      "route_suffixes": ["/login*", "/register*", "/email-verification*", "/logout*", "/_edge/auth/*"]
+      "route_suffixes": [
+        "/login*",
+        "/register*",
+        "/email-verification*",
+        "/logout*",
+        "/account-recovery*",
+        "/email/*",
+        "/account-deletion*",
+        "/_edge/auth/*"
+      ]
     },
     "console": {
       "worker_name": "frontend-ssr-console",
@@ -33,7 +42,14 @@
     },
     "workspace": {
       "worker_name": "frontend-ssr-workspace",
-      "route_suffixes": ["/ai-workspace*", "/cloud_iac*", "/editor*", "/support*", "/xworkmate*", "/_edge/workspace/*"]
+      "route_suffixes": [
+        "/ai-workspace*",
+        "/cloud_iac*",
+        "/editor*",
+        "/xworkmate",
+        "/xworkmate/*",
+        "/_edge/workspace/*"
+      ]
     }
   }
 }

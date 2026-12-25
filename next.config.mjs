@@ -85,62 +85,42 @@ const nextConfig = {
     const crawlerFile = isDev
       ? "no-store, must-revalidate"
       : "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400";
+    // 首页与全站公共营销页开启 Cloudflare 边缘 1 小时缓存 (s-maxage=3600)
+    // Markdown 内容协商请求走 /agent-markdown，避免边缘将 HTML 与 text/markdown 混存
+    const markdownExemptMissing = [
+      { type: "header", key: "accept", value: ".*text/markdown.*" },
+    ];
+    const publicHtmlCacheRule = (source) => ({
+      source,
+      missing: markdownExemptMissing,
+      headers: [
+        {
+          key: "Cache-Control",
+          value: "public, s-maxage=3600, stale-while-revalidate=86400",
+        },
+      ],
+    });
+    const publicHtmlSources = [
+      "/",
+      "/en",
+      "/products/:path*",
+      "/download/:path*",
+      "/terms",
+      "/privacy",
+      "/prices",
+      "/about",
+      "/company",
+      "/contact",
+      "/support",
+      "/support/:path+",
+      "/referral",
+      "/xworkmate-suite",
+    ];
     return [
-      {
-        // 首页与全站公共营销页开启 Cloudflare 边缘 1 小时缓存 (s-maxage=3600)
-        // Markdown 内容协商请求走 /agent-markdown，避免边缘将 HTML 与 text/markdown 混存
-        source: "/",
-        missing: [
-          { type: "header", key: "accept", value: ".*text/markdown.*" },
-        ],
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, s-maxage=3600, stale-while-revalidate=86400",
-          },
-        ],
-      },
-      {
-        source: "/en",
-        missing: [
-          { type: "header", key: "accept", value: ".*text/markdown.*" },
-        ],
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, s-maxage=3600, stale-while-revalidate=86400",
-          },
-        ],
-      },
-      {
-        source: "/products/:path*",
-        missing: [
-          { type: "header", key: "accept", value: ".*text/markdown.*" },
-        ],
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, s-maxage=3600, stale-while-revalidate=86400",
-          },
-        ],
-      },
-      {
-        source: "/download/:path*",
-        missing: [
-          { type: "header", key: "accept", value: ".*text/markdown.*" },
-        ],
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, s-maxage=3600, stale-while-revalidate=86400",
-          },
-        ],
-      },
+      ...publicHtmlSources.map(publicHtmlCacheRule),
       {
         source: "/docs/:path*",
-        missing: [
-          { type: "header", key: "accept", value: ".*text/markdown.*" },
-        ],
+        missing: markdownExemptMissing,
         headers: [
           {
             key: "Cache-Control",
@@ -150,9 +130,7 @@ const nextConfig = {
       },
       {
         source: "/blogs/:path*",
-        missing: [
-          { type: "header", key: "accept", value: ".*text/markdown.*" },
-        ],
+        missing: markdownExemptMissing,
         headers: [
           {
             key: "Cache-Control",
