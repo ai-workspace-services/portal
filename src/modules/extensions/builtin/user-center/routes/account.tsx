@@ -1,23 +1,6 @@
 "use client";
 
-import { emailCopy } from "@/lib/email-preferences";
-
 import { cloudHubCopy } from "@/lib/cloud-hub-copy";
-
-/**
- * 用户中心 —— Micro SaaS 模版第 2 页
- *
- * 设计稿：shipyard-kit/.github → design-system/micro-saas-模版/02-user-center.html
- *
- * 相对原版的三处结构性改动：
- * 1. 三个引导步骤原本挂三个同等权重的按钮（第 2 步还是最抢眼的蓝色实心），
- *    现在只有「当前待办」那一步用 primary，视线自然落到该点的地方。
- * 2. 加了完成度进度条，把抽象的步骤变成有终点的进度。
- * 3. 流量为空时给 empty state + 出口按钮，而不是留一片白。
- *
- * 数据来源全部沿用既有 SWR key 与 API，没有新增字段，也没有推断任何
- * 服务端未返回的指标。
- */
 
 import { useCallback, useMemo } from "react";
 import BoundaryLink from "@/components/common/BoundaryLink";
@@ -27,6 +10,7 @@ import {
   Activity,
   ArrowRight,
   BookOpen,
+  Check,
   Copy,
   ExternalLink,
   Globe,
@@ -43,7 +27,6 @@ import { formatBytes } from "@lib/format";
 import { isUserCenterFeatureEnabled } from "@lib/featureToggles";
 import { useUserStore } from "@lib/userStore";
 import { useLanguage } from "@i18n/LanguageProvider";
-import { translations } from "@i18n/translations";
 import { hasPublicUserEmail } from "@lib/publicUserIdentity";
 import { resolveAccess } from "@lib/accessControl";
 import { platformOperationsAccessRule } from "../../platform-operations";
@@ -53,12 +36,8 @@ import {
   XdsCard,
   XdsCardBody,
   XdsCardHead,
-  XdsValueBox,
 } from "@/components/ui/xds";
 
-import ConnectedAccountsCard from "../account/ConnectedAccountsCard";
-import MfaSetupPanel from "../account/MfaSetupPanel";
-import PanelSubscriptionCard from "../account/PanelSubscriptionCard";
 import {
   getStoreSubscriptionProvider,
   isActiveSubscriptionRecord,
@@ -67,15 +46,9 @@ import {
   storeProviderShortLabel,
   type SubscriptionStatusRecord,
 } from "../account/SubscriptionStatusCard";
-import SelfServiceSecurityPanel from "../account/SelfServiceSecurityPanel";
-import AccountPolicySecurityPanel from "../components/AccountPolicySecurityPanel";
 import AccountUsagePolicyNotice from "../components/AccountUsagePolicyNotice";
-import ServiceReadinessCard from "../components/ServiceReadinessCard";
 import {
-  IdentityStrip,
   OnboardingProgress,
-  QuotaCard,
-  UsageCard,
   VlessConnectionCard,
 } from "../components/xds/AccountPanels";
 import {
@@ -83,6 +56,7 @@ import {
   fetchAccountUsageBuckets,
   fetchAccountUsageSummary,
 } from "../lib/fetchAccountUsage";
+import { accountSyncPresentation } from "../lib/accountSyncPresentation";
 import { agentNodesKey } from "../lib/agent-nodes-key";
 import { fetchAgentNodes } from "../lib/fetchAgentNodes";
 import type { VlessNode } from "../lib/vless";
@@ -102,10 +76,6 @@ async function fetchSubscriptionRecords(
   };
 }
 
-/**
- * 分钟级桶在客户端聚合成小时 / 天 / 月三档 —— accounts 没有单独的 rollup
- * 接口，这段逻辑与 SubscriptionPanel 保持一致。
- */
 function summarizeUsageBuckets(
   buckets: { bucketStart: string; totalBytes: number }[] | undefined,
 ) {
@@ -125,13 +95,23 @@ function summarizeUsageBuckets(
   return { last1Hour, last24Hours, monthToDate };
 }
 
+function formatDateShort(value: string | null | undefined, zh: boolean) {
+  if (!value || !Number.isFinite(Date.parse(value))) return DASH;
+  return new Date(value).toLocaleDateString(zh ? "zh-CN" : "en");
+}
+
+function formatBytesSafe(value: number | null | undefined) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? formatBytes(value)
+    : DASH;
+}
+
 export default function UserCenterAccountRoute() {
   const router = useRouter();
   const pathname = usePathname();
   const mobile = useXConnectMobile() && pathname === "/panel";
   const { language } = useLanguage();
   const zh = language !== "en";
-  const copy = translations[language].userCenter.account;
 
   const user = useUserStore((state) => state.user);
   const isReadOnlyRole = Boolean(user?.isReadOnly);
@@ -205,8 +185,6 @@ export default function UserCenterAccountRoute() {
     usageSummary?.quotaExhausted === true;
   const credentialsReady =
     Boolean(proxyUuid) && !accessPaused && nodeList.length > 0;
-  // 「验证连接」只有在服务端确实下发了节点、且已经出现过用量时才算完成。
-  // 没有连通性接口，所以不假装知道单个节点通不通。
   const connectionVerified = !accessPaused && nodeList.length > 0 && hasTraffic;
 
   const { data: purchase, error: purchaseError } = useSWR(
@@ -239,7 +217,13 @@ export default function UserCenterAccountRoute() {
     void mutateSubscriptions();
     void mutatePolicy();
     void mutateNodes();
-  }, [mutateBuckets, mutateNodes, mutatePolicy, mutateSubscriptions, mutateUsage]);
+  }, [
+    mutateBuckets,
+    mutateNodes,
+    mutatePolicy,
+    mutateSubscriptions,
+    mutateUsage,
+  ]);
 
   const onboarding = !isReadOnlyRole ? (
     <OnboardingProgress
@@ -338,12 +322,12 @@ export default function UserCenterAccountRoute() {
             <p className="text-[var(--color-text-muted)]">
               {storeProviderManageHint(activeStoreProvider, zh)}
             </p>
-            <a
+            <BoundaryLink
               className="xds-btn xds-btn-primary flex min-h-12 w-full justify-center"
               href="/panel/subscription"
             >
               {zh ? "查看订阅详情" : "View subscription details"}
-            </a>
+            </BoundaryLink>
           </div>
         ) : !isReadOnlyRole && purchase ? (
           <a
@@ -389,150 +373,416 @@ export default function UserCenterAccountRoute() {
     );
   }
 
+  // ── Desktop Compact Overview Data ───────────────────────────────────────
+  const emailDone = Boolean(user?.email);
+  const mfaDone = Boolean(user?.mfaEnabled) && !Boolean(user?.mfaPending);
+  const setupStep1Done = emailDone;
+  const setupStep2Done = credentialsReady;
+  const setupStep3Done = connectionVerified;
+  const completedSteps = [setupStep1Done, setupStep2Done, setupStep3Done].filter(
+    Boolean,
+  ).length;
+  const allReady = completedSteps === 3;
+
+  const plan = usageSummary?.currentPlan;
+  const isUnassignedDefault =
+    usageSummary?.planAssignmentStatus === "unassigned" ||
+    plan?.assigned === false ||
+    plan?.source === "local_catalog_default";
+  const periodEndTs =
+    typeof usageSummary?.periodEnd === "string"
+      ? Date.parse(usageSummary.periodEnd)
+      : Number.NaN;
+  const periodExpired =
+    Number.isFinite(periodEndTs) && periodEndTs <= Date.now();
+
+  const planBadge: {
+    tone: "neutral" | "success" | "warning" | "danger";
+    label: string;
+  } =
+    usageSummary?.networkAccessReason === "trial_exhausted"
+      ? { tone: "danger", label: zh ? "体验已用尽" : "Trial exhausted" }
+      : usageSummary?.quotaExhausted === true
+        ? { tone: "danger", label: zh ? "配额已用尽" : "Quota exhausted" }
+        : isUnassignedDefault || !plan
+          ? { tone: "neutral", label: zh ? "无订阅" : "No plan" }
+          : periodExpired
+            ? { tone: "neutral", label: zh ? "已到期" : "Expired" }
+            : accessPaused
+              ? { tone: "warning", label: zh ? "已暂停" : "Paused" }
+              : usageSummary?.isOneTimeTrial
+                ? { tone: "warning", label: zh ? "试用中" : "Trial" }
+                : { tone: "success", label: zh ? "有效" : "Active" };
+
+  const quotaLimit =
+    usageSummary?.includedQuotaBytes ?? plan?.maxTrafficBytes ?? null;
+  const quotaUsed =
+    usageSummary?.usedBytes ?? usageSummary?.vpsUsedBytes ?? null;
+  const quotaRemaining = usageSummary?.remainingIncludedQuota ?? null;
+  const rawPct =
+    typeof usageSummary?.usagePercent === "number" &&
+    Number.isFinite(usageSummary.usagePercent)
+      ? Math.min(100, Math.max(0, usageSummary.usagePercent))
+      : typeof quotaUsed === "number" &&
+          typeof quotaLimit === "number" &&
+          quotaLimit > 0
+        ? Math.min(100, Math.max(0, (quotaUsed / quotaLimit) * 100))
+        : null;
+  const quotaPctLabel = rawPct !== null ? `${rawPct.toFixed(1)}%` : DASH;
+
+  const syncInfo = accountSyncPresentation(usageSummary, accountPolicy, zh);
+  const balanceValue =
+    typeof usageSummary?.currentBalance === "number" &&
+    Number.isFinite(usageSummary.currentBalance)
+      ? usageSummary.currentBalance.toFixed(2)
+      : DASH;
+
+  const identitySub = [user?.username, showEmail ? user?.email : null]
+    .filter(Boolean)
+    .join(" · ");
+
+  const roleSummary = isReadOnlyRole
+    ? zh
+      ? "只读体验 · 仅查看"
+      : "Read-only demo · View only"
+    : canAccessOperations
+      ? zh
+        ? `${user?.role ?? "admin"} · 运营管理权限`
+        : `${user?.role ?? "admin"} · Operations access`
+      : zh
+        ? "标准用户 · 使用与查看"
+        : "Standard · Use and view";
+
+  const securityBadgeTone: "success" | "warning" =
+    emailDone && mfaDone ? "success" : "warning";
+  const securityBadgeLabel =
+    emailDone && mfaDone
+      ? zh
+        ? "良好"
+        : "Strong"
+      : zh
+        ? "待加固"
+        : "Improve";
+
   return (
     <div className="xds min-w-0 max-w-full" style={{ background: "transparent" }}>
-      <div className="xds-stack min-w-0" style={{ gap: 12 }}>
-        <header className="xds-page-head" style={{ marginBottom: 0, paddingBottom: 0 }}>
-          <div className="xds-row-between">
-            <div className="min-w-0">
-              <h1 className="xds-page-title">
-                {zh ? "开始使用" : "Get started"}
+      <div className="flex min-w-0 flex-col gap-3">
+        {/* 1. Compact Header */}
+        <header className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="m-0 text-xl font-bold tracking-tight text-[var(--color-heading)]">
+                {zh ? "总览" : "Overview"}
               </h1>
-              <p className="xds-page-sub" style={{ marginTop: 2 }}>
-                {zh
-                  ? "按下面的步骤完成账户设置，即可安全使用 XConnect 服务。所有状态均以当前账号 API 返回为准。"
-                  : "Follow the steps below to finish account setup. Every status here reflects what your account's API returns."}
-              </p>
+              {!isReadOnlyRole ? (
+                <XdsBadge tone={allReady ? "success" : "warning"}>
+                  {allReady
+                    ? zh
+                      ? "已就绪 3/3"
+                      : "Ready 3/3"
+                    : zh
+                      ? `待完成 ${completedSteps}/3`
+                      : `Setup ${completedSteps}/3`}
+                </XdsBadge>
+              ) : null}
             </div>
-            <div className="xds-row flex-wrap" style={{ gap: 8 }}>
-              <XdsButton size="sm" onClick={handleRefresh}>
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                {zh ? "刷新状态" : "Refresh"}
-              </XdsButton>
-              <BoundaryLink
-                href="/docs"
-                className="xds-btn xds-btn-secondary xds-btn-sm"
-              >
-                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                {zh ? "部署向导" : "Deployment guide"}
-              </BoundaryLink>
-            </div>
+            <p className="mt-0.5 truncate text-xs text-[var(--color-text-subtle)]">
+              {identitySub || DASH}
+              {" · "}
+              {zh ? "服务端实时同步" : "Synced with accounts API"}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <XdsButton size="sm" onClick={handleRefresh}>
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              {zh ? "刷新" : "Refresh"}
+            </XdsButton>
+            <BoundaryLink
+              href="/docs"
+              className="xds-btn xds-btn-secondary xds-btn-sm"
+            >
+              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+              {zh ? "部署向导" : "Guide"}
+            </BoundaryLink>
+            <BoundaryLink
+              href="/panel/subscription"
+              className="xds-btn xds-btn-primary xds-btn-sm"
+            >
+              {zh ? "管理订阅" : "Subscription"}
+            </BoundaryLink>
           </div>
         </header>
 
+        {/* Slim Operations Entry Bar (admin / operator only) */}
         {canAccessOperations ? (
           <section
-            className="rounded-[var(--radius-xl)] border border-[color:var(--color-primary-border)] bg-[linear-gradient(135deg,var(--color-primary-muted),var(--color-surface))] p-3.5 shadow-[var(--shadow-sm)] sm:px-4 sm:py-3.5"
+            className="flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius-lg)] border border-[color:var(--color-primary-border)] bg-[var(--color-primary-muted)] px-3.5 py-2"
             aria-labelledby="platform-operations-entry-title"
           >
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary)] text-[var(--color-primary-foreground)] dark:bg-[var(--color-action)]">
-                  <Activity className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="xds-t-eyebrow text-[var(--color-primary)]">
-                    Platform Operations
-                  </p>
-                  <h2
-                    id="platform-operations-entry-title"
-                    className="mt-1 text-lg font-semibold text-[var(--color-heading)]"
-                  >
-                    {zh ? "运营操作中心" : "Platform Operations"}
-                  </h2>
-                  <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--color-text-muted)]">
-                    {zh
-                      ? "统一查看跨仓库发布、UAT / PROD 环境与 XConnect 运行状态。敏感操作进入后仍需 MFA 与审批。"
-                      : "Review cross-repository releases, UAT / PROD environments, and XConnect runtime health. Sensitive actions still require MFA and approval."}
-                  </p>
-                </div>
-              </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
               <XdsBadge tone="warning">
-                <ShieldCheck className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                {zh ? "受保护操作" : "Protected operations"}
+                <ShieldCheck className="mr-1 h-3 w-3" aria-hidden="true" />
+                {zh ? "受保护操作" : "Protected"}
               </XdsBadge>
-            </div>
-            <div className="mt-4 flex flex-col gap-3 border-t border-[color:var(--color-primary-border)]/70 pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-[var(--color-text-subtle)]">
-                {zh
-                  ? "仅运营角色可见 · 凭据只在 Workflow 运行时注入"
-                  : "Visible to operations roles · credentials are injected only at workflow runtime"}
-              </p>
-              <BoundaryLink
-                href="/panel/operations"
-                className="xds-btn xds-btn-primary xds-btn-sm"
+              <span
+                id="platform-operations-entry-title"
+                className="font-semibold text-[var(--color-heading)]"
               >
-                {zh ? "打开 Operations 首页" : "Open Operations"}
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </BoundaryLink>
+                <Activity
+                  className="mr-1 inline h-3.5 w-3.5 text-[var(--color-primary)]"
+                  aria-hidden="true"
+                />
+                {zh ? "运营操作中心" : "Platform Operations"}
+              </span>
+              <span className="truncate text-[var(--color-text-muted)]">
+                {zh
+                  ? "跨仓库发布 · UAT / PROD 环境 · 运行态监控"
+                  : "Releases · UAT / PROD · Runtime health"}
+              </span>
             </div>
+            <BoundaryLink
+              href="/panel/operations"
+              className="xds-btn xds-btn-primary xds-btn-sm shrink-0"
+            >
+              {zh ? "打开 Operations" : "Open Operations"}
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </BoundaryLink>
           </section>
         ) : null}
 
-        {/* ── 账号、试用与跨端订阅说明 ── */}
-        <AccountUsagePolicyNotice zh={zh} />
+        {/* Compact Inline Onboarding Bar (ONLY when < 3/3 completed) */}
+        {!isReadOnlyRole && !allReady ? (
+          <section className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-lg)] border border-[color:var(--color-primary-border)] bg-[linear-gradient(90deg,var(--color-primary-muted),var(--color-surface))] px-3.5 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-3">
+              {[
+                { label: zh ? "验证邮箱" : "Verify email", done: setupStep1Done },
+                {
+                  label: zh ? "获取 VLESS 连接" : "Get VLESS config",
+                  done: setupStep2Done,
+                },
+                {
+                  label: zh ? "产生连接验证" : "Verify connection",
+                  done: setupStep3Done,
+                },
+              ].map((step, idx) => (
+                <span
+                  key={step.label}
+                  className={`inline-flex items-center gap-1.5 ${
+                    step.done
+                      ? "font-medium text-emerald-700 dark:text-emerald-400"
+                      : "text-[var(--color-text-muted)]"
+                  }`}
+                >
+                  <span
+                    className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold ${
+                      step.done
+                        ? "bg-emerald-600 text-white"
+                        : "bg-[var(--color-surface-muted)] text-[var(--color-text-subtle)]"
+                    }`}
+                  >
+                    {step.done ? <Check className="h-2.5 w-2.5" /> : idx + 1}
+                  </span>
+                  {step.label}
+                </span>
+              ))}
+            </div>
+            {!mfaDone ? (
+              <XdsButton size="sm" onClick={handleSetupMfa}>
+                {zh ? "绑定 MFA" : "Enable MFA"}
+              </XdsButton>
+            ) : null}
+          </section>
+        ) : null}
 
-        {/* ── 三步引导 ── */}
-        {onboarding}
+        {/* 2. 4-KPI Summary Row */}
+        <section className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          <XdsCard className="min-w-0">
+            <XdsCardBody className="flex h-full flex-col justify-between gap-1.5 px-3.5 py-3">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-xs font-medium text-[var(--color-text-subtle)]">
+                  {zh ? "当前套餐" : "Current plan"}
+                </span>
+                <XdsBadge tone={planBadge.tone}>{planBadge.label}</XdsBadge>
+              </div>
+              <div className="truncate text-lg font-bold text-[var(--color-heading)]">
+                {plan?.displayName ?? DASH}
+              </div>
+              <div className="flex items-center justify-between gap-2 truncate text-[11.5px] text-[var(--color-text-muted)]">
+                <span>
+                  {zh ? "重置 " : "Resets "}
+                  {formatDateShort(usageSummary?.periodEnd, zh)}
+                </span>
+                <span className="truncate">
+                  {activeStoreProvider
+                    ? storeProviderShortLabel(activeStoreProvider)
+                    : zh
+                      ? "跨五端同步"
+                      : "5-platform sync"}
+                </span>
+              </div>
+            </XdsCardBody>
+          </XdsCard>
 
-        {/* ── 账户元信息条 ── */}
-        <IdentityStrip
-          items={[
-            { k: zh ? "账户" : "Account", v: user?.username ?? DASH },
-            {
-              k: zh ? "账户类型" : "Account type",
-              v: isReadOnlyRole
-                ? zh
-                  ? "只读体验"
-                  : "Read-only demo"
-                : zh
-                  ? "标准用户"
-                  : "Standard",
-            },
-            {
-              k: zh ? "邮箱验证" : "Email",
-              v: user?.email ? (
-                <XdsBadge tone="success">{zh ? "已验证" : "Verified"}</XdsBadge>
-              ) : (
-                <XdsBadge tone="warning">
-                  {zh ? "待验证" : "Unverified"}
+          <XdsCard className="min-w-0">
+            <XdsCardBody className="flex h-full flex-col justify-between gap-1.5 px-3.5 py-3">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-xs font-medium text-[var(--color-text-subtle)]">
+                  {usageSummary?.isOneTimeTrial
+                    ? zh
+                      ? "试用额度"
+                      : "Trial quota"
+                    : zh
+                      ? "月度配额"
+                      : "Monthly quota"}
+                </span>
+                <span className="text-[11.5px] font-semibold tabular-nums text-[var(--color-heading)]">
+                  {plan?.unlimited ? (zh ? "不限量" : "∞") : quotaPctLabel}
+                </span>
+              </div>
+              <div className="truncate text-lg font-bold tabular-nums text-[var(--color-heading)]">
+                {formatBytesSafe(quotaUsed)}
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-surface-muted)]">
+                <div
+                  className={`h-full rounded-full ${
+                    rawPct !== null && rawPct >= 80
+                      ? "bg-amber-500"
+                      : "bg-[var(--color-primary)]"
+                  }`}
+                  style={{ width: `${rawPct ?? 0}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2 truncate text-[11.5px] text-[var(--color-text-muted)]">
+                <span>
+                  {zh ? "上限 " : "Cap "}
+                  {plan?.unlimited
+                    ? zh
+                      ? "不限量"
+                      : "Unlimited"
+                    : formatBytesSafe(quotaLimit)}
+                </span>
+                <span>
+                  {zh ? "剩 " : "Left "}
+                  {formatBytesSafe(quotaRemaining)}
+                </span>
+              </div>
+            </XdsCardBody>
+          </XdsCard>
+
+          <XdsCard className="min-w-0">
+            <XdsCardBody className="flex h-full flex-col justify-between gap-1.5 px-3.5 py-3">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-xs font-medium text-[var(--color-text-subtle)]">
+                  {zh ? "实时流量" : "Live traffic"}
+                </span>
+                <span className="text-[11px] tabular-nums text-[var(--color-text-subtle)]">
+                  1h: {formatBytes(breakdown.last1Hour)}
+                </span>
+              </div>
+              <div className="truncate text-lg font-bold tabular-nums text-[var(--color-heading)]">
+                {formatBytes(breakdown.last24Hours)}
+              </div>
+              <div className="flex items-center justify-between gap-2 truncate text-[11.5px] text-[var(--color-text-muted)]">
+                <span>{zh ? "最近 24 小时" : "Last 24h"}</span>
+                <span className="tabular-nums">
+                  {zh ? "本月 " : "MTD "}
+                  {formatBytes(breakdown.monthToDate)}
+                </span>
+              </div>
+            </XdsCardBody>
+          </XdsCard>
+
+          <XdsCard className="min-w-0">
+            <XdsCardBody className="flex h-full flex-col justify-between gap-1.5 px-3.5 py-3">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-xs font-medium text-[var(--color-text-subtle)]">
+                  {zh ? "账户安全" : "Security"}
+                </span>
+                <XdsBadge tone={securityBadgeTone}>
+                  {securityBadgeLabel}
                 </XdsBadge>
-              ),
-            },
-            {
-              k: zh ? "安全强度" : "Security",
-              v:
-                user?.mfaEnabled && !user?.mfaPending ? (
-                  <XdsBadge tone="success">
-                    {zh ? "MFA 已启用" : "MFA on"}
-                  </XdsBadge>
-                ) : (
-                  <XdsBadge tone="warning">
-                    {zh ? "建议启用 MFA" : "Enable MFA"}
-                  </XdsBadge>
-                ),
-            },
-            {
-              k: zh ? "账户权限" : "Permissions",
-              v: isReadOnlyRole
-                ? zh
-                  ? "仅查看"
-                  : "View only"
-                : zh
-                  ? "使用服务与查看"
-                  : "Use and view",
-            },
-          ]}
-        />
+              </div>
+              <div className="text-sm font-semibold leading-snug text-[var(--color-heading)]">
+                <div>
+                  {emailDone
+                    ? zh
+                      ? "邮箱已验证"
+                      : "Email verified"
+                    : zh
+                      ? "邮箱待验证"
+                      : "Email unverified"}
+                </div>
+                <div>
+                  {mfaDone
+                    ? zh
+                      ? "MFA 已启用"
+                      : "MFA enabled"
+                    : user?.mfaPending
+                      ? zh
+                        ? "MFA 待确认"
+                        : "MFA pending"
+                      : zh
+                        ? "MFA 未启用"
+                        : "MFA not set"}
+                </div>
+              </div>
+              <div className="truncate text-[11.5px] text-[var(--color-text-muted)]">
+                {roleSummary}
+              </div>
+            </XdsCardBody>
+          </XdsCard>
+        </section>
 
-        {/* ── 连接凭据 ── */}
-        <section
-          className="xds-grid"
-          style={{ gridTemplateColumns: "minmax(0, 1fr)" }}
-        >
-          <XdsCard className="xds-uuid-card">
+        {/* 3. Two-Column Core Workspace */}
+        <section className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {/* Left: Quick Connect */}
+          <XdsCard className="min-w-0">
             <XdsCardHead
-              title={zh ? "代理 UUID" : "Proxy UUID"}
+              title={zh ? "快速连接" : "Quick connect"}
+              actions={
+                <XdsBadge tone={credentialsReady ? "success" : "warning"}>
+                  {credentialsReady
+                    ? zh
+                      ? "节点已下发"
+                      : "Ready"
+                    : accessPaused
+                      ? zh
+                        ? "已暂停"
+                        : "Paused"
+                      : zh
+                        ? "待配置"
+                        : "Pending"}
+                </XdsBadge>
+              }
+            />
+            <XdsCardBody className="flex flex-col gap-3 px-3.5 pb-3.5 pt-0">
+              <VlessConnectionCard
+                accountId={user?.id}
+                proxyUuid={proxyUuid}
+                nodes={nodeList}
+                zh={zh}
+                onRefresh={handleRefresh}
+                embedded
+                accessPaused={accessPaused}
+              />
+              <div className="flex items-center justify-between border-t border-[color:var(--color-surface-border)] pt-2.5 text-xs text-[var(--color-text-muted)]">
+                <span>
+                  {zh ? "数据来源：accounts.svc.plus" : "Source: accounts.svc.plus"}
+                </span>
+                <BoundaryLink
+                  href="/panel/subscription?section=usage"
+                  className="font-medium text-[var(--color-primary)] hover:underline"
+                >
+                  {zh ? "用量明细 ›" : "Usage details ›"}
+                </BoundaryLink>
+              </div>
+            </XdsCardBody>
+          </XdsCard>
+
+          {/* Right: Proxy UUID & Sync Runtime */}
+          <XdsCard className="min-w-0">
+            <XdsCardHead
+              title={zh ? "代理凭据与同步状态" : "Credentials & sync"}
               actions={
                 <XdsButton
                   variant="ghost"
@@ -542,51 +792,69 @@ export default function UserCenterAccountRoute() {
                   aria-label={zh ? "复制代理 UUID" : "Copy proxy UUID"}
                 >
                   <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  {zh ? "复制" : "Copy"}
+                  {zh ? "复制 UUID" : "Copy UUID"}
                 </XdsButton>
               }
             />
-            <XdsCardBody>
-              <XdsValueBox>{proxyUuid ?? DASH}</XdsValueBox>
-              <p className="xds-t-caption xds-mt-12">
+            <XdsCardBody className="flex flex-col gap-3 px-3.5 pb-3.5 pt-0">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[color:var(--color-surface-border)] bg-[var(--color-surface-muted)] px-2.5 py-2 font-mono text-xs text-[var(--color-heading)]">
+                <span className="truncate">{proxyUuid ?? DASH}</span>
+                <span className="shrink-0 font-sans text-[11px] text-[var(--color-text-subtle)]">
+                  proxyUuid
+                </span>
+              </div>
+
+              <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2">
+                <div className="flex items-center justify-between gap-2 border-b border-dashed border-[color:var(--color-surface-border)] py-1.5">
+                  <dt className="text-[var(--color-text-subtle)]">
+                    {zh ? "策略组" : "Groups"}
+                  </dt>
+                  <dd className="truncate font-medium text-[var(--color-heading)]">
+                    {syncInfo.groupsLabel}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2 border-b border-dashed border-[color:var(--color-surface-border)] py-1.5">
+                  <dt className="text-[var(--color-text-subtle)]">
+                    {zh ? "同步状态" : "Sync"}
+                  </dt>
+                  <dd>
+                    <XdsBadge tone={syncInfo.tone}>{syncInfo.label}</XdsBadge>
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2 py-1.5">
+                  <dt className="text-[var(--color-text-subtle)]">
+                    {zh ? "账户余额" : "Balance"}
+                  </dt>
+                  <dd className="font-medium tabular-nums text-[var(--color-heading)]">
+                    {balanceValue}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2 py-1.5">
+                  <dt className="text-[var(--color-text-subtle)]">
+                    {zh ? "统计延迟" : "Sync delay"}
+                  </dt>
+                  <dd className="font-medium tabular-nums text-[var(--color-heading)]">
+                    {syncInfo.delayLabel}
+                  </dd>
+                </div>
+              </dl>
+
+              <p className="m-0 text-[11.5px] leading-relaxed text-[var(--color-text-muted)]">
                 {zh
-                  ? "访问代理节点的凭据，可独立于账户身份轮换。"
-                  : "The credential used to reach proxy nodes; rotates independently of account identity."}
+                  ? "访问代理节点的凭据，可独立于账户身份轮换。MFA、OAuth 绑定与邮件偏好已统一收拢至「身份平面」。"
+                  : "Proxy credential rotates independently of account identity. Manage MFA, OAuth links, and email preferences under Identity."}
               </p>
 
-              <div className="xds-divider" style={{ margin: "16px 0" }} />
-
-              <div className="xds-sec-row">
-                <span className="xds-t-caption">
-                  {zh ? "用户名" : "Username"}
+              <div className="mt-auto flex items-center justify-between border-t border-[color:var(--color-surface-border)] pt-2.5 text-xs text-[var(--color-text-muted)]">
+                <span>
+                  {zh ? "安全与账号设置" : "Security & account settings"}
                 </span>
-                <span className="xds-t-body-sm" style={{ fontWeight: 500 }}>
-                  {user?.username ?? DASH}
-                </span>
-              </div>
-              <div className="xds-sec-row">
-                <span className="xds-t-caption">{zh ? "邮箱" : "Email"}</span>
-                <span className="xds-t-body-sm xds-t-mono">
-                  {showEmail ? user?.email : DASH}
-                </span>
-              </div>
-              <div className="xds-sec-row">
-                <span className="xds-t-caption">
-                  {zh ? "多因素认证" : "Multi-factor auth"}
-                </span>
-                {user?.mfaEnabled && !user?.mfaPending ? (
-                  <XdsBadge tone="success">
-                    {zh ? "已启用" : "Enabled"}
-                  </XdsBadge>
-                ) : user?.mfaPending ? (
-                  <XdsBadge tone="warning">
-                    {zh ? "待确认" : "Pending"}
-                  </XdsBadge>
-                ) : (
-                  <XdsBadge tone="warning">
-                    {zh ? "未设置" : "Not set"}
-                  </XdsBadge>
-                )}
+                <BoundaryLink
+                  href="/panel/account"
+                  className="font-medium text-[var(--color-primary)] hover:underline"
+                >
+                  {zh ? "前往身份平面 ›" : "Open Identity ›"}
+                </BoundaryLink>
               </div>
             </XdsCardBody>
           </XdsCard>
@@ -594,114 +862,89 @@ export default function UserCenterAccountRoute() {
 
         {/* ── Cloud hub 全球算力网格（默认关闭特性） ── */}
         {showCloudHubTopology ? (
-          <section className="xds-grid" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
-            <XdsCard className="overflow-hidden border border-slate-200/80 dark:border-slate-800 bg-gradient-to-r from-blue-50/40 via-white to-indigo-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-slate-850">
-              <XdsCardHead
-                title={
-                  <div className="flex items-center gap-2">
-                    <Globe className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                    <span>{cloudHubCopy[language].computeTopology}</span>
-                    <XdsBadge tone="success">{zh ? "48+ PoPs 已联通" : "48+ PoPs Connected"}</XdsBadge>
+          <XdsCard className="overflow-hidden border border-slate-200/80 bg-gradient-to-r from-blue-50/40 via-white to-indigo-50/40 dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-850">
+            <XdsCardHead
+              title={
+                <div className="flex items-center gap-2">
+                  <Globe className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  <span>{cloudHubCopy[language].computeTopology}</span>
+                  <XdsBadge tone="success">
+                    {zh ? "48+ PoPs 已联通" : "48+ PoPs Connected"}
+                  </XdsBadge>
+                </div>
+              }
+              actions={
+                <div className="flex flex-wrap items-center gap-2">
+                  <BoundaryLink
+                    href="/panel/cloud-hub"
+                    className="xds-btn xds-btn-primary xds-btn-sm inline-flex items-center gap-1.5"
+                  >
+                    <Network className="h-3.5 w-3.5" />
+                    <span>{zh ? "控制台拓扑" : "Console Topology"}</span>
+                  </BoundaryLink>
+                  <BoundaryLink
+                    href="/products/cloud-hub"
+                    className="xds-btn xds-btn-secondary xds-btn-sm inline-flex items-center gap-1.5"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>{zh ? "产品全景页" : "Product Showcase"}</span>
+                  </BoundaryLink>
+                </div>
+              }
+            />
+            <XdsCardBody>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl border border-slate-200/70 bg-white/70 p-3.5 dark:border-slate-800 dark:bg-slate-850/70">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {zh ? "核心 PoP 节点" : "Core PoPs"}
                   </div>
-                }
-                actions={
-                  <div className="flex flex-wrap items-center gap-2">
-                    <BoundaryLink
-                      href="/panel/cloud-hub"
-                      className="xds-btn xds-btn-primary xds-btn-sm inline-flex items-center gap-1.5"
-                    >
-                      <Network className="h-3.5 w-3.5" />
-                      <span>{zh ? "控制台拓扑" : "Console Topology"}</span>
-                    </BoundaryLink>
-                    <BoundaryLink
-                      href="/products/cloud-hub"
-                      className="xds-btn xds-btn-secondary xds-btn-sm inline-flex items-center gap-1.5"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      <span>{zh ? "产品全景页" : "Product Showcase"}</span>
-                    </BoundaryLink>
+                  <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">
+                    48+ 节点
                   </div>
-                }
-              />
-              <XdsCardBody>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-850/70 p-3.5">
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{zh ? "核心 PoP 节点" : "Core PoPs"}</div>
-                    <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">48+ 节点</div>
-                    <div className="mt-0.5 text-xs text-slate-500">亚太 (18) · 欧洲 (15) · 美洲 (15)</div>
-                  </div>
-                  <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-850/70 p-3.5">
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{zh ? "算力规格池" : "Compute Pool"}</div>
-                    <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">512+ vCPU</div>
-                    <div className="mt-0.5 text-xs text-slate-500">AMD EPYC · Ampere ARM64</div>
-                  </div>
-                  <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-850/70 p-3.5">
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{zh ? "AI 加速卡" : "AI Acceleration"}</div>
-                    <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">H100 / Ada / A100</div>
-                    <div className="mt-0.5 text-xs text-slate-500">Tensor Core · vLLM / Ollama</div>
-                  </div>
-                  <div className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-850/70 p-3.5">
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{zh ? "多云 VPS 矩阵" : "VPS Matrix"}</div>
-                    <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">5 大主流厂商</div>
-                    <div className="mt-0.5 text-xs text-slate-500">Vultr · Linode · Hetzner · Contabo · UCloud</div>
+                  <div className="mt-0.5 text-xs text-slate-500">
+                    亚太 (18) · 欧洲 (15) · 美洲 (15)
                   </div>
                 </div>
-              </XdsCardBody>
-            </XdsCard>
-          </section>
+                <div className="rounded-xl border border-slate-200/70 bg-white/70 p-3.5 dark:border-slate-800 dark:bg-slate-850/70">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {zh ? "算力规格池" : "Compute Pool"}
+                  </div>
+                  <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">
+                    512+ vCPU
+                  </div>
+                  <div className="mt-0.5 text-xs text-slate-500">
+                    AMD EPYC · Ampere ARM64
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200/70 bg-white/70 p-3.5 dark:border-slate-800 dark:bg-slate-850/70">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {zh ? "AI 加速卡" : "AI Acceleration"}
+                  </div>
+                  <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">
+                    H100 / Ada / A100
+                  </div>
+                  <div className="mt-0.5 text-xs text-slate-500">
+                    Tensor Core · vLLM / Ollama
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200/70 bg-white/70 p-3.5 dark:border-slate-800 dark:bg-slate-850/70">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {zh ? "多云 VPS 矩阵" : "VPS Matrix"}
+                  </div>
+                  <div className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">
+                    5 大主流厂商
+                  </div>
+                  <div className="mt-0.5 text-xs text-slate-500">
+                    Vultr · Linode · Hetzner · Contabo · UCloud
+                  </div>
+                </div>
+              </div>
+            </XdsCardBody>
+          </XdsCard>
         ) : null}
 
-        {isReadOnlyRole ? (
-          <VlessConnectionCard
-            accountId={user?.id}
-            proxyUuid={proxyUuid}
-            nodes={nodeList}
-            zh={zh}
-          />
-        ) : null}
-
-        {/* ── 订阅（含 App IAP / 网页订阅来源） ── */}
-        <PanelSubscriptionCard
-          records={subscriptionRecords}
-          usageSummary={usageSummary}
-          zh={zh}
-        />
-
-        {/* ── 实时流量 + 配额 ── */}
-        <section className="xds-grid xds-usage-quota-grid">
-          <UsageCard
-            zh={zh}
-            breakdown={breakdown}
-            hasTraffic={hasTraffic}
-            sourceOfTruth={usageSummary?.sourceOfTruth}
-          />
-          <QuotaCard zh={zh} usage={usageSummary} policy={accountPolicy} />
-        </section>
-
-        {/* ── 策略与安全 ── */}
-        <section className="xds-stack">
-          <div className="xds-sec-head" style={{ maxWidth: "none" }}>
-            <span className="xds-t-eyebrow">Policy &amp; security</span>
-            <h2 className="xds-t-h2">
-              {zh ? "策略与安全" : "Policy and security"}
-            </h2>
-          </div>
-          <BoundaryLink
-            href="/email/preferences"
-            className="inline-flex min-h-11 items-center rounded-md border border-[color:var(--color-surface-border)] px-4 py-2 text-sm font-medium"
-          >
-            {emailCopy(language).manageOwn}
-          </BoundaryLink>
-          <AccountPolicySecurityPanel
-            mfaEnabled={Boolean(user?.mfaEnabled)}
-            mfaPending={Boolean(user?.mfaPending)}
-            canManageMfa={!isReadOnlyRole}
-          />
-          {!isReadOnlyRole ? <ConnectedAccountsCard zh={zh} /> : null}
-          {!isReadOnlyRole ? <ServiceReadinessCard /> : null}
-          {!isReadOnlyRole ? <SelfServiceSecurityPanel /> : null}
-          {!isReadOnlyRole ? <MfaSetupPanel showSummary={false} /> : null}
-        </section>
+        {/* 4. Collapsible Single-Line Policy Strip */}
+        <AccountUsagePolicyNotice zh={zh} collapsible />
       </div>
     </div>
   );
