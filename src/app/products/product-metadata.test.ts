@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { headersMock, getProductMock } = vi.hoisted(() => ({
   headersMock: vi.fn(),
@@ -33,11 +33,37 @@ function mockRequestHeaders(values: Record<string, string>) {
   });
 }
 
+const ORIGINAL_DOCS_SERVICE_URL = process.env.DOCS_SERVICE_URL;
+
 describe("product subdomain metadata and dynamic product SEO", () => {
   beforeEach(() => {
     headersMock.mockReset();
     getProductMock.mockReset();
     getProductMock.mockResolvedValue(null);
+    delete process.env.DOCS_SERVICE_URL;
+  });
+
+  afterEach(() => {
+    if (ORIGINAL_DOCS_SERVICE_URL === undefined) {
+      delete process.env.DOCS_SERVICE_URL;
+    } else {
+      process.env.DOCS_SERVICE_URL = ORIGINAL_DOCS_SERVICE_URL;
+    }
+  });
+
+  it("short-circuits docsServiceClient getProduct when DOCS_SERVICE_URL is unset", async () => {
+    mockRequestHeaders({ host: "xworktech.com" });
+    const meta = await generateSlugProductMetadata({
+      params: Promise.resolve({ slug: "xconnect-zero" }),
+    });
+    expect(getProductMock).not.toHaveBeenCalled();
+    expect(meta.title).toContain("XConnect Zero");
+
+    process.env.DOCS_SERVICE_URL = "https://docs.internal.test";
+    await generateSlugProductMetadata({
+      params: Promise.resolve({ slug: "xconnect-zero" }),
+    });
+    expect(getProductMock).toHaveBeenCalledWith("xconnect-zero");
   });
 
   it("includes /products/xconnect-zero in publicProductRoutes", () => {

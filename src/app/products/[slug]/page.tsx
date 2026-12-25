@@ -58,8 +58,10 @@ interface ProductSlugPageProps {
 async function resolveProductBySlug(
   slug: string,
 ): Promise<WebsiteProductPayload | null> {
-  // 1. Try to fetch dynamic content from content-service (Git backed)
-  let product: WebsiteProductPayload | null = await getProduct(slug);
+  // 1. Short-circuit dead docs-svc calls immediately when DOCS_SERVICE_URL is unset.
+  let product: WebsiteProductPayload | null = process.env.DOCS_SERVICE_URL?.trim()
+    ? await getProduct(slug)
+    : null;
 
   // 2. Fallback to static snapshot if content-service is offline or product not indexed yet
   if (!product && STATIC_FALLBACKS[slug]) {

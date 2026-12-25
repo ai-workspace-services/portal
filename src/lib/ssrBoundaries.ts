@@ -19,7 +19,11 @@
  * 不存在跨界，一律走 next/link。
  */
 
-export type BoundaryRoute = { prefix: string; boundary: string };
+export type BoundaryRoute = {
+  prefix: string;
+  boundary: string;
+  exact?: boolean;
+};
 
 /** 当前 build 属于哪个 boundary；单体构建为空。 */
 const CURRENT_BOUNDARY = (
@@ -45,8 +49,17 @@ function parseRoutes(raw: string | undefined): BoundaryRoute[] {
           typeof (entry as BoundaryRoute).prefix === "string" &&
           typeof (entry as BoundaryRoute).boundary === "string",
       )
-      .map((entry) => ({ prefix: entry.prefix, boundary: entry.boundary }))
-      .sort((a, b) => b.prefix.length - a.prefix.length);
+      .map((entry) => ({
+        prefix: entry.prefix,
+        boundary: entry.boundary,
+        ...(entry.exact ? { exact: true } : {}),
+      }))
+      .sort((a, b) => {
+        if (b.prefix.length !== a.prefix.length) {
+          return b.prefix.length - a.prefix.length;
+        }
+        return Number(Boolean(b.exact)) - Number(Boolean(a.exact));
+      });
   } catch {
     return [];
   }
@@ -59,7 +72,8 @@ const BOUNDARY_ROUTES = parseRoutes(
 
 /** 未被任何前缀命中的路径归属的 boundary（public 兜底 `/*`）。 */
 const DEFAULT_BOUNDARY =
-  BOUNDARY_ROUTES.find((route) => route.prefix === "/")?.boundary ?? "public";
+  BOUNDARY_ROUTES.find((route) => route.prefix === "/" && !route.exact)
+    ?.boundary ?? "public";
 
 export function isExternalHref(href: string): boolean {
   return /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//");
@@ -77,11 +91,15 @@ function resolveBoundary(href: string): string | undefined {
   }
 
   for (const route of BOUNDARY_ROUTES) {
-    if (route.prefix === "/") {
+    if (route.prefix === "/" && !route.exact) {
       continue;
     }
-    // 前缀语义和 Cloudflare route（`/xworkmate*`）、frontend-router 保持一致：
-    // 纯 startsWith，所以 /xworkmate* 同时覆盖 /xworkmate-suite。
+    if (route.exact) {
+      if (pathname === route.prefix) {
+        return route.boundary;
+      }
+      continue;
+    }
     if (pathname.startsWith(route.prefix)) {
       return route.boundary;
     }

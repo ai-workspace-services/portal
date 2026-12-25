@@ -1,0 +1,337 @@
+name: Portal Public Edge Pages Pipeline
+run-name: Portal Public Edge Pages / ${{ github.ref_name }} (${{ github.sha }})
+
+# Deploys the pure-static `static-dashboard` export to Cloudflare Pages
+# (`ai-workspace-portal-prod`). Zero Worker invocation quota is consumed for
+# static marketing, legal/compliance, and product HTML.
+#
+# Auth, Console, and Account APIs remain strictly VPS-pinned; this workflow
+# NEVER deploys `auth` or `console` Workers.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/portal-public-edge-pipeline.yml"
+      - "static-dashboard/**"
+      - "src/app/**"
+      - "src/components/**"
+      - "src/data/**"
+      - "src/i18n/**"
+      - "src/lib/**"
+      - "src/modules/products/**"
+      - "public/**"
+      - "scripts/prepare-static-content-routes.mjs"
+      - "scripts/generate-static-redirects.mjs"
+      - "scripts/prebuild.sh"
+      - "scripts/sync-content.sh"
+      - "scripts/sync-ebooks.ts"
+      - "scripts/generate-content.ts"
+      - "scripts/validate-website-content.ts"
+      - "package.json"
+      - "yarn.lock"
+  workflow_dispatch:
+    inputs:
+      website_content_ref:
+        description: Optional shipyard-kit/knowledge branch, tag, or commit SHA (defaults to main)
+        required: false
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portal-public-edge-prod
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build static-dashboard Pages bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      WEBSITE_CONTENT_REPOSITORY: https://github.com/shipyard-kit/knowledge.git
+      WEBSITE_CONTENT_REF: ${{ inputs.website_content_ref || 'main' }}
+      WEBSITE_CONTENT_SUBDIR: content/website
+      SKIP_CONTENTLAYER: "true"
+      CONTENT_LANGUAGE_MODE: static
+      NEXT_PUBLIC_SITE_URL: https://xworktech.com
+      NEXT_PUBLIC_APP_BASE_URL: https://xworktech.com
+      NEXT_PUBLIC_CONSOLE_ORIGIN: https://console.svc.plus
+      NEXT_PUBLIC_RUNTIME_ENVIRONMENT: prod
+      PORTAL_DEPLOYMENT_ENV: prod
+      CI: "true"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install locked dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Build static-dashboard static export
+        run: yarn build:static-dashboard
+
+      - name: Verify static-dashboard Pages route boundary
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+
+          const root = 'static-dashboard/out';
+          if (!fs.existsSync(root)) throw new Error('static-dashboard/out is missing');
+
+          const files = [];
+          const walk = (directory) => {
+            for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+              const absolute = path.join(directory, entry.name);
+              const relative = path.relative(root, absolute).split(path.sep).join('/');
+              if (entry.isSymbolicLink()) throw new Error(`Pages artifact contains symlink: ${relative}`);
+              if (entry.isDirectory()) walk(absolute);
+              else if (entry.isFile()) files.push(relative);
+            }
+          };
+          walk(root);
+
+          const requiredRoutes = [
+            'index.html',
+            'en/index.html',
+            'about/index.html',
+            'company/index.html',
+            'contact/index.html',
+            'prices/index.html',
+            'privacy/index.html',
+            'terms/index.html',
+            'services/index.html',
+            'support/index.html',
+            'support/discussions/index.html',
+            'xworkmate-suite/index.html',
+            'referral/index.html',
+            'products/index.html',
+            'products/xconnect/index.html',
+            'products/xconnect/referral/index.html',
+            'products/xconnect-zero/index.html',
+            'products/xworkmate/index.html',
+            'products/open-platform/index.html',
+            'products/ai-workspace/index.html',
+            'products/cloud-hub/index.html',
+            'xconnect/index.html',
+            'xscopehub/index.html',
+            'xcloudflow/index.html',
+            'global-mesh/index.html',
+            '404.html',
+          ];
+
+          for (const required of requiredRoutes) {
+            if (!files.includes(required)) {
+              throw new Error(`static-dashboard/out is missing required exported route: ${required}`);
+            }
+          }
+
+          if (!files.some((file) => file.startsWith('_next/static/') && /\.(?:js|css)$/.test(file))) {
+            throw new Error('static-dashboard/out is missing _next/static assets');
+          }
+
+          const forbiddenPattern =
+            /^(?:panel|login|register|logout|dashboard|referrals|email-verification|account-recovery|account-deletion|email|api|ai-workspace|cloud_iac|xworkmate)(?:\/|$)/;
+          const leaked = files.filter((file) => forbiddenPattern.test(file));
+          if (leaked.length > 0) {
+            throw new Error(`static-dashboard/out leaked non-public routes: ${leaked.join(', ')}`);
+          }
+
+          const digest = crypto.createHash('sha256');
+          for (const file of files.sort()) {
+            digest.update(file);
+            digest.update(fs.readFileSync(path.join(root, file)));
+          }
+          console.log(
+            `Verified ${files.length} static-dashboard Pages files across ${requiredRoutes.length - 1} routes (sha256 ${digest.digest('hex')}).`,
+          );
+          NODE
+
+      - name: Upload verified static-dashboard Pages bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-static-dashboard-${{ github.sha }}
+          path: static-dashboard/out
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Deploy static-dashboard to Cloudflare Pages (prod)
+    needs: build
+    if: >-
+      github.repository == 'shipyard-kit/portal' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: prod
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PAGES_PROJECT: ai-workspace-portal-prod
+      PAGES_ORIGIN: https://ai-workspace-portal-prod.pages.dev
+    steps:
+      - name: Check out main for locked Wrangler dependencies
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install locked dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Download verified static-dashboard artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: portal-static-dashboard-${{ github.sha }}
+          path: static-dashboard/out
+
+      - name: Read Cloudflare Pages credentials through Vault OIDC
+        id: vault
+        uses: hashicorp/vault-action@v4
+        with:
+          url: https://vault.svc.plus
+          method: jwt
+          role: github-actions-portal-public-edge-prod
+          jwtGithubAudience: vault
+          exportEnv: false
+          exportToken: false
+          secrets: |
+            kv/data/prod/serverless/cloudflare CLOUDFLARE_ACCOUNT_ID | CLOUDFLARE_ACCOUNT_ID ;
+            kv/data/prod/serverless/cloudflare CLOUDFLARE_API_TOKEN | CLOUDFLARE_API_TOKEN
+
+      - name: Verify Cloudflare Pages project contract
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.vault.outputs.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ steps.vault.outputs.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node --input-type=module <<'NODE'
+          const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+          const token = process.env.CLOUDFLARE_API_TOKEN;
+          const projectName = process.env.PAGES_PROJECT;
+          if (!account || !token) throw new Error('Cloudflare publishing identity is incomplete');
+
+          const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/pages/projects/${encodeURIComponent(projectName)}`;
+          const response = await fetch(url, {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: AbortSignal.timeout(30000),
+          });
+          if (!response.ok) throw new Error(`Cloudflare Pages project preflight failed (${response.status})`);
+          const body = await response.json();
+          const project = body?.result;
+          const domains = project?.domains ?? [];
+          const forbiddenDomains = domains.filter((domain) =>
+            ['console.svc.plus', 'accounts.svc.plus'].includes(String(domain).toLowerCase()),
+          );
+          if (!body?.success || project?.name !== projectName || project?.production_branch !== 'main' || forbiddenDomains.length > 0) {
+            throw new Error(
+              `Cloudflare Pages project ${projectName} violates production branch or VPS-owned domain boundary`,
+            );
+          }
+          console.log(`Verified Cloudflare Pages project ${projectName} (production_branch=main).`);
+          NODE
+
+      - name: Deploy static-dashboard to Cloudflare Pages
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.vault.outputs.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ steps.vault.outputs.CLOUDFLARE_API_TOKEN }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          yarn exec wrangler pages deploy static-dashboard/out \
+            --project-name "$PAGES_PROJECT" \
+            --branch main \
+            --commit-hash "$COMMIT_SHA" \
+            --commit-message "Portal static-dashboard Pages (${COMMIT_SHA:0:8})"
+
+      - name: Post-deploy smoke checks on exported CF Pages routes
+        run: |
+          set -euo pipefail
+          routes=(
+            "/"
+            "/en/"
+            "/about/"
+            "/company/"
+            "/contact/"
+            "/prices/"
+            "/privacy/"
+            "/terms/"
+            "/services/"
+            "/support/"
+            "/support/discussions/"
+            "/xworkmate-suite/"
+            "/referral/"
+            "/products/"
+            "/products/xconnect/"
+            "/products/xconnect/referral/"
+            "/products/xconnect-zero/"
+            "/products/xworkmate/"
+            "/products/open-platform/"
+            "/products/ai-workspace/"
+            "/products/cloud-hub/"
+            "/xconnect/"
+            "/xscopehub/"
+            "/xcloudflow/"
+            "/global-mesh/"
+          )
+
+          # Wait briefly for Cloudflare Pages edge propagation before probing.
+          for attempt in $(seq 1 12); do
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' "${PAGES_ORIGIN}/products/xconnect-zero/" || true)
+            if [[ "$status" == "200" ]]; then
+              break
+            fi
+            sleep 5
+          done
+
+          for route in "${routes[@]}"; do
+            url="${PAGES_ORIGIN}${route}"
+            body_file=$(mktemp)
+            status=$(curl --silent --show-error --location --max-redirs 3 --output "$body_file" --write-out '%{http_code}' "$url")
+            if [[ "$status" != "200" ]]; then
+              echo "::error::Expected HTTP 200 for ${url}, got ${status}"
+              rm -f "$body_file"
+              exit 1
+            fi
+            if ! grep -qi "<html" "$body_file"; then
+              echo "::error::Response for ${url} does not look like HTML"
+              rm -f "$body_file"
+              exit 1
+            fi
+            rm -f "$body_file"
+            echo "OK 200 ${route}"
+          done
+
+          for vps_only in "/login" "/panel" "/api/ping"; do
+            url="${PAGES_ORIGIN}${vps_only}"
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' "$url")
+            if [[ "$status" == "200" ]]; then
+              echo "::error::VPS-only route ${vps_only} unexpectedly returned HTTP 200 on CF Pages"
+              exit 1
+            fi
+            echo "OK ${status} (not served statically) ${vps_only}"
+          done

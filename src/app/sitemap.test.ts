@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { headersMock } = vi.hoisted(() => ({
+const { headersMock, getDocCollectionsMock } = vi.hoisted(() => ({
   headersMock: vi.fn(),
+  getDocCollectionsMock: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({
@@ -9,12 +10,12 @@ vi.mock("next/headers", () => ({
 }));
 
 vi.mock("@/lib/docsServiceClient", () => ({
-  getDocCollections: vi.fn(async () => [
-    { slug: "xworkmate", versions: [{ slug: "start" }] },
-  ]),
+  getDocCollections: getDocCollectionsMock,
 }));
 
 import sitemap from "./sitemap";
+
+const ORIGINAL_DOCS_SERVICE_URL = process.env.DOCS_SERVICE_URL;
 
 function mockRequestHeaders(values: Record<string, string>) {
   const normalized = Object.fromEntries(
@@ -28,9 +29,36 @@ function mockRequestHeaders(values: Record<string, string>) {
 describe("generated public sitemap", () => {
   beforeEach(() => {
     headersMock.mockReset();
+    getDocCollectionsMock.mockReset();
+    getDocCollectionsMock.mockResolvedValue([
+      { slug: "xworkmate", versions: [{ slug: "start" }] },
+    ]);
+    delete process.env.DOCS_SERVICE_URL;
+  });
+
+  afterEach(() => {
+    if (ORIGINAL_DOCS_SERVICE_URL === undefined) {
+      delete process.env.DOCS_SERVICE_URL;
+    } else {
+      process.env.DOCS_SERVICE_URL = ORIGINAL_DOCS_SERVICE_URL;
+    }
+  });
+
+  it("short-circuits docsServiceClient when DOCS_SERVICE_URL is unset", async () => {
+    mockRequestHeaders({ "x-forwarded-host": "xworktech.com" });
+
+    const entries = await sitemap();
+    const urls = entries.map(({ url }) => url);
+
+    expect(getDocCollectionsMock).not.toHaveBeenCalled();
+    expect(urls).toContain("https://xworktech.com/");
+    expect(urls).toContain("https://xworktech.com/products");
+    expect(urls).toContain("https://xworktech.com/products/xconnect-zero");
+    expect(urls).not.toContain("https://xworktech.com/docs/xworkmate/start");
   });
 
   it("includes overview, canonical products, company resources and content details without accounts on xworktech.com", async () => {
+    process.env.DOCS_SERVICE_URL = "https://docs.internal.test";
     mockRequestHeaders({ "x-forwarded-host": "xworktech.com" });
 
     const entries = await sitemap();

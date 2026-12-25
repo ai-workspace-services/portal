@@ -26,7 +26,15 @@ let cachedDocsEntries: MetadataRoute.Sitemap | null = null;
 let cachedDocsExpiresAt = 0;
 let inflightDocsPromise: Promise<MetadataRoute.Sitemap> | null = null;
 
+function isDocsServiceConfigured(): boolean {
+  return Boolean(process.env.DOCS_SERVICE_URL?.trim());
+}
+
 async function resolveCachedDocCatalogEntries(): Promise<MetadataRoute.Sitemap> {
+  if (!isDocsServiceConfigured()) {
+    return [];
+  }
+
   if (process.env.VITEST) {
     const collections = await Promise.all([
       getDocCollections("zh", { summary: true }),
