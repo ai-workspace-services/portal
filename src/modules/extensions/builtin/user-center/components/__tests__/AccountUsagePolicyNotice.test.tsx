@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import AccountUsagePolicyNotice from "../AccountUsagePolicyNotice";
@@ -42,6 +42,20 @@ describe("AccountUsagePolicyNotice", () => {
       screen.getByText(
         /accounts\.svc\.plus email and syncs automatically across iOS, macOS, Android, Windows, and Linux/i,
       ),
+    ).toBeInTheDocument();
+  });
+
+  it("supports collapsible single-line mode on /panel overview", () => {
+    render(<AccountUsagePolicyNotice zh collapsible />);
+
+    const toggle = screen.getByRole("button", { name: /展开说明/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText(/十进制 5,000,000,000 bytes/)).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByText(/3 天或 5\.00 GB（十进制 5,000,000,000 bytes）/),
     ).toBeInTheDocument();
   });
 });
