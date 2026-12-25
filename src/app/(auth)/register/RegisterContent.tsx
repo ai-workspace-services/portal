@@ -1,7 +1,8 @@
 "use client";
 
 import BoundaryLink from "@/components/common/BoundaryLink";
-import { Apple, Github } from "@/components/icons/brand";
+import { Apple, Github, Google, Microsoft } from "@/components/icons/brand";
+import { Eye, EyeOff, Lock, Mail, User } from "lucide-react";
 import {
   ChangeEvent,
   ClipboardEvent,
@@ -12,7 +13,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useId,
 } from "react";
 import {
   buildAuthHref,
@@ -89,14 +89,11 @@ export default function RegisterContent({
         if (!controller.signal.aborted)
           setAlert({
             type: "error",
-            message:
-              language === "zh"
-                ? "注册服务暂不可用，请稍后重试。"
-                : "Registration is unavailable. Please try again later.",
+            message: t.form.registrationUnavailable,
           });
       });
     return () => controller.abort();
-  }, [language]);
+  }, [t.form.registrationUnavailable]);
 
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -109,7 +106,12 @@ export default function RegisterContent({
   );
   const fromXConnectApp = returnTo === XCONNECT_APP_REGISTRATION_COMPLETE;
 
-  const isSocialAuthVisible = !fromXConnectApp;
+  // Wizard Step State: 0 = Info, 1 = Verification, 2 = Success (Processing/Redirecting)
+  const [currentStep, setCurrentStep] = useState<0 | 1 | 2>(0);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const isSocialAuthVisible = currentStep === 0;
   const githubAuthUrl = buildOAuthHref("github", returnTo, referralCode);
   const googleAuthUrl = buildOAuthHref("google", returnTo, referralCode);
   const appleAuthUrl = buildOAuthHref("apple", returnTo, referralCode);
@@ -121,20 +123,25 @@ export default function RegisterContent({
 
     return [
       {
-        label: t.social.github,
-        href: githubAuthUrl,
-        icon: <Github className="h-5 w-5" aria-hidden />,
+        label: t.social.google,
+        href: googleAuthUrl,
+        icon: <Google className="h-[18px] w-[18px] shrink-0" aria-hidden />,
       },
       {
-        label: "Google",
-        href: googleAuthUrl,
-        icon: <div className="h-5 w-5 flex items-center justify-center">G</div>,
+        label: t.social.github,
+        href: githubAuthUrl,
+        icon: <Github className="h-[18px] w-[18px] shrink-0" aria-hidden />,
       },
       {
         label: t.social.apple,
         href: appleAuthUrl,
-        icon: <Apple className="h-5 w-5" aria-hidden />,
-        fullWidth: true,
+        icon: <Apple className="h-[18px] w-[18px] shrink-0" aria-hidden />,
+      },
+      {
+        label: t.social.microsoft,
+        icon: <Microsoft className="h-[17px] w-[17px] shrink-0" aria-hidden />,
+        badge: t.social.comingSoon,
+        disabled: true,
       },
     ];
   }, [
@@ -143,7 +150,10 @@ export default function RegisterContent({
     googleAuthUrl,
     isSocialAuthVisible,
     t.social.apple,
+    t.social.comingSoon,
     t.social.github,
+    t.social.google,
+    t.social.microsoft,
   ]);
 
   useEffect(() => {
@@ -195,10 +205,7 @@ export default function RegisterContent({
       user_already_exists: alerts.userExists,
       email_must_be_a_valid_address: alerts.invalidEmail,
       password_must_be_at_least_8_characters: alerts.weakPassword,
-      email_already_exists:
-        language === "zh"
-          ? "该邮箱已注册，请直接登录或找回密码。"
-          : "This email is already registered. Sign in or reset your password.",
+      email_already_exists: t.form.emailAlreadyExists,
       name_already_exists: alerts.usernameExists ?? alerts.userExists,
       invalid_email: alerts.invalidEmail,
       password_too_short: alerts.weakPassword,
@@ -209,13 +216,10 @@ export default function RegisterContent({
     };
     const message = errorMap[normalizedError] ?? alerts.genericError;
     return { type: "error", message };
-  }, [alerts, language, normalize, searchParams]);
+  }, [alerts, language, normalize, searchParams, t.form.emailAlreadyExists]);
 
   const [alert, setAlert] = useState<AlertState | null>(initialAlert);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // Wizard Step State: 0 = Info, 1 = Verification, 2 = Success (Processing/Redirecting)
-  const [currentStep, setCurrentStep] = useState<0 | 1 | 2>(0);
 
   const [codeDigits, setCodeDigits] = useState<string[]>(() =>
     Array(VERIFICATION_CODE_LENGTH).fill(""),
@@ -289,17 +293,34 @@ export default function RegisterContent({
   const handleCodeChange = useCallback(
     (index: number, value: string) => {
       const sanitized = value.replace(/\D/g, "");
+      if (sanitized.length > 1) {
+        const digits = sanitized.slice(0, VERIFICATION_CODE_LENGTH).split("");
+        const start = digits.length === VERIFICATION_CODE_LENGTH ? 0 : index;
+        setCodeDigits((previous) => {
+          const next = [...previous];
+          digits.forEach((digit, offset) => {
+            const targetIndex = start + offset;
+            if (targetIndex < VERIFICATION_CODE_LENGTH) {
+              next[targetIndex] = digit;
+            }
+          });
+          return next;
+        });
+        focusCodeInput(
+          Math.min(start + digits.length - 1, VERIFICATION_CODE_LENGTH - 1),
+        );
+        return;
+      }
+
       setCodeDigits((previous) => {
         const next = [...previous];
-        next[index] = sanitized ? (sanitized[sanitized.length - 1] ?? "") : "";
+        next[index] = sanitized;
         return next;
       });
 
       if (sanitized && index < VERIFICATION_CODE_LENGTH - 1) {
         focusCodeInput(index + 1);
       } else if (sanitized && index === VERIFICATION_CODE_LENGTH - 1) {
-        // Auto-submit when the last digit is entered
-        // We use a timeout to let the state update first
         setTimeout(() => {
           const form = formRef.current;
           if (form) form.requestSubmit();
@@ -347,12 +368,13 @@ export default function RegisterContent({
       }
 
       const digits = clipboardValue
-        .slice(0, VERIFICATION_CODE_LENGTH - index)
+        .slice(0, VERIFICATION_CODE_LENGTH)
         .split("");
+      const start = digits.length === VERIFICATION_CODE_LENGTH ? 0 : index;
       setCodeDigits((previous) => {
         const next = [...previous];
         digits.forEach((digit, offset) => {
-          const targetIndex = index + offset;
+          const targetIndex = start + offset;
           if (targetIndex < VERIFICATION_CODE_LENGTH) {
             next[targetIndex] = digit;
           }
@@ -361,7 +383,7 @@ export default function RegisterContent({
       });
 
       const lastFilledIndex = Math.min(
-        index + digits.length - 1,
+        start + digits.length - 1,
         VERIFICATION_CODE_LENGTH - 1,
       );
       focusCodeInput(lastFilledIndex);
@@ -450,10 +472,7 @@ export default function RegisterContent({
           invalid_request: alerts.genericError,
           invalid_email: alerts.invalidEmail,
           verification_failed: alerts.verificationFailed ?? alerts.genericError,
-          email_already_exists:
-            language === "zh"
-              ? "该邮箱已注册，请直接登录或找回密码。"
-              : "This email is already registered. Sign in or reset your password.",
+          email_already_exists: t.form.emailAlreadyExists,
           account_service_unreachable: alerts.genericError,
         };
 
@@ -538,10 +557,7 @@ export default function RegisterContent({
           missing_credentials: alerts.missingFields,
           invalid_email: alerts.invalidEmail,
           password_too_short: alerts.weakPassword,
-          email_already_exists:
-            language === "zh"
-              ? "该邮箱已注册，请直接登录或找回密码。"
-              : "This email is already registered. Sign in or reset your password.",
+          email_already_exists: t.form.emailAlreadyExists,
           name_already_exists: alerts.usernameExists ?? alerts.userExists,
           invalid_name: alerts.invalidName ?? alerts.genericError,
           name_required: alerts.invalidName ?? alerts.genericError,
@@ -688,43 +704,49 @@ export default function RegisterContent({
     }
   }, [alerts, formValues, isResending, resendCooldown, t.form]);
 
-  // Render Helpers
-  const aboveForm = t.uuidNote ? (
-    <div className={AUTH_HINT_PANEL_CLASS}>{t.uuidNote}</div>
-  ) : null;
-
   const submitLabel = useMemo(() => {
     if (isSubmitting) {
       if (currentStep === 0) return t.form.submitting ?? t.form.submit;
       return t.form.completing ?? t.form.submit;
     }
     if (currentStep === 0 && policy?.emailVerificationRequired)
-      return "下一步 (获取验证码)";
-    return t.form.completeSubmit ?? "完成注册";
+      return t.form.nextStepSendCode;
+    return t.form.completeSubmit ?? t.form.submit;
   }, [isSubmitting, currentStep, policy, t.form]);
 
   const resendLabel = isResending
     ? (t.form.verificationCodeResending ?? t.form.verificationCodeResend)
     : resendCooldown > 0
-      ? `${t.form.verificationCodeResend} (${resendCooldown}s)`
+      ? t.form.resendAfter.replace("{{seconds}}", String(resendCooldown))
       : t.form.verificationCodeResend;
+
+  const authCopy = translations[language].auth;
+  const isOtpStep =
+    currentStep === 1 && Boolean(policy?.emailVerificationRequired);
+  const pageTitle = isOtpStep ? t.form.otpTitle : t.form.title;
+  const pageDescription = isOtpStep
+    ? t.form.otpSubtitle
+    : fromXConnectApp
+      ? t.form.appSubtitle
+      : t.form.subtitle;
 
   return (
     <AuthLayout
       mode="register"
-      badge={t.badge}
-      title={t.form.title}
-      description={
-        policy?.emailVerificationRequired ? t.form.subtitle : undefined
-      }
+      title={pageTitle}
+      description={pageDescription}
       alert={alert}
+      backHomeLabel={authCopy.backHome}
+      brandName={
+        fromXConnectApp ? authCopy.brandXConnect : authCopy.brandConsole
+      }
       socialHeading={t.social.title}
+      socialToggleLabel={t.social.advancedOptions}
       socialButtons={socialButtons}
-      socialNotice={fromXConnectApp ? undefined : t.social.appleGlobalNotice}
+      socialNotice={isSocialAuthVisible ? t.social.appleGlobalNotice : undefined}
       xconnectAppFlow={fromXConnectApp}
       authDestination={returnTo}
       referralCode={referralCode}
-      aboveForm={aboveForm}
       switchAction={{
         text: t.loginPrompt.text,
         linkLabel: t.loginPrompt.link,
@@ -734,97 +756,156 @@ export default function RegisterContent({
     >
       <form
         ref={formRef}
-        className="space-y-5"
+        className="space-y-3"
         method="post"
         onSubmit={handleSubmit}
         noValidate
       >
         {currentStep === 0 && (
           <>
-            <div className="space-y-2">
-              <label
-                htmlFor="username"
-                className="text-sm font-medium text-slate-600"
-              >
-                {t.form.name || "Username"}
-              </label>
-              <input
-                id="username"
-                name="username"
-                type="text"
-                autoComplete="username"
-                placeholder={
-                  t.form.namePlaceholder || "4-16 chars, starts with letter"
-                }
-                className={AUTH_INPUT_CLASS}
-                required
-                value={formValues.username}
-                onChange={handleInputChange("username")}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label
-                htmlFor="email"
-                className="text-sm font-medium text-slate-600"
-              >
+            <div>
+              <label htmlFor="email" className="sr-only">
                 {t.form.email}
               </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                placeholder={t.form.emailPlaceholder}
-                className={AUTH_INPUT_CLASS}
-                required
-                value={formValues.email}
-                onChange={handleInputChange("email")}
-              />
+              <div className="relative">
+                <Mail
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a1b2] dark:text-[#b1bccb]"
+                />
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder={t.form.emailPlaceholder}
+                  className={`${AUTH_INPUT_CLASS} pl-11`}
+                  required
+                  value={formValues.email}
+                  onChange={handleInputChange("email")}
+                />
+              </div>
             </div>
 
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div className="space-y-2">
-                <label
-                  htmlFor="password"
-                  className="text-sm font-medium text-slate-600"
-                >
+            <div>
+              <label htmlFor="username" className="sr-only">
+                {t.form.name}
+              </label>
+              <div className="relative">
+                <User
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a1b2] dark:text-[#b1bccb]"
+                />
+                <input
+                  id="username"
+                  name="username"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder={t.form.namePlaceholder}
+                  className={`${AUTH_INPUT_CLASS} pl-11`}
+                  required
+                  value={formValues.username}
+                  onChange={handleInputChange("username")}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3">
+              <div>
+                <label htmlFor="password" className="sr-only">
                   {t.form.password}
                 </label>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder={t.form.passwordPlaceholder}
-                  className={AUTH_INPUT_CLASS}
-                  required
-                  value={formValues.password}
-                  onChange={handleInputChange("password")}
-                />
+                <div className="relative">
+                  <Lock
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a1b2] dark:text-[#b1bccb]"
+                  />
+                  <input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    placeholder={t.form.passwordPlaceholder}
+                    className={`${AUTH_INPUT_CLASS} pl-11 pr-12`}
+                    required
+                    value={formValues.password}
+                    onChange={handleInputChange("password")}
+                  />
+                  <button
+                    type="button"
+                    aria-label={
+                      showPassword ? t.form.hidePassword : t.form.showPassword
+                    }
+                    title={
+                      showPassword ? t.form.hidePassword : t.form.showPassword
+                    }
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    onMouseDown={(event) => event.preventDefault()}
+                    className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[#98a1b2] transition hover:text-[#141920] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0058bd]/35 dark:text-[#b1bccb] dark:hover:text-[#e1e6ef] dark:focus-visible:ring-[#abc9ec]"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
               </div>
-              <div className="space-y-2">
-                <label
-                  htmlFor="confirm-password"
-                  className="text-sm font-medium text-slate-600"
-                >
+              <div>
+                <label htmlFor="confirm-password" className="sr-only">
                   {t.form.confirmPassword}
                 </label>
-                <input
-                  id="confirm-password"
-                  name="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder={t.form.confirmPasswordPlaceholder}
-                  className={AUTH_INPUT_CLASS}
-                  required
-                  value={formValues.confirmPassword}
-                  onChange={handleInputChange("confirmPassword")}
-                />
+                <div className="relative">
+                  <Lock
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a1b2] dark:text-[#b1bccb]"
+                  />
+                  <input
+                    id="confirm-password"
+                    name="confirmPassword"
+                    type={showConfirmPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    placeholder={t.form.confirmPasswordPlaceholder}
+                    className={`${AUTH_INPUT_CLASS} pl-11 pr-12`}
+                    required
+                    value={formValues.confirmPassword}
+                    onChange={handleInputChange("confirmPassword")}
+                  />
+                  <button
+                    type="button"
+                    aria-label={
+                      showConfirmPassword
+                        ? t.form.hidePassword
+                        : t.form.showPassword
+                    }
+                    title={
+                      showConfirmPassword
+                        ? t.form.hidePassword
+                        : t.form.showPassword
+                    }
+                    onClick={() =>
+                      setShowConfirmPassword((visible) => !visible)
+                    }
+                    onMouseDown={(event) => event.preventDefault()}
+                    className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[#98a1b2] transition hover:text-[#141920] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0058bd]/35 dark:text-[#b1bccb] dark:hover:text-[#e1e6ef] dark:focus-visible:ring-[#abc9ec]"
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
 
-            <label className="flex items-start gap-3 text-sm text-slate-600">
+            <label className="flex min-h-[40px] cursor-pointer select-none items-center gap-2.5 pt-0.5 text-xs text-[#525c6e] dark:text-[#bac4d3]">
               <input
                 type="checkbox"
                 name="agreement"
@@ -833,9 +914,12 @@ export default function RegisterContent({
                 checked={formValues.agreement}
                 onChange={handleAgreementChange}
               />
-              <span>
+              <span className="leading-snug">
                 {t.form.agreement}{" "}
-                <BoundaryLink href="/docs" className={AUTH_TEXT_LINK_CLASS}>
+                <BoundaryLink
+                  href="/docs"
+                  className={`${AUTH_TEXT_LINK_CLASS} underline`}
+                >
                   {t.form.terms}
                 </BoundaryLink>
               </span>
@@ -843,20 +927,21 @@ export default function RegisterContent({
           </>
         )}
 
-        {currentStep === 1 && policy?.emailVerificationRequired && (
-          <div className="space-y-6">
+        {isOtpStep && (
+          <div className="space-y-4">
             <div className={AUTH_HINT_PANEL_CLASS}>
-              我们已向你的邮箱 <strong>{formValues.email}</strong>{" "}
-              发送一封验证邮件。
-              <br />
-              验证链接有效期 10 分钟。
+              {t.form.otpSentPrefix}{" "}
+              <strong className="font-semibold text-[#141920] dark:text-[#e1e6ef]">
+                {formValues.email}
+              </strong>{" "}
+              {t.form.otpSentSuffix}
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-600">
+              <label className="sr-only">
                 {t.form.verificationCodeLabel}
               </label>
-              <div className="flex justify-between gap-2">
+              <div className="flex items-center justify-between gap-2">
                 {codeDigits.map((digit, index) => (
                   <input
                     key={index}
@@ -867,31 +952,34 @@ export default function RegisterContent({
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     maxLength={1}
+                    aria-label={t.form.otpDigitLabel.replace(
+                      "{{index}}",
+                      String(index + 1),
+                    )}
                     className={AUTH_CODE_INPUT_CLASS}
                     value={digit}
                     onChange={(e) => handleCodeChange(index, e.target.value)}
                     onKeyDown={(e) => handleCodeKeyDown(index, e)}
-                    onPaste={(e) => index === 0 && handleCodePaste(0, e)}
+                    onPaste={(e) => handleCodePaste(index, e)}
                   />
                 ))}
               </div>
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex min-h-[36px] items-center justify-between text-xs">
               <button
                 type="button"
                 onClick={() => setCurrentStep(0)}
-                className="text-sm font-medium text-slate-500 transition hover:text-slate-800"
+                className="font-medium text-[#525c6e] transition hover:text-[#141920] hover:underline dark:text-[#bac4d3] dark:hover:text-[#e1e6ef]"
               >
-                ← 返回修改信息
+                {t.form.backToEdit}
               </button>
 
               <button
                 type="button"
                 onClick={handleResend}
                 disabled={isResending || resendCooldown > 0}
-                className={`${AUTH_TEXT_LINK_CLASS} text-sm disabled:cursor-not-allowed disabled:opacity-50`}
-                style={{ zIndex: 10, position: "relative" }}
+                className={`${AUTH_TEXT_LINK_CLASS} font-medium disabled:cursor-not-allowed disabled:text-[#98a1b2] disabled:no-underline dark:disabled:text-[#b1bccb]`}
               >
                 {resendLabel}
               </button>
@@ -904,9 +992,7 @@ export default function RegisterContent({
           disabled={
             isSubmitting ||
             !policy ||
-            (currentStep === 1 &&
-              policy.emailVerificationRequired &&
-              codeDigits.some((d) => !d))
+            (isOtpStep && codeDigits.some((d) => !d))
           }
           className={`w-full ${AUTH_PRIMARY_BUTTON_CLASS}`}
         >

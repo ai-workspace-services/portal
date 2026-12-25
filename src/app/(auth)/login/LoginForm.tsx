@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import BoundaryLink from "@/components/common/BoundaryLink";
 import { useSearchParams } from "next/navigation";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Lock, User } from "lucide-react";
 
 import {
   AUTH_CHECKBOX_CLASS,
@@ -363,46 +363,43 @@ export function LoginForm() {
         <form
           method="post"
           onSubmit={handleSubmit}
-          className="space-y-5"
+          className="space-y-3"
           noValidate
         >
-          <div className="space-y-2">
-            <label
-              htmlFor="login-identifier"
-              className="text-sm font-medium text-slate-600"
-            >
+          <div>
+            <label htmlFor="login-identifier" className="sr-only">
               {authCopy.form.email}
             </label>
-            <input
-              id="login-identifier"
-              name="identifier"
-              type="text"
-              autoComplete="username"
-              value={identifier}
-              onChange={(event) => setIdentifier(event.target.value)}
-              placeholder={authCopy.form.emailPlaceholder}
-              className={AUTH_INPUT_CLASS}
-            />
-          </div>
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-slate-600">
-              {authCopy.form.mfa.mode}
-            </p>
-            <div className={AUTH_HINT_PANEL_CLASS}>{mfaModeLabel}</div>
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-sm">
-              <label
-                htmlFor="login-password"
-                className="font-medium text-slate-600"
-              >
-                {authCopy.form.password}
-              </label>
-              <BoundaryLink href="/account-recovery" className={AUTH_TEXT_LINK_CLASS}>
-                {authCopy.forgotPassword}
-              </BoundaryLink>
-            </div>
             <div className="relative">
+              <User
+                aria-hidden="true"
+                className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a1b2] dark:text-[#b1bccb]"
+              />
+              <input
+                id="login-identifier"
+                name="identifier"
+                type="email"
+                inputMode="email"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                value={identifier}
+                onChange={(event) => setIdentifier(event.target.value)}
+                placeholder={authCopy.form.emailPlaceholder}
+                className={`${AUTH_INPUT_CLASS} pl-11`}
+              />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="login-password" className="sr-only">
+              {authCopy.form.password}
+            </label>
+            <div className="relative">
+              <Lock
+                aria-hidden="true"
+                className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a1b2] dark:text-[#b1bccb]"
+              />
               <input
                 id="login-password"
                 name="password"
@@ -411,7 +408,7 @@ export function LoginForm() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder={authCopy.form.passwordPlaceholder}
-                className={`${AUTH_INPUT_CLASS} pr-12`}
+                className={`${AUTH_INPUT_CLASS} pl-11 pr-12`}
               />
               <button
                 type="button"
@@ -427,7 +424,7 @@ export function LoginForm() {
                 }
                 onClick={() => setShowPassword((visible) => !visible)}
                 onMouseDown={(event) => event.preventDefault()}
-                className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center text-slate-400 transition hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-inset"
+                className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[#98a1b2] transition hover:text-[#141920] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0058bd]/35 dark:text-[#b1bccb] dark:hover:text-[#e1e6ef] dark:focus-visible:ring-[#abc9ec]"
               >
                 {showPassword ? (
                   <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -438,11 +435,9 @@ export function LoginForm() {
             </div>
           </div>
           {requiresTotpInput ? (
-            <div className="space-y-2">
-              <label
-                htmlFor="login-totp"
-                className="text-sm font-medium text-slate-600"
-              >
+            <div className="space-y-2 pt-0.5">
+              <div className={AUTH_HINT_PANEL_CLASS}>{mfaModeLabel}</div>
+              <label htmlFor="login-totp" className="sr-only">
                 {authCopy.form.mfa.codeLabel}
               </label>
               <input
@@ -450,6 +445,7 @@ export function LoginForm() {
                 name="totpCode"
                 type="text"
                 inputMode="numeric"
+                autoComplete="one-time-code"
                 pattern="[0-9]*"
                 value={totpCode}
                 onChange={(event) => {
@@ -463,18 +459,30 @@ export function LoginForm() {
               />
             </div>
           ) : null}
-          <label className="flex items-center gap-3 text-sm text-slate-600">
-            <input
-              type="checkbox"
-              name="remember"
-              className={AUTH_CHECKBOX_CLASS}
-              checked={remember}
-              onChange={(event) => setRemember(event.target.checked)}
-            />
-            {authCopy.form.remember}
-          </label>
+          <div className="flex items-center justify-between pt-0.5 text-xs">
+            <label className="inline-flex min-h-[36px] cursor-pointer select-none items-center gap-2 text-[#525c6e] dark:text-[#bac4d3]">
+              <input
+                type="checkbox"
+                name="remember"
+                className={AUTH_CHECKBOX_CLASS}
+                checked={remember}
+                onChange={(event) => setRemember(event.target.checked)}
+              />
+              <span>{authCopy.form.remember}</span>
+            </label>
+            <BoundaryLink
+              href="/account-recovery"
+              className={`${AUTH_TEXT_LINK_CLASS} inline-flex min-h-[36px] items-center font-medium`}
+            >
+              {authCopy.forgotPassword}
+            </BoundaryLink>
+          </div>
 
-          {error ? <p className="text-sm text-red-600">{error}</p> : null}
+          {error ? (
+            <p role="alert" className="text-xs leading-5 text-danger-foreground dark:text-danger">
+              {error}
+            </p>
+          ) : null}
 
           <button
             type="submit"
@@ -483,7 +491,9 @@ export function LoginForm() {
           >
             {isSubmitting ? `${authCopy.form.submit}…` : authCopy.form.submit}
           </button>
-          <p className="text-xs text-slate-500">* {pageCopy.disclaimer}</p>
+          <p className="text-center text-xs text-[#616c80] dark:text-[#b1bccb]">
+            * {pageCopy.disclaimer}
+          </p>
         </form>
       ) : null}
     </>

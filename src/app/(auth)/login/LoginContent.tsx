@@ -22,7 +22,8 @@ import OAuthEmailBinding, {
 } from "@/components/auth/OAuthEmailBinding";
 import BoundaryLink from "@/components/common/BoundaryLink";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Apple, Github } from "@/components/icons/brand";
+import { Apple, Github, Google, Microsoft } from "@/components/icons/brand";
+import { Eye, EyeOff, Lock, User } from "lucide-react";
 
 import {
   AUTH_CHECKBOX_CLASS,
@@ -267,6 +268,7 @@ export default function LoginContent({
   const [reactivationEmail, setReactivationEmail] = useState("");
   const [reactivationCode, setReactivationCode] = useState("");
   const [isReactivating, setIsReactivating] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     setAlert(initialAlert);
@@ -279,10 +281,7 @@ export default function LoginContent({
     if (!email || code.length !== 6) {
       setAlert({
         type: "error",
-        message:
-          language === "zh"
-            ? "请输入邮箱和 6 位激活验证码"
-            : "Enter your email and 6-digit activation code",
+        message: t.reactivation.missingFields,
       });
       return;
     }
@@ -299,10 +298,7 @@ export default function LoginContent({
       if (!response.ok) {
         setAlert({
           type: "error",
-          message:
-            language === "zh"
-              ? "激活验证码无效或已过期"
-              : "The activation code is invalid or expired",
+          message: t.reactivation.invalidCode,
         });
         return;
       }
@@ -321,10 +317,11 @@ export default function LoginContent({
     }
   }, [
     alerts.genericError,
-    language,
     reactivationCode,
     reactivationEmail,
     redirectParam,
+    t.reactivation.invalidCode,
+    t.reactivation.missingFields,
   ]);
 
   const handleSubmit = useCallback(
@@ -427,10 +424,7 @@ export default function LoginContent({
             setReactivationRequired(true);
             setAlert({
               type: "error",
-              message:
-                language === "zh"
-                  ? "账号因长期不活跃已归档。激活邮件已发送，请输入验证码恢复账号。"
-                  : "Your account was archived after prolonged inactivity. Check your email for an activation code.",
+              message: t.reactivation.archivedNotice,
             });
             return;
           }
@@ -467,31 +461,36 @@ export default function LoginContent({
       isSubmitting,
       normalize,
       redirectParam,
-      language,
       pageCopy.accountSuspended,
+      t.reactivation.archivedNotice,
     ],
   );
 
   const socialButtons = useMemo<AuthLayoutSocialButton[]>(() => {
     return [
       {
-        label: t.social.github,
-        href: githubAuthUrl,
-        icon: <Github className="h-5 w-5" aria-hidden />,
+        label: t.social.google,
+        href: googleAuthUrl,
+        icon: <Google className="h-[18px] w-[18px] shrink-0" aria-hidden />,
         disabled: socialButtonsDisabled,
       },
       {
-        label: "Google",
-        href: googleAuthUrl,
-        icon: <div className="h-5 w-5 flex items-center justify-center">G</div>, // Replace with proper icon later if available
+        label: t.social.github,
+        href: githubAuthUrl,
+        icon: <Github className="h-[18px] w-[18px] shrink-0" aria-hidden />,
         disabled: socialButtonsDisabled,
       },
       {
         label: t.social.apple,
         href: appleAuthUrl,
-        icon: <Apple className="h-5 w-5" aria-hidden />,
+        icon: <Apple className="h-[18px] w-[18px] shrink-0" aria-hidden />,
         disabled: socialButtonsDisabled,
-        fullWidth: true,
+      },
+      {
+        label: t.social.microsoft,
+        icon: <Microsoft className="h-[17px] w-[17px] shrink-0" aria-hidden />,
+        badge: t.social.comingSoon,
+        disabled: true,
       },
     ];
   }, [
@@ -500,7 +499,10 @@ export default function LoginContent({
     googleAuthUrl,
     socialButtonsDisabled,
     t.social.apple,
+    t.social.comingSoon,
     t.social.github,
+    t.social.google,
+    t.social.microsoft,
   ]);
 
   const formContent = useMemo(() => {
@@ -509,63 +511,89 @@ export default function LoginContent({
     }
 
     return (
-      <div className="space-y-5">
+      <div className="space-y-4">
         <form
-          className="space-y-5"
+          className="space-y-3"
           method="post"
           onSubmit={handleSubmit}
           noValidate
         >
-          <div className="space-y-2">
-            <label
-              htmlFor="login-username"
-              className="text-sm font-medium text-slate-600"
-            >
+          <div>
+            <label htmlFor="login-username" className="sr-only">
               {t.form.email}
             </label>
-            <input
-              id="login-username"
-              name="username"
-              type="text"
-              autoComplete="username"
-              placeholder={t.form.emailPlaceholder}
-              className={AUTH_INPUT_CLASS}
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-sm">
-              <label
-                htmlFor="login-password"
-                className="font-medium text-slate-600"
-              >
-                {t.form.password}
-              </label>
-              <BoundaryLink
-                href="/account-recovery"
-                className={AUTH_TEXT_LINK_CLASS}
-              >
-                {t.forgotPassword}
-              </BoundaryLink>
+            <div className="relative">
+              <User
+                aria-hidden="true"
+                className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a1b2] dark:text-[#b1bccb]"
+              />
+              <input
+                id="login-username"
+                name="username"
+                type="email"
+                inputMode="email"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder={t.form.emailPlaceholder}
+                className={`${AUTH_INPUT_CLASS} pl-11`}
+                required
+              />
             </div>
-            <input
-              id="login-password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              placeholder={t.form.passwordPlaceholder}
-              className={AUTH_INPUT_CLASS}
-              required
-            />
           </div>
-          <label className="flex items-center gap-3 text-sm text-slate-600">
-            <input
-              type="checkbox"
-              name="remember"
-              className={AUTH_CHECKBOX_CLASS}
-            />
-            {t.form.remember}
-          </label>
+          <div>
+            <label htmlFor="login-password" className="sr-only">
+              {t.form.password}
+            </label>
+            <div className="relative">
+              <Lock
+                aria-hidden="true"
+                className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98a1b2] dark:text-[#b1bccb]"
+              />
+              <input
+                id="login-password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder={t.form.passwordPlaceholder}
+                className={`${AUTH_INPUT_CLASS} pl-11 pr-12`}
+                required
+              />
+              <button
+                type="button"
+                aria-label={
+                  showPassword ? t.form.hidePassword : t.form.showPassword
+                }
+                title={showPassword ? t.form.hidePassword : t.form.showPassword}
+                onClick={() => setShowPassword((visible) => !visible)}
+                onMouseDown={(event) => event.preventDefault()}
+                className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[#98a1b2] transition hover:text-[#141920] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0058bd]/35 dark:text-[#b1bccb] dark:hover:text-[#e1e6ef] dark:focus-visible:ring-[#abc9ec]"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </div>
+          <div className="flex items-center justify-between pt-0.5 text-xs">
+            <label className="inline-flex min-h-[36px] cursor-pointer select-none items-center gap-2 text-[#525c6e] dark:text-[#bac4d3]">
+              <input
+                type="checkbox"
+                name="remember"
+                className={AUTH_CHECKBOX_CLASS}
+              />
+              <span>{t.form.remember}</span>
+            </label>
+            <BoundaryLink
+              href="/account-recovery"
+              className={`${AUTH_TEXT_LINK_CLASS} inline-flex min-h-[36px] items-center font-medium`}
+            >
+              {t.forgotPassword}
+            </BoundaryLink>
+          </div>
           <button
             type="submit"
             disabled={isSubmitting}
@@ -578,18 +606,20 @@ export default function LoginContent({
           </button>
         </form>
         {reactivationRequired ? (
-          <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
-            <p className="text-sm text-amber-900">
-              {language === "zh"
-                ? "请输入激活邮件中的验证码以恢复账号。"
-                : "Enter the code from the activation email to restore your account."}
+          <div className="space-y-3 rounded-2xl border border-amber-300/70 bg-amber-50/90 p-4 dark:border-amber-500/35 dark:bg-amber-950/30">
+            <p className="text-xs leading-5 text-amber-950 dark:text-amber-100">
+              {t.reactivation.prompt}
             </p>
             <input
               value={reactivationEmail}
               onChange={(event) => setReactivationEmail(event.target.value)}
               type="email"
+              inputMode="email"
               autoComplete="email"
-              placeholder={language === "zh" ? "邮箱" : "Email"}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder={t.reactivation.emailPlaceholder}
               className={AUTH_INPUT_CLASS}
             />
             <input
@@ -601,9 +631,7 @@ export default function LoginContent({
               }
               inputMode="numeric"
               autoComplete="one-time-code"
-              placeholder={
-                language === "zh" ? "6 位激活验证码" : "6-digit activation code"
-              }
+              placeholder={t.reactivation.codePlaceholder}
               className={AUTH_INPUT_CLASS}
             />
             <button
@@ -613,12 +641,8 @@ export default function LoginContent({
               className={`w-full ${AUTH_PRIMARY_BUTTON_CLASS}`}
             >
               {isReactivating
-                ? language === "zh"
-                  ? "激活中…"
-                  : "Activating…"
-                : language === "zh"
-                  ? "邮件激活并恢复账号"
-                  : "Activate and restore account"}
+                ? t.reactivation.submitting
+                : t.reactivation.submit}
             </button>
           </div>
         ) : null}
@@ -629,22 +653,29 @@ export default function LoginContent({
     handleReactivate,
     handleSubmit,
     isReactivating,
-    language,
     reactivationCode,
     reactivationEmail,
     reactivationRequired,
+    showPassword,
     isSubmitting,
     t,
   ]);
+  const authCopy = translations[language].auth;
   if (binding) {
-    const registration = translations[language].auth.register;
+    const registration = authCopy.register;
     return (
       <AuthLayout
         mode="register"
         title={registration.form.title}
-        badge={translations[language].auth.emailVerification.badge}
+        description={registration.form.otpSubtitle}
+        backHomeLabel={authCopy.backHome}
+        brandName={
+          fromXConnectApp ? authCopy.brandXConnect : authCopy.brandConsole
+        }
+        xconnectAppFlow={fromXConnectApp}
         authDestination={redirectParam}
         referralCode={referralCode}
+        socialButtons={[]}
         switchAction={{
           text: registration.loginPrompt.text,
           linkLabel: registration.loginPrompt.link,
@@ -658,13 +689,17 @@ export default function LoginContent({
   return (
     <AuthLayout
       mode="login"
-      badge={t.badge}
       title={t.form.title}
       description={t.form.subtitle}
       alert={alert}
+      backHomeLabel={authCopy.backHome}
+      brandName={
+        fromXConnectApp ? authCopy.brandXConnect : authCopy.brandConsole
+      }
       socialHeading={t.social.title}
-      socialButtons={fromXConnectApp ? [] : socialButtons}
-      socialNotice={fromXConnectApp ? undefined : t.social.appleGlobalNotice}
+      socialToggleLabel={t.social.advancedOptions}
+      socialButtons={socialButtons}
+      socialNotice={t.social.appleGlobalNotice}
       xconnectAppFlow={fromXConnectApp}
       authDestination={redirectParam}
       referralCode={referralCode}
@@ -673,7 +708,7 @@ export default function LoginContent({
         linkLabel: t.registerPrompt.link,
         href: buildAuthHref("/register", redirectParam, referralCode),
       }}
-      bottomNote={t.bottomNote}
+      bottomNote={fromXConnectApp ? undefined : t.bottomNote}
     >
       {formContent}
     </AuthLayout>
