@@ -31,14 +31,32 @@ vi.mock("@components/auth/AuthLayout", () => ({
     alert?: { message: string };
     description?: string;
     bottomNote?: string;
-    socialButtons?: { label: string; href: string }[];
+    socialButtons?: {
+      label: string;
+      href?: string;
+      disabled?: boolean;
+      badge?: string;
+    }[];
   }) => (
     <div>
-      {socialButtons.map((button) => (
-        <a key={button.label} data-testid="social-button" href={button.href}>
-          {button.label}
-        </a>
-      ))}
+      {socialButtons.map((button) =>
+        button.disabled || !button.href ? (
+          <button
+            key={button.label}
+            type="button"
+            data-testid="social-button"
+            disabled
+            aria-disabled="true"
+          >
+            {button.label}
+            {button.badge ? ` ${button.badge}` : ""}
+          </button>
+        ) : (
+          <a key={button.label} data-testid="social-button" href={button.href}>
+            {button.label}
+          </a>
+        ),
+      )}
       {description && <p>{description}</p>}
       {alert && <div role="alert">{alert.message}</div>}
       {children}
@@ -200,18 +218,42 @@ describe("open registration", () => {
       );
     },
   );
-  it("retains the email-mode instructions only when verification is required", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(
-        JSON.stringify({ mode: "email", emailVerificationRequired: true }),
-      ),
-    );
+  it("shows send-code CTA and transitions to Step 1 OTP hiding OAuth buttons", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (String(input).endsWith("registration-policy")) {
+        return new Response(
+          JSON.stringify({ mode: "email", emailVerificationRequired: true }),
+        );
+      }
+      return new Response(JSON.stringify({ success: true }));
+    });
     render(
       <RegisterContent accountServiceBaseUrl="https://accounts.example" />,
     );
-    const next = await screen.findByRole("button", { name: /下一步/ });
+    const next = await screen.findByRole("button", { name: "发送验证码" });
     expect(next).toBeEnabled();
-    expect(screen.getByText(/先提交邮箱和密码获取验证码/)).toBeInTheDocument();
+    expect(screen.getAllByTestId("social-button")).toHaveLength(4);
+
+    fillForm();
+    fireEvent.click(next);
+
+    const otpInputs = await screen.findAllByLabelText(/验证码第 \d 位/);
+    expect(otpInputs).toHaveLength(6);
+    expect(otpInputs[0]).toHaveAttribute("inputmode", "numeric");
+    expect(otpInputs[0]).toHaveAttribute("autocomplete", "one-time-code");
+    expect(screen.queryAllByTestId("social-button")).toHaveLength(0);
+
+    // Paste works from non-zero index and fills all 6 digits
+    fireEvent.paste(otpInputs[2], {
+      clipboardData: { getData: () => "123456" },
+    });
+    expect(otpInputs.map((el) => (el as HTMLInputElement).value).join("")).toBe(
+      "123456",
+    );
+
+    // Back to edit details restores Step 0 and OAuth buttons
+    fireEvent.click(screen.getByRole("button", { name: "← 返回修改信息" }));
+    expect(await screen.findAllByTestId("social-button")).toHaveLength(4);
   });
   it("shows duplicate email and does not attempt login", async () => {
     const fetchMock = vi
@@ -255,7 +297,7 @@ describe("open registration", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "完成注册" })).toBeDisabled();
   });
-  it("offers GitHub, Google and Apple registration on the web", async () => {
+  it("offers Google, GitHub, Apple and disabled Microsoft registration on web and XConnect app Step 0", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({ mode: "open", emailVerificationRequired: false }),
@@ -265,14 +307,19 @@ describe("open registration", () => {
       <RegisterContent accountServiceBaseUrl="https://accounts.example" />,
     );
     const buttons = await screen.findAllByTestId("social-button");
-    expect(buttons.map((b) => b.getAttribute("href"))).toEqual(
-      ["github", "google", "apple"].map(
-        (provider) =>
-          `/api/auth/token/exchange?provider=${provider}`,
+    expect(buttons).toHaveLength(4);
+    expect(
+      buttons.slice(0, 3).map((b) => b.getAttribute("href")),
+    ).toEqual(
+      ["google", "github", "apple"].map(
+        (provider) => `/api/auth/token/exchange?provider=${provider}`,
       ),
     );
+    expect(buttons[3]).toBeDisabled();
+    expect(buttons[3]).toHaveAttribute("aria-disabled", "true");
+    expect(buttons[3]).toHaveTextContent("即将支持");
   });
-  it("keeps the XConnect app registration email-only", async () => {
+  it("shows the OAuth accordion entries on XConnect app Step 0 without bottomNote", async () => {
     navigation.params.set("returnTo", "/register/complete");
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
@@ -283,6 +330,11 @@ describe("open registration", () => {
       <RegisterContent accountServiceBaseUrl="https://accounts.example" />,
     );
     await screen.findByRole("button", { name: "完成注册" });
-    expect(screen.queryAllByTestId("social-button")).toHaveLength(0);
+    const buttons = screen.getAllByTestId("social-button");
+    expect(buttons).toHaveLength(4);
+    expect(buttons[3]).toBeDisabled();
+    expect(
+      screen.queryByText("使用同一 accounts.svc.plus 邮箱账户跨平台同步订阅"),
+    ).toBeNull();
   });
 });

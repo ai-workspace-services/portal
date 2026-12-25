@@ -1,13 +1,13 @@
 "use client";
 
 import clsx from "clsx";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
+import { useId, useState, type MouseEvent, type ReactNode } from "react";
 import BoundaryLink from "@/components/common/BoundaryLink";
-import {
-  buildAuthHref,
-  XCONNECT_APP_REGISTRATION_COMPLETE,
-} from "@/lib/auth-navigation";
-import type { MouseEvent, ReactNode } from "react";
+import { AuthLinkMark } from "@/components/icons/brand";
+import { useLanguageStore } from "@i18n/LanguageProvider";
+import { translations } from "@i18n/translations";
 
 type SwitchAction = {
   text: string;
@@ -17,8 +17,9 @@ type SwitchAction = {
 
 export type AuthLayoutSocialButton = {
   label: string;
-  href: string;
+  href?: string;
   icon: ReactNode;
+  badge?: string;
   disabled?: boolean;
   fullWidth?: boolean;
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
@@ -34,7 +35,10 @@ type AuthLayoutProps = {
   title: string;
   description?: string;
   alert?: { type: AlertType; message: string } | null;
+  backHomeLabel?: string;
+  brandName?: string;
   socialHeading?: string;
+  socialToggleLabel?: string;
   socialButtons?: AuthLayoutSocialButton[];
   socialNotice?: ReactNode;
   aboveForm?: ReactNode;
@@ -46,66 +50,58 @@ type AuthLayoutProps = {
 };
 
 export const AUTH_INPUT_CLASS =
-  "tactile-control w-full rounded-[12px] px-4 py-3 text-slate-900 transition focus:border-slate-900/15 focus:outline-none focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 dark:focus:border-ring dark:focus:ring-ring";
+  "h-12 w-full rounded-2xl border border-[#d0d6e0] bg-white px-4 text-base text-[#141920] placeholder:text-[#98a1b2] outline-none transition focus:border-[#0058bd] focus:ring-[3px] focus:ring-[rgba(0,88,189,0.18)] disabled:cursor-not-allowed disabled:bg-[#f2f5f8] disabled:text-[#8290a5] sm:text-body dark:border-[#414e62] dark:bg-[#2c3544] dark:text-[#e1e6ef] dark:placeholder:text-[#b1bccb] dark:focus:border-[#abc9ec] dark:focus:ring-[rgba(171,201,236,0.22)] dark:disabled:bg-[#232a36] dark:disabled:text-[#8a98ad]";
 
 export const AUTH_HINT_PANEL_CLASS =
-  "rounded-[14px] border border-slate-900/8 bg-white/82 px-4 py-3 text-sm leading-6 text-slate-600 shadow-[var(--shadow-soft)]";
+  "rounded-2xl border border-[#d7e4f7] bg-[#e8f0fb] px-3.5 py-3 text-xs leading-5 text-[#525c6e] dark:border-[#4a6381] dark:bg-[#2a3c53] dark:text-[#bac4d3]";
 
 export const AUTH_PRIMARY_BUTTON_CLASS =
-  "tactile-button tactile-button-primary inline-flex px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70";
+  "inline-flex h-12 items-center justify-center rounded-full bg-[#0058bd] px-5 text-sm font-semibold text-white transition hover:bg-[#004a9e] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(0,88,189,0.28)] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#3e658e] dark:text-white dark:hover:bg-[#496f98] dark:focus-visible:ring-[rgba(171,201,236,0.3)]";
 
 export const AUTH_SECONDARY_BUTTON_CLASS =
-  "tactile-button tactile-button-soft inline-flex px-4 py-3 text-sm font-semibold text-slate-800 disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex h-12 items-center justify-center gap-2.5 rounded-full border border-[#e3e7ee] bg-white px-5 text-sm font-semibold text-[#141920] transition hover:bg-[#f8f9fa] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(0,88,189,0.18)] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#414e62] dark:bg-[#2c3544] dark:text-[#e1e6ef] dark:hover:bg-[#354051] dark:focus-visible:ring-[rgba(171,201,236,0.22)]";
 
 export const AUTH_TEXT_LINK_CLASS =
-  "font-semibold text-primary transition hover:text-primary-hover";
+  "font-semibold text-[#0058bd] transition hover:text-[#004a9e] hover:underline dark:text-[#a1c0e8] dark:hover:text-[#bed3ef]";
 
 export const AUTH_CHECKBOX_CLASS =
-  "h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary/30 dark:accent-primary dark:focus:ring-ring";
+  "h-4 w-4 shrink-0 rounded border-[#d0d6e0] accent-[#0058bd] focus:ring-[#0058bd]/30 dark:border-[#414e62] dark:accent-[#3e658e] dark:focus:ring-[#abc9ec]";
 
 export const AUTH_CODE_INPUT_CLASS =
-  "tactile-control h-12 w-full rounded-[12px] text-center text-lg font-semibold text-slate-900 transition focus:border-slate-900/15 focus:outline-none focus:ring-2 focus:ring-primary/15 dark:focus:border-ring dark:focus:ring-ring";
-
-function AuthLayoutTab({
-  href,
-  active,
-  link: AuthLink,
-  children,
-}: {
-  href: string;
-  active: boolean;
-  link: typeof Link | typeof BoundaryLink;
-  children: ReactNode;
-}) {
-  return (
-    <AuthLink
-      href={href}
-      className={clsx(
-        "flex min-h-10 items-center justify-center rounded-[12px] px-4 py-2 text-sm font-semibold transition",
-        active
-          ? "bg-white text-slate-900 shadow-[var(--shadow-soft)]"
-          : "text-slate-500 hover:bg-white/70 hover:text-slate-800",
-      )}
-      aria-current={active ? "page" : undefined}
-    >
-      {children}
-    </AuthLink>
-  );
-}
+  "h-12 flex-1 min-w-0 max-w-[3.1rem] rounded-2xl border border-[#d0d6e0] bg-white text-center text-lg font-semibold text-[#141920] outline-none transition focus:border-[#0058bd] focus:ring-[3px] focus:ring-[rgba(0,88,189,0.18)] dark:border-[#414e62] dark:bg-[#2c3544] dark:text-[#e1e6ef] dark:focus:border-[#abc9ec] dark:focus:ring-[rgba(171,201,236,0.22)]";
 
 function AuthSocialButton({
   label,
   href,
   icon,
+  badge,
   disabled,
-  fullWidth,
+  expanded,
   onClick,
-}: AuthLayoutSocialButton) {
+}: AuthLayoutSocialButton & { expanded: boolean }) {
+  const isDisabled = Boolean(disabled || !href);
+
+  if (isDisabled) {
+    return (
+      <button
+        type="button"
+        disabled
+        aria-disabled="true"
+        tabIndex={-1}
+        className="flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-full border border-[#e3e7ee] bg-[#f2f5f8] px-4 text-sm font-medium text-[#8290a5] dark:border-[#414e62] dark:bg-[#232a36] dark:text-[#8a98ad]"
+      >
+        <span className="inline-flex shrink-0 opacity-60">{icon}</span>
+        <span>{label}</span>
+        {badge ? (
+          <span className="rounded-full bg-[#e3e7ee] px-2 py-0.5 text-xs text-[#525c6e] dark:bg-[#414e62] dark:text-[#bac4d3]">
+            {badge}
+          </span>
+        ) : null}
+      </button>
+    );
+  }
+
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (disabled) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
     onClick?.(event);
   };
 
@@ -113,29 +109,24 @@ function AuthSocialButton({
     <a
       href={href}
       onClick={handleClick}
-      className={clsx(
-        "inline-flex min-h-10 items-center justify-center gap-3 rounded-[12px] px-4 py-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
-        fullWidth && "col-span-2",
-        disabled
-          ? "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400 focus-visible:outline-slate-200"
-          : "border border-slate-900/8 bg-white text-slate-800 shadow-[var(--shadow-soft)] hover:bg-[#fcfbf8] focus-visible:outline-slate-300 dark:hover:bg-surface",
-      )}
-      aria-disabled={disabled}
-      tabIndex={disabled ? -1 : undefined}
+      tabIndex={expanded ? undefined : -1}
+      className="flex h-12 w-full items-center justify-center gap-2.5 rounded-full border border-[#e3e7ee] bg-white px-4 text-sm font-semibold text-[#141920] transition hover:bg-[#f8f9fa] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(0,88,189,0.18)] dark:border-[#414e62] dark:bg-[#2c3544] dark:text-[#e1e6ef] dark:hover:bg-[#354051] dark:focus-visible:ring-[rgba(171,201,236,0.22)]"
     >
       {icon}
-      {label}
+      <span>{label}</span>
     </a>
   );
 }
 
 export function AuthLayout({
   mode,
-  badge,
   title,
   description,
   alert,
+  backHomeLabel,
+  brandName,
   socialHeading,
+  socialToggleLabel,
   socialButtons = [],
   socialNotice,
   aboveForm,
@@ -144,101 +135,86 @@ export function AuthLayout({
   bottomNote,
   xconnectAppFlow,
   switchAction,
-  authDestination,
-  referralCode,
 }: AuthLayoutProps) {
-  const modeLabel = mode === "login" ? "Account access" : "Create account";
+  const language = useLanguageStore((state) => state.language);
+  const authCopy = translations[language].auth;
+  const modeSocialCopy =
+    mode === "login" ? authCopy.login.social : authCopy.register.social;
+  const [socialExpanded, setSocialExpanded] = useState(false);
+  const socialPanelId = useId();
   const AuthLink = xconnectAppFlow ? Link : BoundaryLink;
-  const appDestination = xconnectAppFlow
-    ? XCONNECT_APP_REGISTRATION_COMPLETE
-    : authDestination;
+  const resolvedBrandName =
+    brandName ??
+    (xconnectAppFlow ? authCopy.brandXConnect : authCopy.brandConsole);
+  const resolvedBackHomeLabel = backHomeLabel ?? authCopy.backHome;
+  const resolvedSocialHeading = socialHeading ?? modeSocialCopy.title;
+  const resolvedSocialToggleLabel =
+    socialToggleLabel ?? modeSocialCopy.advancedOptions;
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-hidden bg-background text-text transition-colors duration-150">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.5),rgba(255,255,255,0))] dark:bg-[linear-gradient(180deg,var(--gradient-app-via),transparent)]"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-[26rem] bg-[radial-gradient(circle_at_top_left,rgba(37,78,219,0.08),transparent_36%),radial-gradient(circle_at_top_right,rgba(245,211,170,0.32),transparent_38%)] dark:bg-[radial-gradient(circle_at_top_left,rgba(37,78,219,0.08),transparent_36%),radial-gradient(circle_at_top_right,color-mix(in_srgb,var(--color-primary-muted)_55%,transparent),transparent_38%)]"
-      />
-
+    <div
+      className={clsx(
+        "relative flex min-h-[100dvh] flex-col overflow-x-clip bg-[#f8f9fa] text-[#141920] transition-colors duration-150",
+        "bg-[radial-gradient(circle_at_top_left,rgba(91,141,239,0.08),transparent_28%),linear-gradient(180deg,var(--gradient-app-from,#f8f9fa)_0%,var(--gradient-app-via,#f3f6f9)_52%,var(--gradient-app-to,#eef2f6)_100%)]",
+        "dark:bg-[#1b202a] dark:text-[#e1e6ef]",
+        "dark:bg-[radial-gradient(circle_at_top_left,rgba(62,101,142,0.16),transparent_34%),linear-gradient(180deg,var(--gradient-app-from,#1b202a)_0%,var(--gradient-app-via,#232a36)_55%,var(--gradient-app-to,#2c3544)_100%)]",
+      )}
+    >
       <main
-        className="relative flex flex-1 items-center justify-center px-4 py-8 sm:px-6 lg:px-8"
+        className="relative flex flex-1 flex-col items-center justify-center px-5 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-8"
         data-testid="auth-layout"
       >
-        <div className="w-full max-w-[32rem]">
-          <div className="mb-6 flex items-center justify-between gap-4">
-            {xconnectAppFlow ? (
-              <div className="space-y-1">
-                <p className="text-eyebrow font-semibold uppercase tracking-[0.24em] text-text-subtle">
-                  XWork Tech Toolkit
-                </p>
-                <p className="text-2xl font-semibold tracking-[-0.04em] text-slate-900">
-                  Svc.Plus
-                </p>
-              </div>
-            ) : (
-              <BoundaryLink href="/" className="space-y-1">
-                <p className="text-eyebrow font-semibold uppercase tracking-[0.24em] text-text-subtle">
-                  XWork Tech Toolkit
-                </p>
-                <p className="text-2xl font-semibold tracking-[-0.04em] text-slate-900">
-                  Svc.Plus
-                </p>
-              </BoundaryLink>
+        <div className="w-full max-w-[420px]">
+          <div
+            className={clsx(
+              "w-full transition-colors",
+              "bg-transparent p-0 border-0 shadow-none",
+              "sm:rounded-[28px] sm:border sm:border-[#e3e7ee] sm:bg-white/95 sm:p-7 sm:backdrop-blur-md",
+              "sm:shadow-[0_1px_2px_rgba(90,108,132,0.06),0_10px_26px_rgba(90,108,132,0.05)]",
+              "dark:sm:border-[#414e62] dark:sm:bg-[#232a36]/95",
+              "dark:sm:shadow-[0_1px_2px_rgba(0,0,0,0.24),0_18px_40px_rgba(2,6,23,0.34)]",
             )}
-            <span className="rounded-[12px] border border-slate-900/8 bg-white/88 px-3 py-1.5 text-xs font-semibold text-slate-600">
-              {modeLabel}
-            </span>
-          </div>
+          >
+            {xconnectAppFlow ? (
+              <div className="h-1" aria-hidden="true" />
+            ) : (
+              <div className="mb-2 flex items-center justify-between text-xs">
+                <BoundaryLink
+                  href="/"
+                  className="inline-flex min-h-[32px] items-center text-[#525c6e] transition hover:text-[#141920] hover:underline dark:text-[#bac4d3] dark:hover:text-[#e1e6ef]"
+                >
+                  {resolvedBackHomeLabel}
+                </BoundaryLink>
+                <span className="font-medium tracking-tight text-[#525c6e] dark:text-[#bac4d3]">
+                  {resolvedBrandName}
+                </span>
+              </div>
+            )}
 
-          <div className="overflow-hidden rounded-[1rem] border border-slate-900/8 bg-white/92 p-5 shadow-[var(--shadow-soft)] backdrop-blur sm:p-6">
-            <div className="grid grid-cols-2 gap-2 rounded-[14px] bg-surface-muted/70 p-1">
-              <AuthLayoutTab
-                link={AuthLink}
-                href={buildAuthHref("/login", appDestination, referralCode)}
-                active={mode === "login"}
-              >
-                Sign In
-              </AuthLayoutTab>
-              <AuthLayoutTab
-                link={AuthLink}
-                href={buildAuthHref("/register", appDestination, referralCode)}
-                active={mode === "register"}
-              >
-                Sign Up
-              </AuthLayoutTab>
+            <div className="mb-5 space-y-1.5 pt-1 text-center">
+              <div className="mb-2 flex justify-center text-[#0058bd] dark:text-[#a1c0e8]">
+                <AuthLinkMark className="h-7 w-10" />
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight text-[#141920] dark:text-[#e1e6ef]">
+                {title}
+              </h1>
+              {description ? (
+                <p className="mx-auto max-w-[300px] text-xs leading-5 text-[#525c6e] dark:text-[#bac4d3]">
+                  {description}
+                </p>
+              ) : null}
             </div>
 
-            <div className="mt-6 space-y-6">
-              {badge ? (
-                <span className="inline-flex items-center rounded-[12px] border border-slate-900/8 bg-white/84 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-slate-600">
-                  {badge}
-                </span>
-              ) : null}
-
-              <div className="space-y-2">
-                <h1 className="text-3xl font-semibold leading-[0.95] tracking-[-0.05em] text-slate-900 sm:text-4xl">
-                  {title}
-                </h1>
-                {description ? (
-                  <p className="text-sm leading-7 text-slate-600">
-                    {description}
-                  </p>
-                ) : null}
-              </div>
-
+            <div className="space-y-4">
               {alert ? (
                 <div
                   className={clsx(
-                    "rounded-[14px] border px-4 py-3 text-sm leading-6 shadow-[var(--shadow-soft)]",
+                    "rounded-2xl border px-3.5 py-3 text-xs leading-5",
                     alert.type === "error"
-                      ? "border-danger/20 bg-danger-muted text-danger-foreground"
+                      ? "border-danger/20 bg-danger-muted text-danger-foreground dark:border-danger/35 dark:bg-danger-muted dark:text-danger-foreground"
                       : alert.type === "success"
-                        ? "border-success/20 bg-success-muted text-success-foreground"
-                        : "border-primary/15 bg-primary-muted text-accent-foreground",
+                        ? "border-success/20 bg-success-muted text-success-foreground dark:border-success/35 dark:bg-success-muted dark:text-success-foreground"
+                        : "border-[#d7e4f7] bg-[#e8f0fb] text-[#23446c] dark:border-[#4a6381] dark:bg-[#2a3c53] dark:text-[#e1e6ef]",
                   )}
                   role="status"
                   aria-live="polite"
@@ -249,43 +225,92 @@ export function AuthLayout({
 
               {aboveForm}
 
-              <div className="space-y-5">{children}</div>
+              <div>{children}</div>
 
-              {socialButtons.length > 0 ? (
-                <div className="space-y-4">
-                  <div className="flex items-center gap-4 text-xs uppercase tracking-[0.2em] text-slate-400">
-                    <span className="h-px flex-1 bg-slate-200" aria-hidden />
-                    {socialHeading ?? "Or continue with"}
-                    <span className="h-px flex-1 bg-slate-200" aria-hidden />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    {socialButtons.map((button) => (
-                      <AuthSocialButton key={button.label} {...button} />
-                    ))}
-                  </div>
-                  {socialNotice ? (
-                    <p
-                      role="note"
-                      className="rounded-[12px] border border-amber-300/70 bg-amber-50/80 px-3.5 py-2.5 text-xs leading-5 text-amber-950 dark:border-amber-500/35 dark:bg-amber-950/30 dark:text-amber-100"
-                    >
-                      {socialNotice}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-
-              <p className="text-sm text-slate-600">
+              <p className="pt-1 text-center text-xs text-[#525c6e] dark:text-[#bac4d3]">
                 {switchAction.text}{" "}
                 <AuthLink
                   href={switchAction.href}
-                  className={AUTH_TEXT_LINK_CLASS}
+                  className={clsx(
+                    AUTH_TEXT_LINK_CLASS,
+                    "ml-1 inline-flex min-h-[36px] items-center px-1",
+                  )}
                 >
                   {switchAction.linkLabel}
                 </AuthLink>
               </p>
 
+              {socialButtons.length > 0 ? (
+                <div className="pt-0.5">
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setSocialExpanded((prev) => !prev)}
+                      aria-expanded={socialExpanded}
+                      aria-controls={socialPanelId}
+                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1 rounded-full px-4 text-sm font-semibold text-[#0058bd] transition hover:text-[#004a9e] hover:opacity-85 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[rgba(0,88,189,0.22)] dark:text-[#a1c0e8] dark:hover:text-[#bed3ef] dark:focus-visible:ring-[rgba(171,201,236,0.28)]"
+                    >
+                      <span>{resolvedSocialToggleLabel}</span>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={clsx(
+                          "h-4 w-4 transition-transform duration-200 ease-out",
+                          socialExpanded && "rotate-180",
+                        )}
+                      />
+                    </button>
+                  </div>
+
+                  <div
+                    id={socialPanelId}
+                    aria-hidden={!socialExpanded}
+                    className={clsx(
+                      "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
+                      socialExpanded
+                        ? "grid-rows-[1fr] opacity-100"
+                        : "pointer-events-none invisible grid-rows-[0fr] opacity-0",
+                    )}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="space-y-3 pt-2">
+                        <div className="flex items-center gap-3 text-xs text-[#616c80] dark:text-[#b1bccb]">
+                          <span
+                            className="h-px flex-1 bg-[#e3e7ee] dark:bg-[#414e62]"
+                            aria-hidden="true"
+                          />
+                          <span>{resolvedSocialHeading}</span>
+                          <span
+                            className="h-px flex-1 bg-[#e3e7ee] dark:bg-[#414e62]"
+                            aria-hidden="true"
+                          />
+                        </div>
+
+                        <div className="flex flex-col gap-2.5">
+                          {socialButtons.map((button) => (
+                            <AuthSocialButton
+                              key={button.label}
+                              {...button}
+                              expanded={socialExpanded}
+                            />
+                          ))}
+                        </div>
+
+                        {socialNotice ? (
+                          <p
+                            role="note"
+                            className="px-2 pt-1 text-center text-xs leading-5 text-[#525c6e] dark:text-[#bac4d3]"
+                          >
+                            {socialNotice}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
               {footnote ? (
-                <div className="text-xs leading-6 text-text-subtle">
+                <div className="text-center text-xs leading-5 text-[#616c80] dark:text-[#b1bccb]">
                   {footnote}
                 </div>
               ) : null}
@@ -293,7 +318,7 @@ export function AuthLayout({
           </div>
 
           {!xconnectAppFlow && bottomNote ? (
-            <p className="mt-6 text-center text-xs text-text-subtle">
+            <p className="mt-4 text-center text-xs text-[#616c80] dark:text-[#b1bccb]">
               {bottomNote}
             </p>
           ) : null}

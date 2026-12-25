@@ -225,6 +225,18 @@ type AuthRegisterTranslation = {
   form: {
     title: string
     subtitle: string
+    appSubtitle: string
+    otpTitle: string
+    otpSubtitle: string
+    otpSentPrefix: string
+    otpSentSuffix: string
+    otpDigitLabel: string
+    backToEdit: string
+    nextStepSendCode: string
+    emailAlreadyExists: string
+    registrationUnavailable: string
+    showPassword: string
+    hidePassword: string
     name: string
     namePlaceholder: string
     email: string
@@ -245,6 +257,7 @@ type AuthRegisterTranslation = {
     verificationCodeDescription?: string
     verificationCodeResend: string
     verificationCodeResending?: string
+    resendAfter: string
     validation?: {
       initializing?: string
       submitting?: string
@@ -263,8 +276,12 @@ type AuthRegisterTranslation = {
   }
   social: {
     title: string
+    advancedOptions: string
+    google: string
     github: string
     apple: string
+    microsoft: string
+    comingSoon: string
     appleGlobalNotice: string
     wechat: string
   }
@@ -301,11 +318,25 @@ type AuthLoginTranslation = {
       codePlaceholder: string
     }
   }
+  reactivation: {
+    missingFields: string
+    invalidCode: string
+    archivedNotice: string
+    prompt: string
+    emailPlaceholder: string
+    codePlaceholder: string
+    submitting: string
+    submit: string
+  }
   forgotPassword: string
   social: {
     title: string
+    advancedOptions: string
+    google: string
     github: string
     apple: string
+    microsoft: string
+    comingSoon: string
     appleGlobalNotice: string
     wechat: string
   }
@@ -342,6 +373,9 @@ type AuthEmailVerificationTranslation = {
 }
 
 type AuthTranslation = {
+  backHome: string
+  brandConsole: string
+  brandXConnect: string
   register: AuthRegisterTranslation
   login: AuthLoginTranslation
   emailVerification: AuthEmailVerificationTranslation
@@ -902,6 +936,9 @@ export const translations: Record<'en' | 'zh', Translation> = {
     chat: 'AI Assistant',
     homepage: 'Homepage',
     auth: {
+      backHome: '← Home',
+      brandConsole: 'Svc.Plus',
+      brandXConnect: 'XConnect',
       register: {
         badge: 'Create account',
         title: 'Join XWork Tech',
@@ -918,32 +955,45 @@ export const translations: Record<'en' | 'zh', Translation> = {
             description: 'Let AI troubleshoot issues, automate ops, generate scripts, and surface optimizations—like gaining a reliable teammate.',
           },
         ],
-        bottomNote: 'Use your account to sign in across desktop and mobile workspaces.',
+        bottomNote: 'Sync your subscription across all devices with one email account',
         uuidNote:
           'Every account receives a globally unique UUID. After registration, sign in to the user center to view and copy it for future integrations.',
         form: {
-          title: 'Create your account',
-          subtitle: 'Submit your email and password, request the code, and enter it to activate your account.',
+          title: 'Create account',
+          subtitle: 'Register with email to sync across all 5 platforms',
+          appSubtitle: 'Register with email, then return to the XConnect app',
+          otpTitle: 'Verify email',
+          otpSubtitle: 'Enter the 6-digit code sent to your inbox',
+          otpSentPrefix: 'A 6-digit code has been sent to',
+          otpSentSuffix: '(valid for 10 minutes).',
+          otpDigitLabel: 'Digit {{index}}',
+          backToEdit: '← Edit details',
+          nextStepSendCode: 'Send verification code',
+          emailAlreadyExists: 'This email is already registered. Sign in or reset your password.',
+          registrationUnavailable: 'Registration is unavailable. Please try again later.',
+          showPassword: 'Show password',
+          hidePassword: 'Hide password',
           name: 'Username',
-          namePlaceholder: '4-16 chars, starts with letter',
+          namePlaceholder: 'Username (4–16 chars, starts with a letter)',
           email: 'Work email',
-          emailPlaceholder: 'name@example.com',
+          emailPlaceholder: 'Email address',
           password: 'Password',
-          passwordPlaceholder: 'At least 8 characters',
+          passwordPlaceholder: 'Password (min. 8 characters)',
           confirmPassword: 'Confirm password',
-          confirmPasswordPlaceholder: 'Re-enter your password',
+          confirmPasswordPlaceholder: 'Confirm password',
           agreement: 'I agree to the',
-          terms: 'terms & privacy policy',
+          terms: 'Terms & Privacy Policy',
           submit: 'Create account',
           submitting: 'Creating account…',
           verifySubmit: 'Verify & complete',
           verifying: 'Verifying…',
-          completeSubmit: 'Complete registration',
+          completeSubmit: 'Complete sign up',
           completing: 'Finishing up…',
           verificationCodeLabel: 'Email verification code',
           verificationCodeDescription: 'Enter the 6-digit code sent to your email. It expires in 10 minutes.',
-          verificationCodeResend: 'Resend',
+          verificationCodeResend: 'Resend code',
           verificationCodeResending: 'Resending…',
+          resendAfter: 'Resend in {{seconds}}s',
           validation: {
             initializing: 'Loading the registration form…',
             submitting: 'Submitting your registration…',
@@ -961,11 +1011,15 @@ export const translations: Record<'en' | 'zh', Translation> = {
           },
         },
         social: {
-          title: 'Or continue with',
-          github: 'Continue with GitHub',
-          apple: 'Continue with Apple',
+          title: 'OR',
+          advancedOptions: 'Advanced options',
+          google: 'Sign up with Google',
+          github: 'Sign up with GitHub',
+          apple: 'Sign up with Apple (Global)',
+          microsoft: 'Sign up with Microsoft',
+          comingSoon: 'Coming soon',
           appleGlobalNotice:
-            'Third-party sign-in is for quick access; email verification is required before first-time enrollment and any payment or subscription. Sign in with Apple supports non-Mainland China (Global) Apple Accounts only.',
+            'Third-party sign-in is for quick access; email binding is required before enrollment or billing. Sign in with Apple supports non-Mainland China (Global) Apple Accounts only.',
           wechat: 'Continue with WeChat',
         },
         loginPrompt: {
@@ -1013,17 +1067,17 @@ export const translations: Record<'en' | 'zh', Translation> = {
             description: 'Multi-factor prompts and IP policies keep threats away.',
           },
         ],
-        bottomNote: 'Need help signing in? Email support@svc.plus for enterprise onboarding assistance.',
+        bottomNote: 'Sync your subscription across all devices with one email account',
         form: {
-          title: 'Sign in to your account',
-          subtitle: 'Use the email, password, and authenticator code you registered with.',
-          email: 'Username or email',
-          emailPlaceholder: 'name@example.com or admin',
+          title: 'Sign in',
+          subtitle: 'Sign in with email to sync workspaces and subscriptions',
+          email: 'Email or username',
+          emailPlaceholder: 'Email or username',
           password: 'Password',
-          passwordPlaceholder: 'Enter your password',
+          passwordPlaceholder: 'Password',
           showPassword: 'Show password',
           hidePassword: 'Hide password',
-          remember: 'Remember this device',
+          remember: 'Remember me',
           submit: 'Sign in',
           mfa: {
             mode: 'Authentication method',
@@ -1033,18 +1087,32 @@ export const translations: Record<'en' | 'zh', Translation> = {
             codePlaceholder: '6-digit code from your authenticator',
           },
         },
+        reactivation: {
+          missingFields: 'Enter your email and 6-digit activation code',
+          invalidCode: 'The activation code is invalid or expired',
+          archivedNotice: 'Your account was archived after prolonged inactivity. Check your email for an activation code.',
+          prompt: 'Enter the code from the activation email to restore your account.',
+          emailPlaceholder: 'Email',
+          codePlaceholder: '6-digit activation code',
+          submitting: 'Activating…',
+          submit: 'Activate and restore account',
+        },
         forgotPassword: 'Forgot password?',
         social: {
-          title: 'Or continue with',
-          github: 'Continue with GitHub',
-          apple: 'Continue with Apple',
+          title: 'OR',
+          advancedOptions: 'Advanced options',
+          google: 'Sign in with Google',
+          github: 'Sign in with GitHub',
+          apple: 'Sign in with Apple (Global)',
+          microsoft: 'Sign in with Microsoft',
+          comingSoon: 'Coming soon',
           appleGlobalNotice:
-            'Third-party sign-in is for quick access; email verification is required before first-time enrollment and any payment or subscription. Sign in with Apple supports non-Mainland China (Global) Apple Accounts only.',
+            'Third-party sign-in is for quick access; email binding is required before enrollment or billing. Sign in with Apple supports non-Mainland China (Global) Apple Accounts only.',
           wechat: 'Continue with WeChat',
         },
         registerPrompt: {
-          text: 'New to XWork Tech?',
-          link: 'Create an account',
+          text: 'New here?',
+          link: 'Create account',
         },
         alerts: {
           submit: 'Sign in',
@@ -1810,6 +1878,9 @@ export const translations: Record<'en' | 'zh', Translation> = {
 
     homepage: '首页',
     auth: {
+      backHome: '← 返回首页',
+      brandConsole: 'Svc.Plus',
+      brandXConnect: 'XConnect',
       register: {
         badge: '立即注册',
         title: '加入 XWork Tech',
@@ -1825,19 +1896,31 @@ export const translations: Record<'en' | 'zh', Translation> = {
             description: '未来的 AI 不只是聊天机器人，它能帮你查问题、做运维、生成脚本，甚至提出优化建议。随时随地，像多了一个可靠的伙伴。',
           },
         ],
-        bottomNote: '注册后可使用同一账号登录桌面端与移动端工作区。',
+        bottomNote: '使用同一 accounts.svc.plus 邮箱账户跨平台同步订阅',
         uuidNote: '注册完成后，系统会为你分配一个全局唯一的 UUID，可在用户中心查看并复制，用于后续服务对接。',
         form: {
           title: '创建账号',
-          subtitle: '先提交邮箱和密码获取验证码，再输入邮箱收到的验证码完成注册。',
+          subtitle: '使用邮箱注册，跨五端自动同步订阅',
+          appSubtitle: '通过邮箱注册，完成后自动返回 XConnect 应用',
+          otpTitle: '验证邮箱',
+          otpSubtitle: '请输入发送至你邮箱的 6 位验证码',
+          otpSentPrefix: '我们已向',
+          otpSentSuffix: '发送 6 位验证码，10 分钟内有效。',
+          otpDigitLabel: '验证码第 {{index}} 位',
+          backToEdit: '← 返回修改信息',
+          nextStepSendCode: '发送验证码',
+          emailAlreadyExists: '该邮箱已注册，请直接登录或找回密码。',
+          registrationUnavailable: '注册服务暂不可用，请稍后重试。',
+          showPassword: '显示密码',
+          hidePassword: '隐藏密码',
           name: '用户名',
-          namePlaceholder: '4-16位字母或数字，字母开头',
+          namePlaceholder: '用户名（4–16 位字母或数字，字母开头）',
           email: '邮箱',
-          emailPlaceholder: 'name@example.com',
+          emailPlaceholder: '邮箱地址（推荐使用国际常用邮箱）',
           password: '密码',
-          passwordPlaceholder: '至少 8 位字符',
+          passwordPlaceholder: '密码（至少 8 位）',
           confirmPassword: '确认密码',
-          confirmPasswordPlaceholder: '请再次输入密码',
+          confirmPasswordPlaceholder: '确认密码',
           agreement: '我已阅读并同意',
           terms: '服务条款与隐私政策',
           submit: '立即注册',
@@ -1848,8 +1931,9 @@ export const translations: Record<'en' | 'zh', Translation> = {
           completing: '完成中…',
           verificationCodeLabel: '动态验证码',
           verificationCodeDescription: '请输入发送到注册邮箱的 6 位数字验证码，10 分钟内有效。',
-          verificationCodeResend: '重发',
+          verificationCodeResend: '重新发送验证码',
           verificationCodeResending: '重发中…',
+          resendAfter: '{{seconds}}s 后重新发送',
           validation: {
             initializing: '正在载入注册表单…',
             submitting: '正在提交注册请求…',
@@ -1867,15 +1951,19 @@ export const translations: Record<'en' | 'zh', Translation> = {
           },
         },
         social: {
-          title: '或选择以下方式',
+          title: '或',
+          advancedOptions: '高级选项',
+          google: '使用 Google 注册',
           github: '使用 GitHub 注册',
-          apple: '使用 Apple 注册',
+          apple: '使用 Apple 注册（国际版）',
+          microsoft: '使用微软账户注册',
+          comingSoon: '即将支持',
           appleGlobalNotice:
-            '第三方登录仅用于便捷登录，首次登录及订阅支付前需完成邮箱验证。Apple 登录仅支持非中国大陆（Global）Apple 账户，同邮箱将自动关联已有账号。',
+            '第三方登录仅用于快捷访问，首次启用与订阅需绑定邮箱；Apple 登录仅支持非中国大陆（Global）Apple 账户。',
           wechat: '使用微信注册',
         },
         loginPrompt: {
-          text: '已经拥有账号？',
+          text: '已有账号？',
           link: '立即登录',
         },
         alerts: {
@@ -1906,17 +1994,17 @@ export const translations: Record<'en' | 'zh', Translation> = {
         title: '欢迎回来',
         subtitle: '在一个控制台中管理项目和账号设置。',
         highlights: [],
-        bottomNote: '如需支持，请联系 support@xworktech.com。',
+        bottomNote: '使用同一 accounts.svc.plus 邮箱账户跨平台同步订阅',
         form: {
           title: '登录账号',
-          subtitle: '使用注册时的邮箱、密码和动态验证码即可访问。',
-          email: '用户名或邮箱',
+          subtitle: '使用邮箱登录以同步工作区与订阅',
+          email: '邮箱或用户名',
           emailPlaceholder: '邮箱或用户名',
           password: '密码',
-          passwordPlaceholder: '请输入密码',
+          passwordPlaceholder: '密码',
           showPassword: '显示密码',
           hidePassword: '隐藏密码',
-          remember: '记住这台设备',
+          remember: '记住我',
           submit: '登录',
           mfa: {
             mode: '验证方式',
@@ -1926,18 +2014,32 @@ export const translations: Record<'en' | 'zh', Translation> = {
             codePlaceholder: '来自认证器的 6 位数字',
           },
         },
+        reactivation: {
+          missingFields: '请输入邮箱和 6 位激活验证码',
+          invalidCode: '激活验证码无效或已过期',
+          archivedNotice: '账号因长期不活跃已归档。激活邮件已发送，请输入验证码恢复账号。',
+          prompt: '请输入激活邮件中的验证码以恢复账号。',
+          emailPlaceholder: '邮箱',
+          codePlaceholder: '6 位激活验证码',
+          submitting: '激活中…',
+          submit: '邮件激活并恢复账号',
+        },
         forgotPassword: '忘记密码？',
         social: {
-          title: '或继续使用',
+          title: '或',
+          advancedOptions: '高级选项',
+          google: '使用 Google 登录',
           github: '使用 GitHub 登录',
-          apple: '使用 Apple 登录',
+          apple: '使用 Apple 登录（国际版）',
+          microsoft: '使用微软账户登录',
+          comingSoon: '即将支持',
           appleGlobalNotice:
-            '第三方登录仅用于便捷登录，首次登录及订阅支付前需完成邮箱验证。Apple 登录仅支持非中国大陆（Global）Apple 账户，同邮箱将自动关联已有账号。',
+            '第三方登录仅用于快捷访问，首次启用与订阅需绑定邮箱；Apple 登录仅支持非中国大陆（Global）Apple 账户。',
           wechat: '使用微信登录',
         },
         registerPrompt: {
           text: '还没有账号？',
-          link: '立即创建',
+          link: '前往注册',
         },
         alerts: {
           registered: '注册成功，请登录后继续。',
