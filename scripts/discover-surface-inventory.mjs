@@ -3642,6 +3642,990 @@ export function scanAiAggregatorGateway(reader) {
 }
 
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Core API v1 MCP Manifest, Facade & OpenAPI x-mcp Drift Scanner (`accounts`)
+// ---------------------------------------------------------------------------
+
+export const CORE_V1_OPENAPI_PATH = "api/openapi/core-v1.yaml";
+export const CORE_V1_MCP_MANIFEST_PATH = "sdk/mcp/core-v1-tools.gen.json";
+export const CORE_V1_MCP_FACADE_PATH = "edge-services/workers/mcp-facade/src/app.ts";
+
+export const FORBIDDEN_MCP_FIELD_TOKENS = [
+  "stripe_price_id",
+  "stripe_product_id",
+  "stripe_customer_id",
+  "apple_product_id",
+  "google_product_id",
+  "wireguard_private_key",
+  "wireguard",
+  "wg_",
+  "llm_model",
+  "model_name",
+  "gpt-",
+  "claude-",
+  "service_token",
+  "private_key",
+  "client_secret",
+  "password",
+];
+
+const OPENAPI_HTTP_METHODS = new Set([
+  "get",
+  "post",
+  "put",
+  "patch",
+  "delete",
+  "head",
+  "options",
+]);
+
+function stripYamlInlineComment(val) {
+  let inSingle = false;
+  let inDouble = false;
+  for (let i = 0; i < val.length; i++) {
+    const ch = val[i];
+    if (inSingle) {
+      if (ch === "'" && val[i + 1] === "'") i++;
+      else if (ch === "'") inSingle = false;
+      continue;
+    }
+    if (inDouble) {
+      if (ch === "\\") {
+        i++;
+        continue;
+      }
+      if (ch === '"') inDouble = false;
+      continue;
+    }
+    if (ch === "'") inSingle = true;
+    else if (ch === '"') inDouble = true;
+    else if (ch === "#" && (i === 0 || /\s/.test(val[i - 1]))) {
+      return val.slice(0, i).trim();
+    }
+  }
+  return val.trim();
+}
+
+function parseSimpleYamlScalar(raw) {
+  const cleaned = stripYamlInlineComment(raw);
+  if (cleaned === "" || cleaned === "null" || cleaned === "~") return null;
+  if (cleaned === "true") return true;
+  if (cleaned === "false") return false;
+  if (
+    (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+    (cleaned.startsWith("'") && cleaned.endsWith("'"))
+  ) {
+    const inner = cleaned.slice(1, -1);
+    return cleaned.startsWith('"')
+      ? unescapeYamlDoubleQuoted(inner)
+      : inner.replace(/''/g, "'");
+  }
+  return cleaned;
+}
+
+function parseFlowYamlObject(text) {
+  const out = {};
+  const inner = text.trim().replace(/^\{/, "").replace(/\}$/, "").trim();
+  if (!inner) return out;
+  for (const part of splitTopLevelArgs(inner)) {
+    const colonIdx = part.indexOf(":");
+    if (colonIdx === -1) continue;
+    const key = String(parseSimpleYamlScalar(part.slice(0, colonIdx)) ?? "").trim();
+    const rawVal = part.slice(colonIdx + 1).trim();
+    if (!key) continue;
+    if (rawVal.startsWith("{") && rawVal.endsWith("}")) {
+      out[key] = parseFlowYamlObject(rawVal);
+    } else {
+      out[key] = parseSimpleYamlScalar(rawVal);
+    }
+  }
+  return out;
+}
+
+export function parseOpenApiCoreV1McpOps(yamlText) {
+  const ops = [];
+  if (!yamlText) return ops;
+
+  const lines = yamlText.split(/\r?\n/);
+  let inPaths = false;
+  let pathIndent = null;
+  let methodIndent = null;
+  let opFieldIndent = null;
+
+  let currentPath = null;
+  let currentOp = null;
+
+  let inSecurity = false;
+  let securityIndent = null;
+  let inXMcp = false;
+  let xMcpIndent = null;
+  let xMcpFieldIndent = null;
+  let inXMcpAnnotations = false;
+  let xMcpAnnotationsIndent = null;
+
+  let blockScalarIndent = null;
+
+  const flushOp = () => {
+    if (currentOp) {
+      ops.push(currentOp);
+      currentOp = null;
+    }
+    inSecurity = false;
+    securityIndent = null;
+    inXMcp = false;
+    xMcpIndent = null;
+    xMcpFieldIndent = null;
+    inXMcpAnnotations = false;
+    xMcpAnnotationsIndent = null;
+    opFieldIndent = null;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+
+    const indent = rawLine.length - rawLine.trimStart().length;
+
+    // Skip indented content belonging to YAML block scalars (`|`, `>`, `>-`, `|-`, etc.)
+    if (blockScalarIndent !== null) {
+      if (indent > blockScalarIndent) continue;
+      blockScalarIndent = null;
+    }
+
+    if (!inPaths) {
+      if (indent === 0 && /^paths\s*:\s*(?:#.*)?$/.test(trimmed)) {
+        inPaths = true;
+      }
+      continue;
+    }
+
+    // Exiting top-level `paths:` section (e.g., `components:`)
+    if (indent === 0) {
+      flushOp();
+      break;
+    }
+
+    // Exit nested op subsections when indentation unwinds
+    if (inXMcpAnnotations && indent <= xMcpAnnotationsIndent) {
+      inXMcpAnnotations = false;
+      xMcpAnnotationsIndent = null;
+    }
+    if (inXMcp && indent <= xMcpIndent) {
+      inXMcp = false;
+      xMcpIndent = null;
+      xMcpFieldIndent = null;
+      inXMcpAnnotations = false;
+      xMcpAnnotationsIndent = null;
+    }
+    if (inSecurity && indent <= securityIndent) {
+      inSecurity = false;
+      securityIndent = null;
+    }
+
+    // First key under `paths:` defines pathIndent
+    if (pathIndent === null) {
+      pathIndent = indent;
+    }
+
+    // New path entry (handles colons inside path template, e.g. `/v1/tenants/{tid}/entitlements:check:`)
+    if (indent === pathIndent) {
+      flushOp();
+      const pathMatch = trimmed.match(/^(['"]?)(.+?)\1:\s*(?:#.*)?$/);
+      if (pathMatch) {
+        currentPath = pathMatch[2];
+      } else {
+        currentPath = null;
+      }
+      methodIndent = null;
+      continue;
+    }
+
+    if (!currentPath) continue;
+
+    if (methodIndent === null && indent > pathIndent) {
+      methodIndent = indent;
+    }
+
+    // New HTTP method entry under current path
+    if (indent === methodIndent) {
+      flushOp();
+      const methodMatch = trimmed.match(/^([A-Za-z]+)\s*:\s*(?:#.*)?$/);
+      if (methodMatch && OPENAPI_HTTP_METHODS.has(methodMatch[1].toLowerCase())) {
+        currentOp = {
+          path: currentPath,
+          method: methodMatch[1].toUpperCase(),
+          line: i + 1,
+          operationId: null,
+          security: null,
+          hasXMcp: false,
+          xMcp: null,
+        };
+      }
+      continue;
+    }
+
+    if (!currentOp) continue;
+
+    // Inside `x-mcp.annotations`
+    if (inXMcpAnnotations && indent > xMcpAnnotationsIndent) {
+      const kv = trimmed.match(/^([A-Za-z0-9_-]+)\s*:\s*(.*)$/);
+      if (kv) {
+        currentOp.xMcp.annotations[kv[1]] = parseSimpleYamlScalar(kv[2]);
+      }
+      continue;
+    }
+
+    // Inside `x-mcp`
+    if (inXMcp && indent > xMcpIndent) {
+      if (xMcpFieldIndent === null) xMcpFieldIndent = indent;
+      if (indent === xMcpFieldIndent) {
+        const kv = trimmed.match(/^([A-Za-z0-9_-]+)\s*:\s*(.*)$/);
+        if (kv) {
+          const [, key, rawVal] = kv;
+          const cleaned = stripYamlInlineComment(rawVal);
+          if (key === "annotations") {
+            if (cleaned.startsWith("{") && cleaned.endsWith("}")) {
+              currentOp.xMcp.annotations = parseFlowYamlObject(cleaned);
+            } else {
+              inXMcpAnnotations = true;
+              xMcpAnnotationsIndent = indent;
+            }
+          } else if (/^[|>][+-]?\d*$/.test(cleaned)) {
+            blockScalarIndent = indent;
+            currentOp.xMcp[key] = "";
+          } else {
+            currentOp.xMcp[key] = parseSimpleYamlScalar(rawVal);
+          }
+        }
+      }
+      continue;
+    }
+
+    // Inside `security:` list
+    if (inSecurity && indent > securityIndent) {
+      const listMatch = trimmed.match(/^-\s*(.+)$/);
+      if (listMatch) {
+        const entry = stripYamlInlineComment(listMatch[1]);
+        const schemeMatch = entry.match(/^([A-Za-z0-9_.-]+)\s*:/);
+        if (schemeMatch && !currentOp.security.includes(schemeMatch[1])) {
+          currentOp.security.push(schemeMatch[1]);
+        }
+      }
+      continue;
+    }
+
+    if (opFieldIndent === null && indent > methodIndent) {
+      opFieldIndent = indent;
+    }
+
+    // Operation-level fields
+    if (indent === opFieldIndent) {
+      const kv = trimmed.match(/^([A-Za-z0-9_.-]+)\s*:\s*(.*)$/);
+      if (!kv) continue;
+      const [, key, rawVal] = kv;
+      const cleaned = stripYamlInlineComment(rawVal);
+
+      if (/^[|>][+-]?\d*$/.test(cleaned)) {
+        blockScalarIndent = indent;
+        continue;
+      }
+
+      if (key === "operationId") {
+        currentOp.operationId = parseSimpleYamlScalar(rawVal);
+      } else if (key === "security") {
+        currentOp.security = [];
+        if (cleaned === "[]") {
+          inSecurity = false;
+        } else if (cleaned.startsWith("[") && cleaned.endsWith("]")) {
+          const inner = cleaned.slice(1, -1).trim();
+          for (const item of splitTopLevelArgs(inner)) {
+            const schemeMatch = item.match(/\{?\s*([A-Za-z0-9_.-]+)\s*:/);
+            if (schemeMatch && !currentOp.security.includes(schemeMatch[1])) {
+              currentOp.security.push(schemeMatch[1]);
+            }
+          }
+        } else {
+          inSecurity = true;
+          securityIndent = indent;
+        }
+      } else if (key === "x-mcp") {
+        currentOp.hasXMcp = true;
+        currentOp.xMcp = { annotations: {} };
+        if (cleaned.startsWith("{") && cleaned.endsWith("}")) {
+          const parsed = parseFlowYamlObject(cleaned);
+          currentOp.xMcp = {
+            ...parsed,
+            annotations:
+              parsed.annotations && typeof parsed.annotations === "object"
+                ? parsed.annotations
+                : {},
+          };
+        } else {
+          inXMcp = true;
+          xMcpIndent = indent;
+          xMcpFieldIndent = null;
+        }
+      }
+    }
+  }
+
+  flushOp();
+  return ops;
+}
+
+export function checkMcpPathViolation(rawPath) {
+  if (typeof rawPath !== "string" || !rawPath.trim()) {
+    return "empty_path";
+  }
+  const pathStr = rawPath.trim();
+  if (!pathStr.startsWith("/")) return "non_relative_path";
+  if (pathStr.includes("://")) return "absolute_url_path";
+
+  let candidate = pathStr.split("?")[0]?.split("#")[0] ?? "";
+  for (let i = 0; i < 2; i += 1) {
+    try {
+      const decoded = decodeURIComponent(candidate);
+      if (decoded === candidate) break;
+      candidate = decoded;
+    } catch {
+      return "malformed_encoding";
+    }
+  }
+  const normalized = candidate
+    .replaceAll("\\", "/")
+    .replace(/\/{2,}/g, "/")
+    .toLowerCase();
+
+  if (
+    normalized.includes("/../") ||
+    normalized.endsWith("/..") ||
+    normalized === ".."
+  ) {
+    return "path_traversal";
+  }
+  if (normalized === "/api" || normalized.startsWith("/api/")) {
+    return "layer1_api_path";
+  }
+  if (normalized === "/v1/internal" || normalized.startsWith("/v1/internal/")) {
+    return "layer3_internal_path";
+  }
+  if (
+    normalized === "/v1/introspect" ||
+    normalized.startsWith("/v1/introspect/")
+  ) {
+    return "layer3_introspect_path";
+  }
+  if (normalized === "/.well-known" || normalized.startsWith("/.well-known/")) {
+    return "well_known_path";
+  }
+  if (normalized.endsWith("/switch") || normalized.includes("/switch/")) {
+    return "tenant_switch_path";
+  }
+  return null;
+}
+
+function matchForbiddenMcpToken(fieldName) {
+  const lower = String(fieldName ?? "").toLowerCase();
+  for (const token of FORBIDDEN_MCP_FIELD_TOKENS) {
+    if (lower.includes(token)) return token;
+  }
+  return null;
+}
+
+export function findForbiddenMcpFields(schema, trail = "inputSchema") {
+  const findings = [];
+  const seen = new Set();
+
+  const record = (fieldName, fieldPath, token) => {
+    const key = `${fieldPath}|${token}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    findings.push({
+      field: fieldName,
+      fieldPath,
+      matchedToken: token,
+    });
+  };
+
+  const walk = (node, currentPath) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach((item, idx) => walk(item, `${currentPath}[${idx}]`));
+      return;
+    }
+
+    if (
+      node.properties &&
+      typeof node.properties === "object" &&
+      !Array.isArray(node.properties)
+    ) {
+      for (const [propName, propSchema] of Object.entries(node.properties)) {
+        const propPath = `${currentPath}.properties.${propName}`;
+        const token = matchForbiddenMcpToken(propName);
+        if (token) record(propName, propPath, token);
+        walk(propSchema, propPath);
+      }
+    }
+
+    if (
+      node.patternProperties &&
+      typeof node.patternProperties === "object" &&
+      !Array.isArray(node.patternProperties)
+    ) {
+      for (const [pattern, propSchema] of Object.entries(node.patternProperties)) {
+        const propPath = `${currentPath}.patternProperties.${pattern}`;
+        const token = matchForbiddenMcpToken(pattern);
+        if (token) record(pattern, propPath, token);
+        walk(propSchema, propPath);
+      }
+    }
+
+    if (Array.isArray(node.required)) {
+      for (const reqField of node.required) {
+        if (typeof reqField !== "string") continue;
+        const token = matchForbiddenMcpToken(reqField);
+        if (token) record(reqField, `${currentPath}.required.${reqField}`, token);
+      }
+    }
+
+    for (const key of [
+      "items",
+      "additionalProperties",
+      "not",
+      "if",
+      "then",
+      "else",
+      "propertyNames",
+    ]) {
+      if (node[key] && typeof node[key] === "object") {
+        walk(node[key], `${currentPath}.${key}`);
+      }
+    }
+
+    for (const arrKey of ["allOf", "anyOf", "oneOf", "prefixItems"]) {
+      if (Array.isArray(node[arrKey])) {
+        walk(node[arrKey], `${currentPath}.${arrKey}`);
+      }
+    }
+
+    for (const defsKey of ["$defs", "definitions"]) {
+      if (node[defsKey] && typeof node[defsKey] === "object" && !Array.isArray(node[defsKey])) {
+        for (const [defName, defSchema] of Object.entries(node[defsKey])) {
+          walk(defSchema, `${currentPath}.${defsKey}.${defName}`);
+        }
+      }
+    }
+  };
+
+  walk(schema, trail);
+  return findings;
+}
+
+function classifyCoreV1McpGroup(pathTemplate) {
+  const p = String(pathTemplate ?? "");
+  if (p.startsWith("/v1/catalog/")) return "Catalog";
+  if (p.includes("/entitlements")) return "Provisioning & Entitlements";
+  if (p.includes("/audit-events") || p.includes("/usage/")) return "Usage & Audit";
+  if (
+    p === "/v1/principal" ||
+    p.startsWith("/v1/tenants") ||
+    p === "/v1/introspect" ||
+    p.startsWith("/.well-known/")
+  ) {
+    return "Identity & Tenant";
+  }
+  return "Product-Owned";
+}
+
+export function parseMcpFacadeRoutes(sourceText) {
+  const routes = [];
+  if (!sourceText) return routes;
+
+  const routeRegex = /if\s*\(\s*url\.pathname\s*===\s*["']([^"']+)["']\s*\)\s*\{/g;
+  for (const m of sourceText.matchAll(routeRegex)) {
+    const routePath = normalizeUrlPath(m[1]);
+    const braceStart = (m.index ?? 0) + m[0].length - 1;
+    const block = extractBalanced(sourceText, braceStart, "{", "}");
+    if (!block) continue;
+
+    const line = lineNumberAt(sourceText, m.index ?? 0);
+    const body = block.text;
+    const methods = [];
+
+    const neqMatch = body.match(/if\s*\(\s*method\s*!==[^)]+\)/);
+    if (neqMatch) {
+      for (const mm of neqMatch[0].matchAll(/method\s*!==\s*["']([A-Z]+)["']/g)) {
+        if (!methods.includes(mm[1])) methods.push(mm[1]);
+      }
+    }
+    if (methods.length === 0) {
+      const allowMatch = body.match(/Allow\s*:\s*["']([^"']+)["']/);
+      if (allowMatch) {
+        for (const token of allowMatch[1].split(",")) {
+          const verb = token.trim().toUpperCase();
+          if (verb && verb !== "OPTIONS" && !methods.includes(verb)) {
+            methods.push(verb);
+          }
+        }
+      }
+    }
+    if (methods.length === 0) methods.push("POST");
+
+    const usesBearerJwks = /verifyBearerToken\s*\(/.test(body);
+    const usesMcpJsonRpc = /handleMcpJsonRpc\s*\(/.test(body);
+    routes.push({
+      path: routePath,
+      methods,
+      line,
+      authMode: usesBearerJwks ? "oidc_jwt" : "public",
+      protocol: usesMcpJsonRpc ? "mcp_streamable_http" : "http",
+    });
+  }
+
+  return routes;
+}
+
+export function scanAccountsMcp(reader) {
+  const entries = [];
+  const metadata = {
+    hasOpenApiSpec: false,
+    openApiFile: CORE_V1_OPENAPI_PATH,
+    openApiOps: [],
+    hasManifest: false,
+    manifestFile: CORE_V1_MCP_MANIFEST_PATH,
+    manifest: null,
+    manifestParseError: null,
+    hasFacade: false,
+    facadeFile: CORE_V1_MCP_FACADE_PATH,
+    facadeRoutes: [],
+  };
+
+  if (!reader.available) {
+    return { entries, metadata };
+  }
+
+  // 1. OpenAPI Core API v1 x-mcp annotations
+  if (reader.hasFile(CORE_V1_OPENAPI_PATH)) {
+    const yamlText = reader.readFile(CORE_V1_OPENAPI_PATH);
+    if (yamlText !== null) {
+      metadata.hasOpenApiSpec = true;
+      metadata.openApiOps = parseOpenApiCoreV1McpOps(yamlText);
+    }
+  }
+
+  // 2. Generated Core API v1 MCP tool manifest
+  if (reader.hasFile(CORE_V1_MCP_MANIFEST_PATH)) {
+    metadata.hasManifest = true;
+    const rawManifest = reader.readFile(CORE_V1_MCP_MANIFEST_PATH);
+    if (rawManifest !== null) {
+      try {
+        const parsed = JSON.parse(rawManifest);
+        metadata.manifest = parsed;
+        const tools = Array.isArray(parsed?.tools) ? parsed.tools : [];
+        const bindings =
+          parsed?.httpBindings && typeof parsed.httpBindings === "object"
+            ? parsed.httpBindings
+            : {};
+
+        for (const tool of tools) {
+          if (typeof tool?.name !== "string" || !tool.name) continue;
+          const binding = bindings[tool.name] ?? null;
+          const escapedName = tool.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const lineMatch = rawManifest.match(
+            new RegExp(`"name"\\s*:\\s*"${escapedName}"`),
+          );
+          const line = lineMatch ? lineNumberAt(rawManifest, lineMatch.index ?? 0) : 1;
+
+          const authMode =
+            binding?.auth === "BearerOIDC"
+              ? "oidc_jwt"
+              : binding?.auth === "ServiceToken"
+                ? "service_token"
+                : "unknown";
+          const coreV1Target =
+            binding?.method && binding?.pathTemplate
+              ? `${binding.method} ${binding.pathTemplate}`
+              : null;
+
+          const noteParts = ["source:core_v1_mcp_manifest"];
+          if (binding?.operationId) noteParts.push(`operationId:${binding.operationId}`);
+          if (binding?.layer) noteParts.push(`layer:${binding.layer}`);
+          if (binding?.mode) noteParts.push(`mode:${binding.mode}`);
+          if (binding?.auth) noteParts.push(`auth:${binding.auth}`);
+          if (typeof tool?.annotations?.readOnlyHint === "boolean") {
+            noteParts.push(`read_only_hint:${tool.annotations.readOnlyHint}`);
+          }
+          if (binding?.hasBody) noteParts.push("has_body:true");
+          if (parsed?.sourceSpec) noteParts.push(`spec:${parsed.sourceSpec}`);
+
+          entries.push(
+            makeEntry({
+              repo: reader.repo,
+              kind: "mcp_tool",
+              extendedCategory: "non_http_surface",
+              method: "MCP",
+              path: `mcp://sdk/mcp/core-v1-tools.gen/${tool.name}`,
+              sourceFile: `${CORE_V1_MCP_MANIFEST_PATH}:${line}`,
+              surfaceLayer: "Non-HTTP/MCP",
+              ssrBoundary: "none",
+              authMode,
+              coreV1Group: classifyCoreV1McpGroup(binding?.pathTemplate),
+              disposition: "converge_to_core_v1",
+              coreV1Target,
+              notes: noteParts.join("; "),
+            }),
+          );
+        }
+      } catch (err) {
+        metadata.manifestParseError = err?.message ?? String(err);
+      }
+    }
+  }
+
+  // 3. Portable Edge MCP Facade endpoints (`edge-services/workers/mcp-facade/src/app.ts`)
+  if (reader.hasFile(CORE_V1_MCP_FACADE_PATH)) {
+    const facadeText = reader.readFile(CORE_V1_MCP_FACADE_PATH);
+    if (facadeText !== null) {
+      metadata.hasFacade = true;
+      const routes = parseMcpFacadeRoutes(facadeText);
+      metadata.facadeRoutes = routes;
+      for (const route of routes) {
+        for (const method of route.methods) {
+          const isHealth = route.path === "/healthz" || route.path === "/readyz";
+          const noteParts = [
+            "service:mcp-facade",
+            "runtime:portable_fetch_handler",
+          ];
+          if (route.protocol === "mcp_streamable_http") {
+            noteParts.push("protocol:mcp_streamable_http");
+          }
+          if (route.authMode === "oidc_jwt") {
+            noteParts.push("auth:BearerOIDC_JWKS");
+          }
+          entries.push(
+            makeEntry({
+              id: `${reader.repo}:edge:mcp-facade:${method}:${route.path}`,
+              repo: reader.repo,
+              kind: "edge_route",
+              extendedCategory: null,
+              method,
+              path: route.path,
+              sourceFile: `${CORE_V1_MCP_FACADE_PATH}:${route.line}`,
+              surfaceLayer: "Edge/Router",
+              ssrBoundary: "none",
+              authMode: route.authMode,
+              coreV1Group: isHealth ? "Out-of-Scope/Static" : "Product-Owned",
+              disposition: isHealth ? "observability_probe" : "keep_product_owned",
+              coreV1Target: null,
+              notes: noteParts.join("; "),
+            }),
+          );
+        }
+      }
+    }
+  }
+
+  return { entries, metadata };
+}
+
+export function detectMcpDrifts(accountsMcpMeta) {
+  const drifts = [];
+  if (!accountsMcpMeta) return drifts;
+
+  const {
+    hasOpenApiSpec,
+    openApiFile,
+    openApiOps = [],
+    hasManifest,
+    manifestFile,
+    manifest,
+    manifestParseError,
+  } = accountsMcpMeta;
+
+  if (!hasOpenApiSpec && !hasManifest) {
+    return drifts;
+  }
+
+  if (hasOpenApiSpec && !hasManifest) {
+    drifts.push({
+      type: "mcp_openapi_drift",
+      boundary: "mcp",
+      prefix: manifestFile,
+      reason: "missing_mcp_manifest",
+      declaredIn: `accounts:${openApiFile}`,
+      expectedIn: `accounts:${manifestFile}`,
+    });
+    return drifts;
+  }
+
+  if (!hasOpenApiSpec && hasManifest) {
+    drifts.push({
+      type: "mcp_openapi_drift",
+      boundary: "mcp",
+      prefix: openApiFile,
+      reason: "missing_openapi_spec",
+      declaredIn: `accounts:${manifestFile}`,
+      expectedIn: `accounts:${openApiFile}`,
+    });
+  }
+
+  if (manifestParseError) {
+    drifts.push({
+      type: "mcp_openapi_drift",
+      boundary: "mcp",
+      prefix: manifestFile,
+      reason: `invalid_manifest_json:${manifestParseError}`,
+      declaredIn: `accounts:${manifestFile}`,
+      expectedIn: `accounts:${openApiFile}`,
+    });
+    return drifts;
+  }
+
+  const tools = Array.isArray(manifest?.tools) ? manifest.tools : [];
+  const bindings =
+    manifest?.httpBindings && typeof manifest.httpBindings === "object"
+      ? manifest.httpBindings
+      : {};
+
+  const toolsByName = new Map();
+  for (const tool of tools) {
+    if (typeof tool?.name !== "string" || !tool.name) {
+      drifts.push({
+        type: "mcp_openapi_drift",
+        boundary: "mcp",
+        prefix: "<unnamed_tool>",
+        reason: "invalid_tool_name",
+        declaredIn: `accounts:${manifestFile}`,
+        expectedIn: `accounts:${openApiFile}`,
+      });
+      continue;
+    }
+    if (toolsByName.has(tool.name)) {
+      drifts.push({
+        type: "mcp_openapi_drift",
+        boundary: "mcp",
+        prefix: tool.name,
+        reason: "duplicate_tool_in_manifest",
+        declaredIn: `accounts:${manifestFile}`,
+        expectedIn: `accounts:${openApiFile}`,
+      });
+      continue;
+    }
+    toolsByName.set(tool.name, tool);
+  }
+
+  // Check 1 (mcp_layer_violation) & Check 3 (mcp_forbidden_field) on every manifest tool
+  for (const [toolName, tool] of toolsByName.entries()) {
+    const binding = bindings[toolName];
+    if (!binding || typeof binding !== "object") {
+      drifts.push({
+        type: "mcp_layer_violation",
+        boundary: "mcp",
+        prefix: toolName,
+        reason: "missing_http_binding",
+        declaredIn: `accounts:${manifestFile}`,
+        expectedIn: `accounts:${manifestFile}#httpBindings.${toolName}`,
+      });
+    } else {
+      const pathViolation = checkMcpPathViolation(binding.pathTemplate);
+      if (pathViolation) {
+        drifts.push({
+          type: "mcp_layer_violation",
+          boundary: "mcp",
+          prefix: `${toolName}:${binding.pathTemplate ?? ""}`,
+          reason: pathViolation,
+          tool: toolName,
+          declaredIn: `accounts:${manifestFile}`,
+          expectedIn: `accounts:${openApiFile}`,
+        });
+      }
+      if (binding.layer !== "client") {
+        drifts.push({
+          type: "mcp_layer_violation",
+          boundary: "mcp",
+          prefix: `${toolName}:layer=${binding.layer ?? "missing"}`,
+          reason: "invalid_layer",
+          tool: toolName,
+          declaredIn: `accounts:${manifestFile}`,
+          expectedIn: "layer=client",
+        });
+      }
+      if (binding.auth !== "BearerOIDC") {
+        drifts.push({
+          type: "mcp_layer_violation",
+          boundary: "mcp",
+          prefix: `${toolName}:auth=${binding.auth ?? "missing"}`,
+          reason: "invalid_auth",
+          tool: toolName,
+          declaredIn: `accounts:${manifestFile}`,
+          expectedIn: "auth=BearerOIDC",
+        });
+      }
+    }
+
+    const forbiddenHits = findForbiddenMcpFields(tool.inputSchema, "inputSchema");
+    for (const hit of forbiddenHits) {
+      drifts.push({
+        type: "mcp_forbidden_field",
+        boundary: "mcp",
+        prefix: `${toolName}:${hit.fieldPath}`,
+        reason: `forbidden_token:${hit.matchedToken}`,
+        tool: toolName,
+        field: hit.field,
+        matchedToken: hit.matchedToken,
+        declaredIn: `accounts:${manifestFile}`,
+        expectedIn: `accounts:${openApiFile}`,
+      });
+    }
+  }
+
+  // Also flag orphan httpBindings keys not present in tools[]
+  for (const bindingKey of Object.keys(bindings)) {
+    if (!toolsByName.has(bindingKey)) {
+      drifts.push({
+        type: "mcp_openapi_drift",
+        boundary: "mcp",
+        prefix: bindingKey,
+        reason: "orphan_http_binding_in_manifest",
+        declaredIn: `accounts:${manifestFile}`,
+        expectedIn: `accounts:${manifestFile}#tools`,
+      });
+    }
+  }
+
+  // Check 2 (mcp_openapi_drift): compare OpenAPI x-mcp operations vs manifest tools/bindings
+  if (hasOpenApiSpec) {
+    const expectedExposedTools = new Set();
+    const leakedToolNames = new Set();
+
+    for (const op of openApiOps) {
+      const opLabel = `${op.method} ${op.path}`;
+      if (!op.hasXMcp) {
+        drifts.push({
+          type: "mcp_openapi_drift",
+          boundary: "mcp",
+          prefix: opLabel,
+          reason: "missing_x_mcp_annotation",
+          operationId: op.operationId ?? null,
+          declaredIn: `accounts:${openApiFile}:${op.line}`,
+          expectedIn: `accounts:${openApiFile} (x-mcp)`,
+        });
+        continue;
+      }
+
+      if (op.xMcp?.expose === true) {
+        const expectedTool = op.xMcp.tool;
+        if (typeof expectedTool !== "string" || !expectedTool) {
+          drifts.push({
+            type: "mcp_openapi_drift",
+            boundary: "mcp",
+            prefix: opLabel,
+            reason: "exposed_op_missing_tool_name",
+            operationId: op.operationId ?? null,
+            declaredIn: `accounts:${openApiFile}:${op.line}`,
+            expectedIn: `accounts:${manifestFile}`,
+          });
+          continue;
+        }
+        expectedExposedTools.add(expectedTool);
+
+        const binding = bindings[expectedTool];
+        if (!toolsByName.has(expectedTool) || !binding) {
+          drifts.push({
+            type: "mcp_openapi_drift",
+            boundary: "mcp",
+            prefix: `${expectedTool} (${opLabel})`,
+            reason: "exposed_op_missing_in_manifest",
+            operationId: op.operationId ?? null,
+            declaredIn: `accounts:${openApiFile}:${op.line}`,
+            expectedIn: `accounts:${manifestFile}`,
+          });
+          continue;
+        }
+
+        const mismatches = [];
+        if (op.operationId && binding.operationId !== op.operationId) {
+          mismatches.push(`operationId:${binding.operationId}!=${op.operationId}`);
+        }
+        if (String(binding.method ?? "").toUpperCase() !== op.method) {
+          mismatches.push(`method:${binding.method}!=${op.method}`);
+        }
+        if (binding.pathTemplate !== op.path) {
+          mismatches.push(`pathTemplate:${binding.pathTemplate}!=${op.path}`);
+        }
+        if (op.xMcp.layer && binding.layer !== op.xMcp.layer) {
+          mismatches.push(`layer:${binding.layer}!=${op.xMcp.layer}`);
+        }
+        if (op.xMcp.mode && binding.mode !== op.xMcp.mode) {
+          mismatches.push(`mode:${binding.mode}!=${op.xMcp.mode}`);
+        }
+        if (mismatches.length > 0) {
+          drifts.push({
+            type: "mcp_openapi_drift",
+            boundary: "mcp",
+            prefix: `${expectedTool} (${mismatches.join(",")})`,
+            reason: "binding_mismatch_with_openapi",
+            operationId: op.operationId ?? null,
+            declaredIn: `accounts:${manifestFile}`,
+            expectedIn: `accounts:${openApiFile}:${op.line}`,
+          });
+        }
+      } else if (op.xMcp?.expose === false) {
+        for (const [toolName, binding] of Object.entries(bindings)) {
+          const matchesOpId =
+            Boolean(op.operationId) && binding?.operationId === op.operationId;
+          const matchesRoute =
+            String(binding?.method ?? "").toUpperCase() === op.method &&
+            binding?.pathTemplate === op.path;
+          const matchesDeclaredTool =
+            typeof op.xMcp.tool === "string" &&
+            op.xMcp.tool !== "" &&
+            toolName === op.xMcp.tool;
+          if (matchesOpId || matchesRoute || matchesDeclaredTool) {
+            leakedToolNames.add(toolName);
+            drifts.push({
+              type: "mcp_openapi_drift",
+              boundary: "mcp",
+              prefix: `${toolName} (${opLabel})`,
+              reason: "blocked_op_leaked_into_manifest",
+              operationId: op.operationId ?? null,
+              declaredIn: `accounts:${manifestFile}`,
+              expectedIn: `accounts:${openApiFile}:${op.line} (expose:false)`,
+            });
+          }
+        }
+      } else {
+        drifts.push({
+          type: "mcp_openapi_drift",
+          boundary: "mcp",
+          prefix: opLabel,
+          reason: "invalid_x_mcp_expose_value",
+          operationId: op.operationId ?? null,
+          declaredIn: `accounts:${openApiFile}:${op.line}`,
+          expectedIn: `accounts:${openApiFile} (x-mcp.expose boolean)`,
+        });
+      }
+    }
+
+    for (const toolName of toolsByName.keys()) {
+      if (!expectedExposedTools.has(toolName) && !leakedToolNames.has(toolName)) {
+        drifts.push({
+          type: "mcp_openapi_drift",
+          boundary: "mcp",
+          prefix: toolName,
+          reason: "manifest_tool_missing_in_openapi",
+          declaredIn: `accounts:${manifestFile}`,
+          expectedIn: `accounts:${openApiFile} (x-mcp.expose:true)`,
+        });
+      }
+    }
+  }
+
+  return drifts;
+}
+
+// ---------------------------------------------------------------------------
 // Extended Scanner C: Non-HTTP Surfaces (MCP Tools, Client/A2A, DB Contracts)
 // ---------------------------------------------------------------------------
 
@@ -3682,6 +4666,11 @@ export function scanMcpTools(reader) {
         raw,
       );
     if (!isMcpDir && !isMcpRoute && !hasMcpProtocolSignal) continue;
+
+    // Skip Core API v1 MCP manifest in accounts; handled richly by scanAccountsMcp()
+    if (repo === "accounts" && file === CORE_V1_MCP_MANIFEST_PATH) {
+      continue;
+    }
 
     // 1. MCP Server Card route (e.g., src/app/.well-known/mcp/server-card.json/route.ts)
     if (/server-card\.json/i.test(file)) {
@@ -4282,7 +5271,12 @@ export function scanDbContracts(reader) {
 // Cross-Repo Boundary Drift Detector
 // ---------------------------------------------------------------------------
 
-export function detectBoundaryDrifts(portalMeta, routerMeta, gitopsMeta) {
+export function detectBoundaryDrifts(
+  portalMeta,
+  routerMeta,
+  gitopsMeta,
+  accountsMcpMeta = null,
+) {
   const drifts = [];
 
   const portalBoundarySuffixes = {};
@@ -4381,6 +5375,10 @@ export function detectBoundaryDrifts(portalMeta, routerMeta, gitopsMeta) {
         }
       }
     }
+  }
+
+  if (accountsMcpMeta) {
+    drifts.push(...detectMcpDrifts(accountsMcpMeta));
   }
 
   return drifts.sort((a, b) =>
@@ -4616,6 +5614,7 @@ export function discoverSurfaceInventory(options = {}) {
   // Core 7 scanners
   const portalRes = scanPortal(readers.portal);
   const accountsEntries = scanAccounts(readers.accounts);
+  const accountsMcpRes = scanAccountsMcp(readers.accounts);
   const billingEntries = scanBillingService(readers["billing-service"]);
   const contentEntries = scanContentService(readers["content-service"]);
   const routerRes = scanFrontendRouter(readers["frontend-router"]);
@@ -4666,6 +5665,7 @@ export function discoverSurfaceInventory(options = {}) {
   const rawEntries = [
     ...portalRes.entries,
     ...accountsEntries,
+    ...accountsMcpRes.entries,
     ...billingEntries,
     ...contentEntries,
     ...routerRes.entries,
@@ -4686,7 +5686,25 @@ export function discoverSurfaceInventory(options = {}) {
     portalRes.metadata,
     routerRes.metadata,
     gitopsRes.metadata,
+    accountsMcpRes.metadata,
   );
+
+  const mcpDriftCounts = {
+    total: 0,
+    mcp_layer_violation: 0,
+    mcp_openapi_drift: 0,
+    mcp_forbidden_field: 0,
+  };
+  for (const d of boundaryDrifts) {
+    if (
+      d.type === "mcp_layer_violation" ||
+      d.type === "mcp_openapi_drift" ||
+      d.type === "mcp_forbidden_field"
+    ) {
+      mcpDriftCounts.total += 1;
+      mcpDriftCounts[d.type] += 1;
+    }
+  }
 
   const sortedRefs = Object.fromEntries(
     Object.entries(generatedFromRefs).sort((a, b) => a[0].localeCompare(b[0])),
@@ -4719,6 +5737,7 @@ export function discoverSurfaceInventory(options = {}) {
         a.repo.localeCompare(b.repo),
       ),
       boundaryDrifts,
+      mcpDriftCounts,
     },
     entries,
   };
@@ -4828,6 +5847,12 @@ export function formatInventoryMarkdown(inventory) {
 
   lines.push("## 3. 跨仓库边界漂移告警（Boundary Drifts）");
   lines.push("");
+  if (summary.mcpDriftCounts) {
+    lines.push(
+      `- Core API v1 MCP Drifts: **${summary.mcpDriftCounts.total}** (\`mcp_layer_violation\`: ${summary.mcpDriftCounts.mcp_layer_violation}, \`mcp_openapi_drift\`: ${summary.mcpDriftCounts.mcp_openapi_drift}, \`mcp_forbidden_field\`: ${summary.mcpDriftCounts.mcp_forbidden_field})`,
+    );
+    lines.push("");
+  }
   if (summary.boundaryDrifts.length === 0) {
     lines.push("未检测到边界配置漂移。");
   } else {
