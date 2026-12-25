@@ -15,7 +15,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { XWorkLogoMark } from "@/components/icons/brand";
-import { resolveHostProfile } from "@/lib/seoHostPolicy";
+import {
+  isSidebarItemAllowed,
+  resolveSurfaceManifest,
+} from "@/config/surface-manifests";
 import { usePublicNavigation } from "@/lib/use-public-navigation";
 
 import { getExtensionRegistry } from "@extensions/loader";
@@ -28,15 +31,6 @@ import operationsContent from "@/data/content/operations.json";
 
 const registry = getExtensionRegistry();
 const PlaceholderIcon: ComponentType<{ className?: string }> = () => null;
-
-// Keep xconnect.svc.plus focused on XConnect-essential routes without mutating
-// capabilities.generated.ts or trimming console.svc.plus / xworkmate surfaces.
-const XCONNECT_SIDEBAR_ITEM_IDS = new Set([
-  "dashboard",
-  "subscription",
-  "ldp",
-  "appearance",
-]);
 
 interface NavItem {
   id?: string;
@@ -78,7 +72,7 @@ export function PanelSidebarContent({
   const pathname = usePathname();
   const { language } = useLanguage();
   const { host } = usePublicNavigation();
-  const isXConnectSurface = resolveHostProfile(host) === "xconnect";
+  const surfaceManifest = useMemo(() => resolveSurfaceManifest(host), [host]);
   const user = useUserStore((state) => state.user);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const copy = translations[language].userCenter;
@@ -97,10 +91,7 @@ export function PanelSidebarContent({
         const items = section.items
           .map((item) => {
             const { route } = item;
-            if (
-              isXConnectSurface &&
-              (!route.id || !XCONNECT_SIDEBAR_ITEM_IDS.has(route.id))
-            ) {
+            if (!isSidebarItemAllowed(surfaceManifest, route.id)) {
               return null;
             }
             const guardResult = route.guard
@@ -128,7 +119,7 @@ export function PanelSidebarContent({
           .filter((value) => Boolean(value)) as NavItem[];
 
         if (
-          !isXConnectSurface &&
+          isSidebarItemAllowed(surfaceManifest, "gateway") &&
           section.id === "admin" &&
           resolveAccess(user, {
             requireLogin: true,
@@ -165,7 +156,7 @@ export function PanelSidebarContent({
         };
       })
       .filter((value) => Boolean(value)) as NavSection[];
-  }, [isXConnectSurface, language, user]);
+  }, [language, surfaceManifest, user]);
 
   const primarySections = navSections.filter(
     (section) => section.id !== "infra",
@@ -244,9 +235,9 @@ export function PanelSidebarContent({
         title={language === "zh" ? "返回主页" : "Back to homepage"}
       >
         <span className="xds-logo-mark p-0.5 bg-transparent">
-          {isXConnectSurface ? (
+          {surfaceManifest.brandMarkSrc ? (
             <Image
-              src="/marketing/xconnect/brand-mark.png"
+              src={surfaceManifest.brandMarkSrc}
               alt=""
               width={24}
               height={24}
@@ -262,7 +253,7 @@ export function PanelSidebarContent({
             className="xds-t-body-sm"
             style={{ fontWeight: "var(--fw-semibold)" }}
           >
-            {isXConnectSurface ? "XConnect" : "XWorkmate"}
+            {surfaceManifest.brandName}
           </div>
           <div className="xds-t-caption">{copy.overview.heading}</div>
         </div>
