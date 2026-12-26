@@ -1,20 +1,30 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
 import {
+  CORE_V1_MCP_FACADE_PATH,
+  CORE_V1_MCP_MANIFEST_PATH,
+  CORE_V1_OPENAPI_PATH,
   SCHEMA_VERSION,
+  checkMcpPathViolation,
+  createSourceReader,
+  detectMcpDrifts,
   discoverSurfaceInventory,
+  findForbiddenMcpFields,
   formatInventoryMarkdown,
   parseCapabilitiesModule,
   parseCliArgs,
   parseEdgeRoutingYaml,
   parseFluxgateConfig,
   parseGrafanaConfigMapDashboards,
+  parseMcpFacadeRoutes,
+  parseOpenApiCoreV1McpOps,
   parseSqlContracts,
   parseWorkflowDispatches,
+  scanAccountsMcp,
   unescapeYamlDoubleQuoted,
 } from "./discover-surface-inventory.mjs";
 
@@ -1051,4 +1061,654 @@ test("explicitly configured missing extended dir is recorded in both missingSour
   } finally {
     rmSync(f.tmpRoot, { recursive: true, force: true });
   }
+});
+
+// ---------------------------------------------------------------------------
+// Core API v1 MCP Exposure & Fail-Closed Drift Audit Tests
+// ---------------------------------------------------------------------------
+
+function createCleanCoreV1McpFixture() {
+  const openApiYaml = `openapi: 3.1.0
+info:
+  title: Shipyard Core API v1
+  version: 1.0.0
+paths:
+  /.well-known/jwks.json:
+    get:
+      operationId: getJWKS
+      x-mcp:
+        expose: false
+        reason: Public JWKS discovery endpoint.
+      security: []
+  /v1/principal:
+    get:
+      operationId: getPrincipal
+      x-mcp:
+        expose: true
+        tool: core_get_principal
+        layer: client
+        mode: readonly
+        annotations:
+          readOnlyHint: true
+          destructiveHint: false
+          idempotentHint: true
+          openWorldHint: false
+      description: >-
+        Multi-line folded description mentioning stripe_price_id exclusion.
+      security:
+        - BearerOIDC: []
+  /v1/tenants:
+    get:
+      operationId: listTenants
+      x-mcp:
+        expose: true
+        tool: core_list_tenants
+        layer: client
+        mode: readonly
+        annotations:
+          readOnlyHint: true
+      security:
+        - BearerOIDC: []
+  /v1/tenants/{id}/switch:
+    post:
+      operationId: switchTenant
+      x-mcp:
+        expose: false
+        reason: Mutating tenant switch endpoint.
+      security:
+        - BearerOIDC: []
+  /v1/tenants/{id}/members:
+    get:
+      operationId: listTenantMembers
+      x-mcp:
+        expose: true
+        tool: core_list_tenant_members
+        layer: client
+        mode: readonly
+      security:
+        - BearerOIDC: []
+  /v1/introspect:
+    post:
+      operationId: introspectToken
+      x-mcp:
+        expose: false
+        reason: Layer-3 S2S introspection.
+      security:
+        - ServiceToken: []
+        - MutualTLS: []
+  /v1/catalog/products:
+    get:
+      operationId: listCatalogProducts
+      x-mcp:
+        expose: true
+        tool: core_list_catalog_products
+        layer: client
+        mode: readonly
+      security:
+        - BearerOIDC: []
+  /v1/catalog/products/{product_id}:
+    get:
+      operationId: getCatalogProduct
+      x-mcp:
+        expose: true
+        tool: core_get_catalog_product
+        layer: client
+        mode: readonly
+      security:
+        - BearerOIDC: []
+  /v1/catalog/capabilities:
+    get:
+      operationId: listCatalogCapabilities
+      x-mcp:
+        expose: true
+        tool: core_list_catalog_capabilities
+        layer: client
+        mode: readonly
+      security:
+        - BearerOIDC: []
+  /v1/tenants/{tid}/entitlements:
+    get:
+      operationId: getTenantEntitlements
+      x-mcp:
+        expose: true
+        tool: core_get_tenant_entitlements
+        layer: client
+        mode: readonly
+      security:
+        - BearerOIDC: []
+  /v1/tenants/{tid}/entitlements:check:
+    post:
+      operationId: checkTenantEntitlement
+      x-mcp:
+        expose: true
+        tool: core_check_tenant_entitlement
+        layer: client
+        mode: readonly
+      security:
+        - BearerOIDC: []
+  /v1/internal/entitlements/grants:
+    post:
+      operationId: grantEntitlement
+      x-mcp:
+        expose: false
+        reason: Layer-3 mutating grant endpoint.
+      security:
+        - ServiceToken: []
+  /v1/internal/entitlements/revocations:
+    post:
+      operationId: revokeEntitlement
+      x-mcp:
+        expose: false
+        reason: Layer-3 mutating revocation endpoint.
+      security:
+        - ServiceToken: []
+  /v1/internal/usage/events:
+    post:
+      operationId: ingestUsageEvents
+      x-mcp:
+        expose: false
+        reason: Layer-3 usage ingestion endpoint.
+      security:
+        - ServiceToken: []
+  /v1/internal/audit/events:
+    post:
+      operationId: recordAuditEvent
+      x-mcp:
+        expose: false
+        reason: Layer-3 audit write endpoint.
+      security:
+        - ServiceToken: []
+  /v1/tenants/{tid}/audit-events:
+    get:
+      operationId: listTenantAuditEvents
+      x-mcp:
+        expose: true
+        tool: core_list_tenant_audit_events
+        layer: client
+        mode: readonly
+      security:
+        - BearerOIDC: []
+components:
+  schemas: {}
+`;
+
+  const toolDefs = [
+    ["core_check_tenant_entitlement", "checkTenantEntitlement", "POST", "/v1/tenants/{tid}/entitlements:check", ["tid"], true, ["action", "product_id"]],
+    ["core_get_catalog_product", "getCatalogProduct", "GET", "/v1/catalog/products/{product_id}", ["product_id"], false, []],
+    ["core_get_principal", "getPrincipal", "GET", "/v1/principal", [], false, []],
+    ["core_get_tenant_entitlements", "getTenantEntitlements", "GET", "/v1/tenants/{tid}/entitlements", ["tid"], false, []],
+    ["core_list_catalog_capabilities", "listCatalogCapabilities", "GET", "/v1/catalog/capabilities", [], false, []],
+    ["core_list_catalog_products", "listCatalogProducts", "GET", "/v1/catalog/products", [], false, []],
+    ["core_list_tenant_audit_events", "listTenantAuditEvents", "GET", "/v1/tenants/{tid}/audit-events", ["tid"], false, []],
+    ["core_list_tenant_members", "listTenantMembers", "GET", "/v1/tenants/{id}/members", ["id"], false, []],
+    ["core_list_tenants", "listTenants", "GET", "/v1/tenants", [], false, []],
+  ];
+
+  const manifest = {
+    schemaVersion: "1.0.0",
+    sourceSpec: "api/openapi/core-v1.yaml",
+    openapiVersion: "3.1.0",
+    apiVersion: "1.0.0",
+    tools: toolDefs.map(([name, , , , pathParams, hasBody, bodyFields]) => ({
+      name,
+      description: `Tool ${name} (excludes stripe_price_id in description only)`,
+      inputSchema: {
+        type: "object",
+        properties: Object.fromEntries(
+          [...pathParams, ...(hasBody ? bodyFields : [])].map((k) => [
+            k,
+            { type: "string" },
+          ]),
+        ),
+        required: [...pathParams],
+        additionalProperties: false,
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    })),
+    httpBindings: Object.fromEntries(
+      toolDefs.map(([name, operationId, method, pathTemplate, pathParams, hasBody, bodyFields]) => [
+        name,
+        {
+          operationId,
+          method,
+          pathTemplate,
+          layer: "client",
+          mode: "readonly",
+          auth: "BearerOIDC",
+          pathParams,
+          queryParams: [],
+          hasBody,
+          bodyFields,
+        },
+      ]),
+    ),
+  };
+
+  const facadeAppTs = `
+export function createMcpFacadeHandler() {
+  return async function handleRequest(request: Request, env: EdgeEnv): Promise<Response> {
+    const url = new URL(request.url);
+    const method = request.method.toUpperCase();
+    if (url.pathname === "/healthz") {
+      if (method !== "GET" && method !== "HEAD") {
+        return jsonErrorResponse(err, requestId, { Allow: "GET, HEAD, OPTIONS" });
+      }
+      return jsonResponse({ status: "ok" }, 200);
+    }
+    if (url.pathname === "/mcp") {
+      if (method !== "POST") {
+        return jsonErrorResponse(err, requestId, { Allow: "POST, OPTIONS" });
+      }
+      const principal = await verifyBearerToken(request, env, kv);
+      return await handleMcpJsonRpc(rawBody, { principal });
+    }
+    return new Response("not found", { status: 404 });
+  };
+}
+`;
+
+  return { openApiYaml, manifest, facadeAppTs };
+}
+
+test("Core API v1 MCP helpers parse OpenAPI x-mcp, facade routes, paths, and forbidden fields", () => {
+  const { openApiYaml, facadeAppTs } = createCleanCoreV1McpFixture();
+
+  const ops = parseOpenApiCoreV1McpOps(openApiYaml);
+  assert.equal(ops.length, 16);
+  const checkOp = ops.find((o) => o.operationId === "checkTenantEntitlement");
+  assert.ok(checkOp);
+  assert.equal(checkOp.path, "/v1/tenants/{tid}/entitlements:check");
+  assert.equal(checkOp.method, "POST");
+  assert.equal(checkOp.xMcp?.expose, true);
+  assert.equal(checkOp.xMcp?.tool, "core_check_tenant_entitlement");
+  assert.deepEqual(checkOp.security, ["BearerOIDC"]);
+
+  const jwksOp = ops.find((o) => o.operationId === "getJWKS");
+  assert.equal(jwksOp?.xMcp?.expose, false);
+  assert.deepEqual(jwksOp?.security, []);
+
+  const facadeRoutes = parseMcpFacadeRoutes(facadeAppTs);
+  assert.deepEqual(
+    facadeRoutes.map((r) => ({ path: r.path, methods: r.methods, authMode: r.authMode, protocol: r.protocol })),
+    [
+      { path: "/healthz", methods: ["GET", "HEAD"], authMode: "public", protocol: "http" },
+      { path: "/mcp", methods: ["POST"], authMode: "oidc_jwt", protocol: "mcp_streamable_http" },
+    ],
+  );
+
+  // Path violation guardrail checks
+  assert.equal(checkMcpPathViolation("/v1/principal"), null);
+  assert.equal(checkMcpPathViolation("/v1/tenants/{tid}/entitlements:check"), null);
+  assert.equal(checkMcpPathViolation("/api/auth/session"), "layer1_api_path");
+  assert.equal(checkMcpPathViolation("/v1/internal/entitlements/grants"), "layer3_internal_path");
+  assert.equal(checkMcpPathViolation("/v1/introspect"), "layer3_introspect_path");
+  assert.equal(checkMcpPathViolation("/.well-known/jwks.json"), "well_known_path");
+  assert.equal(checkMcpPathViolation("/v1/tenants/{id}/switch"), "tenant_switch_path");
+  assert.equal(checkMcpPathViolation("/v1/%69nternal/entitlements/grants"), "layer3_internal_path");
+  assert.equal(checkMcpPathViolation("/v1/../api/users"), "path_traversal");
+
+  // Forbidden field scanner ignores description text and catches nested schema keys + required
+  assert.deepEqual(
+    findForbiddenMcpFields({
+      type: "object",
+      description: "never include stripe_price_id or wireguard_private_key",
+      properties: { product_id: { type: "string" } },
+      required: ["product_id"],
+    }),
+    [],
+  );
+  const hits = findForbiddenMcpFields({
+    type: "object",
+    properties: {
+      stripe_price_id: { type: "string" },
+      meta: {
+        type: "object",
+        properties: { apple_product_id: { type: "string" } },
+      },
+      tunnel: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: { wireguard_private_key: { type: "string" } },
+        },
+      },
+    },
+    required: ["llm_model"],
+  });
+  assert.deepEqual(
+    hits.map((h) => h.field),
+    ["stripe_price_id", "apple_product_id", "wireguard_private_key", "llm_model"],
+  );
+});
+
+test("discoverSurfaceInventory discovers all 9 Core API v1 MCP tools + mcp-facade routes with 0 MCP drifts", () => {
+  const f = createFixtureFleet();
+  try {
+    const { openApiYaml, manifest, facadeAppTs } = createCleanCoreV1McpFixture();
+    writeFiles(f.accountsDir, {
+      [CORE_V1_OPENAPI_PATH]: openApiYaml,
+      [CORE_V1_MCP_MANIFEST_PATH]: JSON.stringify(manifest, null, 2),
+      [CORE_V1_MCP_FACADE_PATH]: facadeAppTs,
+    });
+
+    const inv = discoverSurfaceInventory({
+      portalDir: f.portalDir,
+      accountsDir: f.accountsDir,
+      billingDir: f.billingDir,
+      contentDir: f.contentDir,
+      frontendRouterDir: f.routerDir,
+      observabilityDir: f.obsDir,
+      gitopsDir: f.gitopsDir,
+    });
+
+    assert.deepEqual(inv.summary.mcpDriftCounts, {
+      total: 0,
+      mcp_layer_violation: 0,
+      mcp_openapi_drift: 0,
+      mcp_forbidden_field: 0,
+    });
+
+    const accountsMcpTools = inv.entries.filter(
+      (e) => e.repo === "accounts" && e.kind === "mcp_tool",
+    );
+    assert.equal(accountsMcpTools.length, 9);
+
+    const checkTool = accountsMcpTools.find((e) =>
+      e.path.endsWith("/core_check_tenant_entitlement"),
+    );
+    assert.ok(checkTool);
+    assert.equal(checkTool.authMode, "oidc_jwt");
+    assert.equal(checkTool.coreV1Group, "Provisioning & Entitlements");
+    assert.equal(checkTool.disposition, "converge_to_core_v1");
+    assert.equal(checkTool.coreV1Target, "POST /v1/tenants/{tid}/entitlements:check");
+    assert.match(checkTool.notes, /operationId:checkTenantEntitlement/);
+    assert.match(checkTool.notes, /has_body:true/);
+
+    // Facade routes must not collide with accounts backend GET /healthz
+    const facadeHealthGet = inv.entries.find(
+      (e) => e.id === "accounts:edge:mcp-facade:GET:/healthz",
+    );
+    const facadeHealthHead = inv.entries.find(
+      (e) => e.id === "accounts:edge:mcp-facade:HEAD:/healthz",
+    );
+    const facadeMcpPost = inv.entries.find(
+      (e) => e.id === "accounts:edge:mcp-facade:POST:/mcp",
+    );
+    const backendHealthGet = inv.entries.find((e) => e.id === "accounts:GET:/healthz");
+    assert.ok(backendHealthGet);
+    assert.ok(facadeHealthGet);
+    assert.ok(facadeHealthHead);
+    assert.ok(facadeMcpPost);
+    assert.equal(facadeMcpPost.authMode, "oidc_jwt");
+    assert.match(facadeMcpPost.notes, /protocol:mcp_streamable_http/);
+
+    const md = formatInventoryMarkdown(inv);
+    assert.match(md, /Core API v1 MCP Drifts: \*\*0\*\*/);
+  } finally {
+    rmSync(f.tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("negative: detects mcp_layer_violation, mcp_openapi_drift, and mcp_forbidden_field", () => {
+  const f = createFixtureFleet();
+  try {
+    const { openApiYaml, manifest, facadeAppTs } = createCleanCoreV1McpFixture();
+
+    // Inject all 3 classes of violations into fixture:
+    // 1. OpenAPI drift: remove x-mcp from getCatalogProduct, and add an extra unannotated op
+    const driftedOpenApi = openApiYaml
+      .replace(
+        `  /v1/catalog/products/{product_id}:
+    get:
+      operationId: getCatalogProduct
+      x-mcp:
+        expose: true
+        tool: core_get_catalog_product
+        layer: client
+        mode: readonly`,
+        `  /v1/catalog/products/{product_id}:
+    get:
+      operationId: getCatalogProduct`,
+      )
+      .replace(
+        `  /v1/tenants/{tid}/entitlements:
+    get:
+      operationId: getTenantEntitlements
+      x-mcp:
+        expose: true
+        tool: core_get_tenant_entitlements`,
+        `  /v1/tenants/{tid}/entitlements:
+    get:
+      operationId: getTenantEntitlements
+      x-mcp:
+        expose: true
+        tool: core_get_tenant_entitlements_renamed`,
+      );
+
+    // 2. Mutate manifest:
+    const mutatedManifest = structuredClone(manifest);
+    // 2a. Forbidden fields in exposed tool inputSchema
+    const principalTool = mutatedManifest.tools.find((t) => t.name === "core_get_principal");
+    principalTool.inputSchema.properties.stripe_price_id = { type: "string" };
+    principalTool.inputSchema.properties.nested = {
+      type: "object",
+      properties: {
+        apple_product_id: { type: "string" },
+        wireguard_private_key: { type: "string" },
+        llm_model: { type: "string" },
+      },
+    };
+    // 2b. Leak blocked /v1/internal/* op + Layer 1 /api/* + /switch + /.well-known + wrong layer/auth
+    mutatedManifest.tools.push(
+      {
+        name: "core_grant_entitlement",
+        description: "Leaked internal grant",
+        inputSchema: { type: "object", properties: {}, required: [] },
+        annotations: { readOnlyHint: false },
+      },
+      {
+        name: "core_switch_tenant",
+        description: "Leaked switch endpoint",
+        inputSchema: { type: "object", properties: {}, required: [] },
+        annotations: { readOnlyHint: false },
+      },
+      {
+        name: "core_legacy_bff",
+        description: "Layer 1 BFF leak",
+        inputSchema: { type: "object", properties: {}, required: [] },
+        annotations: { readOnlyHint: true },
+      },
+      {
+        name: "core_jwks_leak",
+        description: "Well-known leak",
+        inputSchema: { type: "object", properties: {}, required: [] },
+        annotations: { readOnlyHint: true },
+      },
+      {
+        name: "core_missing_binding",
+        description: "Tool without binding",
+        inputSchema: { type: "object", properties: {}, required: [] },
+        annotations: { readOnlyHint: true },
+      },
+    );
+    mutatedManifest.httpBindings.core_grant_entitlement = {
+      operationId: "grantEntitlement",
+      method: "POST",
+      pathTemplate: "/v1/internal/entitlements/grants",
+      layer: "internal",
+      mode: "write",
+      auth: "ServiceToken",
+      pathParams: [],
+      queryParams: [],
+      hasBody: true,
+      bodyFields: [],
+    };
+    mutatedManifest.httpBindings.core_switch_tenant = {
+      operationId: "switchTenant",
+      method: "POST",
+      pathTemplate: "/v1/tenants/{id}/switch",
+      layer: "client",
+      mode: "write",
+      auth: "BearerOIDC",
+      pathParams: ["id"],
+      queryParams: [],
+      hasBody: false,
+      bodyFields: [],
+    };
+    mutatedManifest.httpBindings.core_legacy_bff = {
+      operationId: "legacyBff",
+      method: "GET",
+      pathTemplate: "/api/auth/session",
+      layer: "client",
+      mode: "readonly",
+      auth: "BearerOIDC",
+      pathParams: [],
+      queryParams: [],
+      hasBody: false,
+      bodyFields: [],
+    };
+    mutatedManifest.httpBindings.core_jwks_leak = {
+      operationId: "getJWKS",
+      method: "GET",
+      pathTemplate: "/.well-known/jwks.json",
+      layer: "client",
+      mode: "readonly",
+      auth: "BearerOIDC",
+      pathParams: [],
+      queryParams: [],
+      hasBody: false,
+      bodyFields: [],
+    };
+    mutatedManifest.httpBindings.core_orphan_binding = {
+      operationId: "orphanOp",
+      method: "GET",
+      pathTemplate: "/v1/introspect",
+      layer: "client",
+      mode: "readonly",
+      auth: "BearerOIDC",
+      pathParams: [],
+      queryParams: [],
+      hasBody: false,
+      bodyFields: [],
+    };
+
+    writeFiles(f.accountsDir, {
+      [CORE_V1_OPENAPI_PATH]: driftedOpenApi,
+      [CORE_V1_MCP_MANIFEST_PATH]: JSON.stringify(mutatedManifest, null, 2),
+      [CORE_V1_MCP_FACADE_PATH]: facadeAppTs,
+    });
+
+    const inv = discoverSurfaceInventory({
+      portalDir: f.portalDir,
+      accountsDir: f.accountsDir,
+      billingDir: f.billingDir,
+      contentDir: f.contentDir,
+      frontendRouterDir: f.routerDir,
+      observabilityDir: f.obsDir,
+      gitopsDir: f.gitopsDir,
+    });
+
+    const drifts = inv.summary.boundaryDrifts;
+    assert.ok(inv.summary.mcpDriftCounts.mcp_layer_violation >= 6);
+    assert.ok(inv.summary.mcpDriftCounts.mcp_openapi_drift >= 6);
+    assert.equal(inv.summary.mcpDriftCounts.mcp_forbidden_field, 4);
+    assert.equal(
+      inv.summary.mcpDriftCounts.total,
+      inv.summary.mcpDriftCounts.mcp_layer_violation +
+        inv.summary.mcpDriftCounts.mcp_openapi_drift +
+        inv.summary.mcpDriftCounts.mcp_forbidden_field,
+    );
+
+    // Layer violations
+    assert.ok(drifts.some((d) => d.type === "mcp_layer_violation" && d.reason === "layer3_internal_path"));
+    assert.ok(drifts.some((d) => d.type === "mcp_layer_violation" && d.reason === "invalid_layer"));
+    assert.ok(drifts.some((d) => d.type === "mcp_layer_violation" && d.reason === "invalid_auth"));
+    assert.ok(drifts.some((d) => d.type === "mcp_layer_violation" && d.reason === "tenant_switch_path"));
+    assert.ok(drifts.some((d) => d.type === "mcp_layer_violation" && d.reason === "layer1_api_path"));
+    assert.ok(drifts.some((d) => d.type === "mcp_layer_violation" && d.reason === "well_known_path"));
+    assert.ok(drifts.some((d) => d.type === "mcp_layer_violation" && d.reason === "missing_http_binding"));
+
+    // OpenAPI drifts
+    assert.ok(drifts.some((d) => d.type === "mcp_openapi_drift" && d.reason === "missing_x_mcp_annotation" && d.operationId === "getCatalogProduct"));
+    assert.ok(drifts.some((d) => d.type === "mcp_openapi_drift" && d.reason === "exposed_op_missing_in_manifest" && d.operationId === "getTenantEntitlements"));
+    assert.ok(drifts.some((d) => d.type === "mcp_openapi_drift" && d.reason === "blocked_op_leaked_into_manifest" && d.operationId === "grantEntitlement"));
+    assert.ok(drifts.some((d) => d.type === "mcp_openapi_drift" && d.reason === "blocked_op_leaked_into_manifest" && d.operationId === "switchTenant"));
+    assert.ok(drifts.some((d) => d.type === "mcp_openapi_drift" && d.reason === "blocked_op_leaked_into_manifest" && d.operationId === "getJWKS"));
+    assert.ok(drifts.some((d) => d.type === "mcp_openapi_drift" && d.reason === "manifest_tool_missing_in_openapi" && d.prefix === "core_legacy_bff"));
+    assert.ok(drifts.some((d) => d.type === "mcp_openapi_drift" && d.reason === "orphan_http_binding_in_manifest" && d.prefix === "core_orphan_binding"));
+
+    // Forbidden fields
+    const forbiddenFields = drifts
+      .filter((d) => d.type === "mcp_forbidden_field")
+      .map((d) => d.field)
+      .sort();
+    assert.deepEqual(forbiddenFields, [
+      "apple_product_id",
+      "llm_model",
+      "stripe_price_id",
+      "wireguard_private_key",
+    ]);
+
+    const md = formatInventoryMarkdown(inv);
+    assert.match(md, /`mcp_layer_violation`/);
+    assert.match(md, /`mcp_openapi_drift`/);
+    assert.match(md, /`mcp_forbidden_field`/);
+  } finally {
+    rmSync(f.tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("negative: detectMcpDrifts reports missing manifest and invalid JSON fail-closed", () => {
+  const missingManifestDrifts = detectMcpDrifts({
+    hasOpenApiSpec: true,
+    openApiFile: CORE_V1_OPENAPI_PATH,
+    openApiOps: [],
+    hasManifest: false,
+    manifestFile: CORE_V1_MCP_MANIFEST_PATH,
+    manifest: null,
+    manifestParseError: null,
+  });
+  assert.equal(missingManifestDrifts.length, 1);
+  assert.equal(missingManifestDrifts[0].type, "mcp_openapi_drift");
+  assert.equal(missingManifestDrifts[0].reason, "missing_mcp_manifest");
+
+  const invalidJsonDrifts = detectMcpDrifts({
+    hasOpenApiSpec: true,
+    openApiFile: CORE_V1_OPENAPI_PATH,
+    openApiOps: [],
+    hasManifest: true,
+    manifestFile: CORE_V1_MCP_MANIFEST_PATH,
+    manifest: null,
+    manifestParseError: "Unexpected token",
+  });
+  assert.equal(invalidJsonDrifts.length, 1);
+  assert.equal(invalidJsonDrifts[0].type, "mcp_openapi_drift");
+  assert.match(invalidJsonDrifts[0].reason, /invalid_manifest_json/);
+});
+
+test("optional live accounts mirror audit (via ACCOUNTS_MIRROR_DIR) finds 9 MCP tools + mcp-facade with 0 MCP drifts", (t) => {
+  const accountsMirror = process.env.ACCOUNTS_MIRROR_DIR;
+  if (!accountsMirror || !existsSync(accountsMirror)) {
+    t.skip("ACCOUNTS_MIRROR_DIR not set");
+    return;
+  }
+  const reader = createSourceReader("accounts", accountsMirror, "origin/main");
+  if (!reader.available) {
+    t.skip("accounts origin/main not available");
+    return;
+  }
+  const res = scanAccountsMcp(reader);
+  if (!res.metadata.hasManifest || !res.metadata.hasOpenApiSpec) {
+    t.skip("accounts origin/main does not yet contain Core API v1 MCP artifacts");
+    return;
+  }
+  assert.equal(res.metadata.openApiOps.length, 16);
+  assert.equal(res.entries.filter((e) => e.kind === "mcp_tool").length, 9);
+  assert.equal(res.entries.filter((e) => e.kind === "edge_route").length, 3);
+  assert.deepEqual(detectMcpDrifts(res.metadata), []);
 });
