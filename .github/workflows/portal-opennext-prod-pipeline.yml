@@ -1,0 +1,536 @@
+name: OpenNext PROD Workers Pipeline (Manual)
+run-name: OpenNext PROD / ${{ inputs.boundary }} / ${{ inputs.release_tag }} (dry_run=${{ inputs.dry_run }})
+
+# owner: shipyard-kit/portal; caller: manual workflow_dispatch on protected main ONLY.
+# Side effects (ONLY when dry_run=false): existing frontend-ssr-{auth,console}-prod
+# Worker code + Worker-owned assets only. Zero custom domains, routes, DNS, Pages,
+# router, or database mutations; zero auto-deploy on push or pull_request.
+#
+# Prerequisite (managed outside Portal before setting dry_run=false):
+#   Dedicated Vault JWT role `github-actions-opennext-prod-deploy` pinned to
+#   repository=shipyard-kit/portal, ref=refs/heads/main, exact job_workflow_ref
+#   for this file@main, environment=prod; policy grants read ONLY to
+#   kv/data/prod/serverless/cloudflare. Never fall back to shared CICD creds.
+#
+# HARD CONSTRAINT — SMTP-capable routes stay strictly pinned on VPS:
+#   Any route triggering SMTP email sending (registration/verification send,
+#   password forgot/reset, admin onboarding/campaign/dispatch/deliveries,
+#   email preferences/unsubscribe, marketing-email-service SMTP) MUST remain
+#   pinned on VPS origin and NEVER be routed to Cloudflare OpenNext Workers
+#   or Fluxgate `hybrid_proxy` edge upstreams. See `build` step
+#   "Audit SMTP-capable route exclusions" below for the authoritative list.
+#
+# NOTE on `frontend-ssr-auth-prod`:
+#   As of origin/main, scripts/ssr-bff-boundaries.mjs still bundles 6
+#   auth/email BFF handlers into the `auth` Worker bundle for legacy parity
+#   with frontend-router-prod. In Phase 2 Fluxgate hybrid_proxy steering,
+#   all `/api/auth/register/send`, `/api/auth/verify-email*`,
+#   `/api/auth/password/forgot*`, `/api/auth/email-*`, and
+#   `/api/auth/admin/email-*` paths MUST stay pinned to VPS origin regardless
+#   of any auth page weight rollout.
+on:
+  workflow_dispatch:
+    inputs:
+      boundary:
+        description: Target OpenNext PROD boundary Worker(s)
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - auth
+          - console
+      release_tag:
+        description: Existing immutable Portal release tag merged into main (v* or *daily-build-*)
+        required: true
+        type: string
+      expected_sha:
+        description: Expected full 40-character Portal commit SHA for release_tag
+        required: true
+        type: string
+      dry_run:
+        description: Build, verify assets, and emit plan receipt ONLY (no Vault, no CF deploy)
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portal-opennext-prod-${{ inputs.boundary }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Validate release identity & resolve matrix
+    if: github.repository == 'shipyard-kit/portal' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+      website_sha: ${{ steps.website.outputs.website_sha }}
+      boundaries: ${{ steps.matrix.outputs.boundaries }}
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+      BOUNDARY_INPUT: ${{ inputs.boundary }}
+    steps:
+      - name: Checkout trusted dispatcher
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify release tag SHA and main ancestry
+        id: source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^(v[0-9]{4}\.[0-9]{2}\.[0-9]{2}(-r[1-9][0-9]*)?|(prod-|uat-)?daily-build-[0-9]{4}\.[0-9]{2}\.[0-9]{2}(-r[1-9][0-9]*)?)$ ]]
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          main_sha=$(gh api repos/shipyard-kit/portal/commits/main --jq .sha)
+          tag_sha=$(gh api "repos/shipyard-kit/portal/commits/$RELEASE_TAG" --jq .sha)
+          [[ "$tag_sha" == "$EXPECTED_SHA" ]]
+          [[ "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" == "$EXPECTED_SHA" ]]
+          git cat-file -e "$main_sha^{commit}"
+          git merge-base --is-ancestor "$EXPECTED_SHA" "$main_sha"
+          printf 'sha=%s\n' "$EXPECTED_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve latest website content revision
+        id: website
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          website_sha=$(gh api repos/shipyard-kit/knowledge/commits/main --jq .sha)
+          [[ "$website_sha" =~ ^[0-9a-f]{40}$ ]]
+          gh api "repos/shipyard-kit/knowledge/contents/content/website/discovery.json?ref=$website_sha" >/dev/null
+          printf 'website_sha=%s\n' "$website_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Compute boundary matrix
+        id: matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$BOUNDARY_INPUT" in
+            all) echo 'boundaries=["auth","console"]' >> "$GITHUB_OUTPUT" ;;
+            auth) echo 'boundaries=["auth"]' >> "$GITHUB_OUTPUT" ;;
+            console) echo 'boundaries=["console"]' >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported boundary: $BOUNDARY_INPUT" >&2; exit 1 ;;
+          esac
+
+  build:
+    name: Build & verify OpenNext PROD / ${{ matrix.boundary }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        boundary: ${{ fromJSON(needs.prepare.outputs.boundaries) }}
+    permissions:
+      contents: read
+    env:
+      BOUNDARY: ${{ matrix.boundary }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      EXPECTED_SHA: ${{ needs.prepare.outputs.sha }}
+      # Reviewed GitOps PROD topology commit; update via PR.
+      GITOPS_SHA: 91cff4cc6c303e6cb982799bd5a6eed48d95aa42
+      PORTAL_DEPLOYMENT_ENV: prod
+      RUNTIME_ENV: prod
+      PORTAL_INCREMENTAL_CACHE: none
+      NEXT_PUBLIC_STATIC_CDN_URL: ''
+      ACCOUNT_SERVICE_URL: https://accounts-serverless-prod.svc.plus
+      REQUIRE_EXTERNAL_WEBSITE_CONTENT: 'true'
+      WEBSITE_CONTENT_REPOSITORY: https://github.com/shipyard-kit/knowledge.git
+      WEBSITE_CONTENT_REF: ${{ needs.prepare.outputs.website_sha }}
+      WEBSITE_CONTENT_SUBDIR: content/website
+      WRANGLER_SEND_METRICS: 'false'
+      DRY_RUN: ${{ inputs.dry_run }}
+      CI: 'true'
+    steps:
+      - name: Checkout verified release
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+
+      - name: Checkout reviewed GitOps PROD topology
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          repository: shipyard-platform/gitops
+          ref: 91cff4cc6c303e6cb982799bd5a6eed48d95aa42
+          path: .opennext-gitops
+          persist-credentials: false
+          sparse-checkout: topology/prod/serverless
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install locked dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Validate PROD target topology & note route drift
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git -C .opennext-gitops rev-parse HEAD)" == "$GITOPS_SHA" ]]
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import yaml from 'js-yaml';
+          const boundary = process.env.BOUNDARY;
+          const expectedWorker = `frontend-ssr-${boundary}-prod`;
+          const config = yaml.load(fs.readFileSync('.opennext-gitops/topology/prod/serverless/runtime-topology.yaml', 'utf8'));
+          const spec = config?.spec;
+          const entries = spec?.serverless?.ssr?.filter(x => x.id === boundary);
+          if (config?.kind !== 'EdgeRoutingConfig' || config.metadata?.environment !== 'prod' ||
+              spec?.serverless?.console_host !== 'console-serverless-prod.svc.plus' ||
+              spec?.serverless?.accounts_host !== 'accounts-serverless-prod.svc.plus' ||
+              entries?.length !== 1 || entries[0].worker_name !== expectedWorker) {
+            throw new Error(`Unexpected PROD topology for boundary=${boundary}`);
+          }
+          const routes = entries[0].route_suffixes || [];
+          const required = boundary === 'console'
+            ? ['/panel*', '/dashboard*', '/referrals*', '/_edge/console/*']
+            : ['/login*', '/register*', '/email-verification*', '/logout*', '/_edge/auth/*'];
+          if (!required.every(x => routes.includes(x))) {
+            throw new Error(`Missing required route_suffixes in PROD topology for ${boundary}`);
+          }
+          if (boundary === 'auth') {
+            const localOnly = ['/account-recovery*', '/email/*', '/account-deletion*'];
+            const missing = localOnly.filter(x => !routes.includes(x));
+            if (missing.length > 0) {
+              console.log(`::warning::GitOps prod topology is missing auth route_suffixes present in config/cloudflare-boundaries.json: ${missing.join(', ')}`);
+            }
+          }
+          const output = `${process.env.RUNNER_TEMP}/opennext-prod-topology-${boundary}.json`;
+          fs.writeFileSync(output, JSON.stringify(config), { mode: 0o600 });
+          fs.appendFileSync(process.env.GITHUB_ENV, `CLOUDFLARE_BOUNDARY_CONFIG=${output}\n`);
+          NODE
+
+      - name: Run boundary link guard and BFF ownership tests
+        run: |
+          node scripts/check-boundary-links.mjs
+          node --test scripts/ssr-bff-boundaries.test.mjs
+
+      - name: Audit SMTP-capable route exclusions
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { bffBoundaryForRoute } from './scripts/ssr-bff-boundaries.mjs';
+          const boundary = process.env.BOUNDARY;
+          const smtpRoutes = [
+            'api/auth/register/send/route.ts',
+            'api/auth/verify-email/send/route.ts',
+            'api/auth/verify-email/route.ts',
+            'api/auth/password/forgot/route.ts',
+            'api/auth/password/forgot/send-code/route.ts',
+            'api/auth/password/forgot/confirm-code/route.ts',
+            'api/auth/email-preferences/route.ts',
+            'api/auth/email-unsubscribe/route.ts',
+            'api/auth/admin/email-management/route.ts',
+            'api/auth/admin/email-onboarding/route.ts',
+            'api/auth/admin/email-onboarding-batch/send/route.ts',
+            'api/auth/admin/email-campaigns/route.ts',
+            'api/auth/admin/email-dispatch/route.ts',
+            'api/auth/admin/email-deliveries/route.ts',
+            'api/auth/admin/email-suppressions/route.ts',
+          ];
+          const bundledInTarget = smtpRoutes.filter(r => bffBoundaryForRoute(r) === boundary);
+          if (boundary === 'console' && bundledInTarget.length > 0) {
+            throw new Error(`Console boundary unexpectedly bundles SMTP-capable routes: ${bundledInTarget.join(', ')}`);
+          }
+          if (bundledInTarget.length > 0) {
+            console.log(
+              `::warning::Boundary '${boundary}' still bundles ${bundledInTarget.length} SMTP-triggering BFF route(s) for legacy router parity (${bundledInTarget.join(', ')}). Phase 2 Fluxgate hybrid_proxy MUST keep all SMTP-capable paths strictly pinned on VPS origin.`
+            );
+          } else {
+            console.log(`SMTP exclusion audit PASS for boundary=${boundary} (0 SMTP-capable BFF routes bundled).`);
+          }
+          NODE
+
+      - name: Build OpenNext PROD boundary from verified SHA
+        run: |
+          env GITHUB_SHA="$EXPECTED_SHA" SOURCE_VERSION="$EXPECTED_SHA" yarn "build:ssr:${BOUNDARY}"
+
+      - name: Verify complete asset inventory and build identity
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+          const boundary = process.env.BOUNDARY;
+          const root = `.edge-build/${boundary}`;
+          const target = `${root}/.open-next/assets`;
+          const digest = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+          const files = directory => fs.readdirSync(directory, { recursive: true }).filter(name => fs.statSync(path.join(directory, name)).isFile());
+          const inventory = [];
+          const verify = (sourceRoot, destinationRoot) => {
+            for (const name of files(sourceRoot)) {
+              const source = path.join(sourceRoot, name);
+              const destination = path.join(destinationRoot, name);
+              if (!fs.existsSync(destination) || digest(source) !== digest(destination)) {
+                throw new Error(`${boundary} asset inventory is incomplete`);
+              }
+              inventory.push({ path: path.relative(target, destination), sha256: digest(destination) });
+            }
+          };
+          verify(`${root}/.next/static`, `${target}/_edge/${boundary}/_next/static`);
+          verify(`${root}/public`, target);
+          if (!inventory.some(x => x.path.endsWith('.js')) || !inventory.some(x => x.path.endsWith('.css'))) {
+            throw new Error(`${boundary} client assets missing`);
+          }
+          const expectedBuildId = `${boundary}-${process.env.EXPECTED_SHA.slice(0, 16)}-cf-edge`;
+          const nextBuildId = fs.readFileSync(`${root}/.next/BUILD_ID`, 'utf8').trim();
+          const assetBuildId = fs.readFileSync(`${target}/BUILD_ID`, 'utf8').trim();
+          if (nextBuildId !== expectedBuildId || assetBuildId !== expectedBuildId) {
+            throw new Error(`Build identity mismatch: expected=${expectedBuildId} next=${nextBuildId} asset=${assetBuildId}`);
+          }
+          const summary = {
+            environment: 'prod',
+            boundary,
+            worker: `frontend-ssr-${boundary}-prod`,
+            releaseTag: process.env.RELEASE_TAG,
+            sourceSha: process.env.EXPECTED_SHA,
+            gitopsSha: process.env.GITOPS_SHA,
+            websiteContentSha: process.env.WEBSITE_CONTENT_REF,
+            buildId: expectedBuildId,
+            assetCount: inventory.length,
+            incrementalCache: 'none',
+            smtpPolicy: 'vps-pinned-excluded-from-hybrid-proxy',
+            dryRun: process.env.DRY_RUN === 'true',
+          };
+          fs.writeFileSync(`${process.env.RUNNER_TEMP}/opennext-prod-plan-${boundary}.json`, JSON.stringify(summary, null, 2));
+          fs.writeFileSync(`${process.env.RUNNER_TEMP}/opennext-prod-assets-${boundary}.json`, JSON.stringify({ buildId: expectedBuildId, files: inventory }));
+          console.log(`Verified ${boundary} OpenNext PROD bundle (${inventory.length} assets, buildId=${expectedBuildId}).`);
+          NODE
+
+      - name: Upload built boundary artifact (for optional deploy job)
+        uses: actions/upload-artifact@v4
+        with:
+          name: opennext-prod-${{ matrix.boundary }}-${{ needs.prepare.outputs.sha }}
+          path: |
+            .edge-build/${{ matrix.boundary }}/.open-next
+            .edge-build/${{ matrix.boundary }}/wrangler.jsonc
+            ${{ runner.temp }}/opennext-prod-plan-${{ matrix.boundary }}.json
+            ${{ runner.temp }}/opennext-prod-assets-${{ matrix.boundary }}.json
+          if-no-files-found: error
+          retention-days: 3
+
+  deploy:
+    name: Deploy OpenNext PROD / ${{ matrix.boundary }}
+    needs: [prepare, build]
+    if: >-
+      inputs.dry_run == false &&
+      github.repository == 'shipyard-kit/portal' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true
+    runs-on: ubuntu-latest
+    environment: prod
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        boundary: ${{ fromJSON(needs.prepare.outputs.boundaries) }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      BOUNDARY: ${{ matrix.boundary }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      EXPECTED_SHA: ${{ needs.prepare.outputs.sha }}
+      PORTAL_DEPLOYMENT_ENV: prod
+      RUNTIME_ENV: prod
+      PORTAL_INCREMENTAL_CACHE: none
+      ACCOUNT_SERVICE_URL: https://accounts-serverless-prod.svc.plus
+      WRANGLER_SEND_METRICS: 'false'
+      DRY_RUN: ${{ inputs.dry_run }}
+      CI: 'true'
+    steps:
+      - name: Checkout main for locked Wrangler dependencies
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install locked dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Download verified OpenNext PROD artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: opennext-prod-${{ matrix.boundary }}-${{ needs.prepare.outputs.sha }}
+          path: .edge-build/${{ matrix.boundary }}
+
+      - name: Recheck remote tag and main ancestry before credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/shipyard-kit/portal/commits/$RELEASE_TAG" --jq .sha)" == "$EXPECTED_SHA" ]]
+          gh api "repos/shipyard-kit/portal/compare/$EXPECTED_SHA...main" --jq .status | \
+            node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(!["ahead","identical"].includes(s.trim()))process.exit(1)})'
+
+      - name: Read PROD Cloudflare deployment credentials via dedicated Vault role
+        id: vault
+        uses: hashicorp/vault-action@v4
+        with:
+          url: https://vault.svc.plus
+          method: jwt
+          role: github-actions-opennext-prod-deploy
+          jwtGithubAudience: vault
+          exportEnv: false
+          exportToken: false
+          secrets: |
+            kv/data/prod/serverless/cloudflare CLOUDFLARE_ACCOUNT_ID | CLOUDFLARE_ACCOUNT_ID ;
+            kv/data/prod/serverless/cloudflare CLOUDFLARE_API_TOKEN | CLOUDFLARE_API_TOKEN
+
+      - name: Preserve live Worker bindings and deploy
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.vault.outputs.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ steps.vault.outputs.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+          import { spawnSync } from 'node:child_process';
+          const boundary = process.env.BOUNDARY;
+          const worker = `frontend-ssr-${boundary}-prod`;
+          const base = `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/workers/scripts/${worker}`;
+          const privateDir = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, `opennext-prod-${boundary}-`));
+          fs.chmodSync(privateDir, 0o700);
+          const headers = { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` };
+          const fail = message => { throw new Error(message); };
+          const api = async suffix => {
+            const response = await fetch(`${base}${suffix}`, { headers, signal: AbortSignal.timeout(30000) });
+            if (!response.ok) fail(`Worker API read failed (${response.status})`);
+            const body = await response.json();
+            if (!body.success || !body.result) fail('Worker API returned no usable result');
+            return body.result;
+          };
+          const canonical = value => Array.isArray(value) ? value.map(canonical) :
+            value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+          const fingerprint = value => crypto.createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
+          const configPath = `.edge-build/${boundary}/wrangler.jsonc`;
+          let stage = 'read_existing_configuration';
+          try {
+            if (!/^[0-9a-f]{32}$/.test(process.env.CLOUDFLARE_ACCOUNT_ID || '')) fail('Invalid Cloudflare account identifier');
+            const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+            if (config.name !== worker || config.main !== '.open-next/worker.js' ||
+                config.assets?.directory !== '.open-next/assets' || config.assets?.binding !== 'ASSETS') fail('Unexpected generated Worker target');
+            const settings = await api('/settings');
+            const subdomain = await api('/subdomain');
+            const beforeDeployments = await api('/deployments');
+            if (beforeDeployments.deployments?.[0]?.versions?.length !== 1 ||
+                beforeDeployments.deployments[0].versions[0].percentage !== 100) fail('Existing rollout is not a single stable version');
+            const bindings = settings.bindings || [];
+            if (new Set(bindings.map(x => x.name)).size !== bindings.length ||
+                bindings.filter(x => x.type === 'assets').length !== 1 ||
+                !bindings.some(x => x.name === 'ASSETS' && x.type === 'assets') ||
+                !bindings.some(x => x.name === 'WORKER_SELF_REFERENCE' && x.type === 'service' && x.service === worker)) fail('Existing bindings do not match target');
+            if (bindings.some(x => x.name.startsWith('NEXT_INC_CACHE_'))) fail('Remote cache requires a separately reviewed cache-aware build');
+            for (const [name, expected] of Object.entries({ RUNTIME_ENV: 'prod', ACCOUNT_SERVICE_URL: process.env.ACCOUNT_SERVICE_URL })) {
+              if (!bindings.some(x => x.name === name && x.type === 'plain_text' && x.text === expected)) fail(`Existing ${name} does not match PROD`);
+            }
+            if (!(config.compatibility_flags || []).every(x => settings.compatibility_flags?.includes(x))) fail('Existing compatibility flags do not support this build');
+            delete config.vars;
+            delete config.services;
+            delete config.images;
+            config.keep_vars = true;
+            config.workers_dev = subdomain.enabled;
+            config.preview_urls = subdomain.previews_enabled;
+            config.compatibility_date = settings.compatibility_date;
+            config.compatibility_flags = settings.compatibility_flags;
+            for (const key of ['limits', 'observability', 'logpush', 'tail_consumers', 'streaming_tail_consumers']) {
+              if (settings[key] !== undefined) config[key] = settings[key];
+            }
+            if (settings.placement?.mode) config.placement = settings.placement;
+            else if (settings.placement && Object.keys(settings.placement).length) fail('Unsupported placement representation');
+            if (settings.assets?.config) Object.assign(config.assets, settings.assets.config);
+            config.unsafe = {
+              bindings: bindings.filter(x => x.type !== 'assets').map(x => ({ name: x.name, type: 'inherit' })),
+              metadata: {
+                ...(settings.usage_model ? { usage_model: settings.usage_model } : {}),
+                annotations: {
+                  'workers/tag': process.env.RELEASE_TAG,
+                  'workers/message': `Portal ${boundary} PROD ${process.env.EXPECTED_SHA}`,
+                },
+              },
+            };
+            if ('routes' in config || 'route' in config || 'migrations' in config) fail('Broad deployment configuration rejected');
+            fs.writeFileSync(configPath, JSON.stringify(config), { mode: 0o600 });
+            if (fingerprint(await api('/settings')) !== fingerprint(settings) ||
+                fingerprint(await api('/subdomain')) !== fingerprint(subdomain) ||
+                fingerprint(await api('/deployments')) !== fingerprint(beforeDeployments)) fail('Worker configuration changed concurrently');
+            const logPath = path.join(privateDir, 'deploy.log');
+            const log = fs.openSync(logPath, 'wx', 0o600);
+            let child;
+            stage = 'upload_worker';
+            try {
+              child = spawnSync('yarn', ['deploy:ssr', '--boundary', boundary], {
+                env: process.env, stdio: ['ignore', log, log], timeout: 600000,
+              });
+            } finally { fs.closeSync(log); }
+            if (child.error || child.status !== 0) fail('PROD Worker deployment failed; raw provider output withheld');
+            stage = 'verify_preserved_configuration';
+            const after = await api('/settings');
+            const afterSubdomain = await api('/subdomain');
+            const preserved = list => list.filter(x => x.type !== 'assets').sort((a, b) => a.name.localeCompare(b.name));
+            if (fingerprint(preserved(after.bindings || [])) !== fingerprint(preserved(bindings)) ||
+                fingerprint(afterSubdomain) !== fingerprint(subdomain)) fail('Post-deployment binding/subdomain verification failed');
+            const deployments = await api('/deployments');
+            const latest = deployments.deployments?.[0];
+            if (!latest?.id || latest.versions?.length !== 1 || latest.versions[0].percentage !== 100) fail('Expected a single active Worker version');
+            const versionId = latest.versions[0].version_id;
+            const version = await api(`/versions/${versionId}`);
+            if (version.annotations?.['workers/tag'] !== process.env.RELEASE_TAG ||
+                version.annotations?.['workers/message'] !== `Portal ${boundary} PROD ${process.env.EXPECTED_SHA}`) fail('Deployed Worker release identity mismatch');
+            const receipt = {
+              environment: 'prod',
+              boundary,
+              worker,
+              tag: process.env.RELEASE_TAG,
+              sourceSha: process.env.EXPECTED_SHA,
+              deploymentId: latest.id,
+              versionId,
+              bindingVerification: 'passed',
+              fluxgateWeightsChanged: false,
+            };
+            fs.writeFileSync(`${process.env.RUNNER_TEMP}/opennext-prod-release-${boundary}.json`, JSON.stringify(receipt, null, 2));
+            console.log(`Deployed and verified ${worker} version=${versionId} (Fluxgate weights untouched).`);
+          } catch {
+            console.error(`OpenNext PROD deploy failed for ${boundary} at ${stage}. No raw logs or bindings published.`);
+            process.exitCode = 1;
+          } finally {
+            fs.rmSync(privateDir, { recursive: true, force: true });
+          }
+          NODE
+
+      - name: Publish allowlisted release receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: opennext-prod-release-${{ matrix.boundary }}
+          path: ${{ runner.temp }}/opennext-prod-release-${{ matrix.boundary }}.json
+          if-no-files-found: error
+          retention-days: 30
