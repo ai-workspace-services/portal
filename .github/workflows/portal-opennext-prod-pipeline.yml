@@ -319,9 +319,18 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: opennext-prod-${{ matrix.boundary }}-${{ needs.prepare.outputs.sha }}
+          include-hidden-files: true
           path: |
             .edge-build/${{ matrix.boundary }}/.open-next
             .edge-build/${{ matrix.boundary }}/wrangler.jsonc
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Upload plan & asset inventory receipts
+        uses: actions/upload-artifact@v4
+        with:
+          name: opennext-prod-plan-${{ matrix.boundary }}-${{ needs.prepare.outputs.sha }}
+          path: |
             ${{ runner.temp }}/opennext-prod-plan-${{ matrix.boundary }}.json
             ${{ runner.temp }}/opennext-prod-assets-${{ matrix.boundary }}.json
           if-no-files-found: error
@@ -379,6 +388,15 @@ jobs:
         with:
           name: opennext-prod-${{ matrix.boundary }}-${{ needs.prepare.outputs.sha }}
           path: .edge-build/${{ matrix.boundary }}
+
+      - name: Verify downloaded OpenNext bundle layout before credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f ".edge-build/${BOUNDARY}/wrangler.jsonc"
+          test -f ".edge-build/${BOUNDARY}/.open-next/worker.js"
+          test -d ".edge-build/${BOUNDARY}/.open-next/assets"
+          test -f ".edge-build/${BOUNDARY}/.open-next/assets/BUILD_ID"
 
       - name: Recheck remote tag and main ancestry before credentials
         env:
